@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail, opsIdentity } from "@/lib/ops-auth";
-import { canModifyLead } from "@/lib/lead-guard";
+import { canManageAllLeads, canModifyLead } from "@/lib/lead-guard";
 import { OUTCOMES, jakartaDayBounds, isActiveTask } from "@/lib/ops-followup";
 import { buildFollowupDraft } from "@/lib/followup-draft";
+import { NOTE_DRAF_APA_ADANYA, NOTE_DRAF_DIEDIT, bandingkanDraf, buildCoaching } from "@/lib/draft-coaching";
 
 /**
  * Follow-up Center — API.
@@ -34,6 +35,42 @@ export async function GET(req: NextRequest) {
 
   const admin = getSupabaseAdmin();
   const { startIso, endIso } = jakartaDayBounds();
+
+  // ── Coaching: pemakaian draf per admin (30 hari). Hanya Owner dan Leader. ──
+  if (view === "coaching") {
+    const me = await opsIdentity(req);
+    if (!me || !canManageAllLeads({ name: me.name, email: me.email, role: me.role, isBot: me.isBot })) {
+      return NextResponse.json({ error: "Hanya untuk Owner dan Leader" }, { status: 403 });
+    }
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const cols = "lead_id, actor, action, note, outcome, created_at";
+    const { data: drafts, error: dErr } = await admin
+      .from("lead_activities")
+      .select(cols)
+      .eq("action", "draft_ai")
+      .gte("created_at", since)
+      .limit(5000);
+    if (dErr) return NextResponse.json({ error: dErr.message }, { status: 500 });
+
+    const leadIds = Array.from(new Set((drafts || []).map((d) => d.lead_id)));
+    const acts: any[] = [];
+    const status = new Map<string, string | null>();
+    for (let i = 0; i < leadIds.length; i += 150) {
+      const chunk = leadIds.slice(i, i + 150);
+      const [{ data: a }, { data: l }] = await Promise.all([
+        admin.from("lead_activities").select(cols).in("lead_id", chunk).in("action", ["open_wa", "draft_copy", "result", "auto_result"]).gte("created_at", since),
+        admin.from("leads").select("id, status").in("id", chunk),
+      ]);
+      acts.push(...(a || []));
+      for (const row of l || []) status.set(row.id, row.status);
+    }
+
+    const { data: staff } = await admin.from("admins").select("email, display_name");
+    const names = new Map((staff || []).map((s: any) => [String(s.email || "").toLowerCase(), s.display_name as string]));
+    const nameOf = (actor: string) => names.get(actor.toLowerCase()) || actor.split("@")[0];
+
+    return NextResponse.json({ view, rows: buildCoaching(drafts || [], acts, status, nameOf), days: 30 });
+  }
 
   // ── Ringkasan tugas (dihitung dari database, bukan angka statis) ──
   //   noReply     : lead aktif yang belum membalas (status, boleh punya jadwal)
@@ -260,16 +297,37 @@ export async function POST(req: NextRequest) {
     // ── Buka WhatsApp: catat percobaan kontak (bukan klaim pesan terkirim) ──
     if (action === "open_wa") {
       await admin.from("leads").update({ last_contact_at: nowIso }).eq("id", leadId);
+      // Dibuka dengan teks dari lembar draf: catat apa adanya atau diedit (bahan coaching).
+      let note = "Membuka WhatsApp untuk follow-up";
+      const draftText = typeof body.draftText === "string" ? body.draftText : "";
+      if (draftText.trim()) {
+        const { data: asli } = await admin
+          .from("lead_activities")
+          .select("note")
+          .eq("lead_id", leadId)
+          .eq("action", "draft_ai")
+          .eq("actor", actor)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (asli?.note) note = bandingkanDraf(draftText, asli.note) === "apa_adanya" ? NOTE_DRAF_APA_ADANYA : NOTE_DRAF_DIEDIT;
+      }
       const { error } = await admin.from("lead_activities").insert({
         lead_id: leadId,
         actor,
         action: "open_wa",
-        note: "Membuka WhatsApp untuk follow-up",
+        note,
         source: "office",
         request_id: requestId,
       });
       if (error && error.code !== "23505") return NextResponse.json({ error: error.message }, { status: 500 });
       return NextResponse.json({ ok: true, duplicate: error?.code === "23505" });
+    }
+
+    // ── Admin menyalin draf (bahan coaching) ──
+    if (action === "copy_draft") {
+      await admin.from("lead_activities").insert({ lead_id: leadId, actor, action: "draft_copy", note: "Menyalin draf", source: "office" });
+      return NextResponse.json({ ok: true });
     }
 
     // ── Draf pesan follow-up + "Kenapa begini" (admin belajar closing). Tidak mengirim apa pun. ──

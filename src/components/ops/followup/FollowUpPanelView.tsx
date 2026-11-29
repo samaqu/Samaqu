@@ -83,6 +83,8 @@ const WIB_MS = 7 * 3_600_000;
 const ACTION_LABEL: Record<string, string> = {
   open_wa: "Membuka WhatsApp",
   draft_ai: "Draf pesan dibuat",
+  draft_copy: "Draf disalin",
+  auto_result: "Hasil dicatat otomatis",
   result: "Hasil dicatat",
   schedule: "Jadwal diubah",
   set_pic: "Penanggung jawab diubah",
@@ -560,7 +562,11 @@ function DraftSheet({ lead, onClose, onWa }: { lead: TaskLead; onClose: () => vo
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => { void navigator.clipboard.writeText(text); setCopied(true); }}
+              onClick={() => {
+                void navigator.clipboard.writeText(text);
+                setCopied(true);
+                void opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "copy_draft", leadId: lead.id }) }).catch(() => {});
+              }}
               className="inline-flex h-11 items-center justify-center rounded-xl border-2 border-[#9db8cb] text-sm font-black text-[#25506b]"
             >
               {copied ? "Tersalin" : "Salin"}
@@ -585,6 +591,62 @@ function DraftSheet({ lead, onClose, onWa }: { lead: TaskLead; onClose: () => vo
       )}
       {error ? <p role="alert" className="mt-3 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">{error}</p> : null}
     </Sheet>
+  );
+}
+
+type CoachingRow = { actor: string; name: string; draf: number; apaAdanya: number; diedit: number; disalin: number; tidakDipakai: number; membalas: number; closing: number };
+
+/** Ringkasan pemakaian draf per admin untuk Kepala Staff. Server menolak (403) selain Owner/Leader, jadi kartu hanya muncul untuk mereka. */
+function CoachingCard() {
+  const q = useQuery({
+    queryKey: ["followups", "coaching"],
+    retry: false,
+    queryFn: async () => (await opsFetch("/api/ops/followups?view=coaching")) as { rows: CoachingRow[]; days: number },
+  });
+  if (q.isLoading || q.isError || !q.data) return null;
+  const rows = q.data.rows;
+  return (
+    <div className="mb-3 rounded-2xl border border-[#c9d8e3] bg-white p-4 shadow-sm">
+      <p className="text-base font-black text-[#2a1a22]">Coaching: pemakaian draf pesan</p>
+      <p className="mt-0.5 text-xs font-semibold leading-relaxed text-[#6b7f8f]">
+        {q.data.days} hari terakhir, per admin. Satu lead dihitung satu kali. &quot;Dikirim&quot; berarti admin menekan Chat WA dengan draf itu, belum tentu terkirim.
+        Closing sesudah draf belum tentu karena draf. Pakai sebagai petunjuk bimbingan, bukan nilai.
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm text-[#3d5566]">Belum ada draf yang dibuat. Angka muncul setelah admin memakai tombol Draf pesan.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-sm">
+            <thead>
+              <tr className="text-[11px] font-bold text-[#6b7f8f]">
+                <th className="py-2 pr-3">Admin</th>
+                <th className="px-2 py-2 text-right">Draf dibuat</th>
+                <th className="px-2 py-2 text-right">Dikirim apa adanya</th>
+                <th className="px-2 py-2 text-right">Diedit</th>
+                <th className="px-2 py-2 text-right">Disalin</th>
+                <th className="px-2 py-2 text-right">Tidak dipakai</th>
+                <th className="px-2 py-2 text-right">Membalas</th>
+                <th className="py-2 pl-2 text-right">Closing</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#eef2f5] font-semibold text-[#16293a]">
+              {rows.map((r) => (
+                <tr key={r.actor}>
+                  <td className="py-2 pr-3 font-black">{r.name}</td>
+                  <td className="px-2 py-2 text-right">{nfmt(r.draf)}</td>
+                  <td className="px-2 py-2 text-right">{nfmt(r.apaAdanya)}</td>
+                  <td className="px-2 py-2 text-right">{nfmt(r.diedit)}</td>
+                  <td className="px-2 py-2 text-right">{nfmt(r.disalin)}</td>
+                  <td className="px-2 py-2 text-right">{nfmt(r.tidakDipakai)}</td>
+                  <td className="px-2 py-2 text-right">{nfmt(r.membalas)}</td>
+                  <td className="py-2 pl-2 text-right">{nfmt(r.closing)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -804,7 +866,7 @@ export default function FollowUpPanelView() {
     try {
       await opsFetch("/api/ops/followups", {
         method: "POST",
-        body: JSON.stringify({ action: "open_wa", leadId: lead.id, requestId: `wa-${lead.id}-${Date.now()}` }),
+        body: JSON.stringify({ action: "open_wa", leadId: lead.id, requestId: `wa-${lead.id}-${Date.now()}`, ...(text ? { draftText: text } : {}) }),
       });
       refresh();
     } catch {
@@ -940,7 +1002,9 @@ export default function FollowUpPanelView() {
           </button>
         </div>
       ) : view === "history" ? (
-        activities.length === 0 ? (
+        <>
+        <CoachingCard />
+        {activities.length === 0 ? (
           <EmptyState title="Belum ada aktivitas follow-up." desc="Setiap kali admin membuka WhatsApp atau mencatat hasil, riwayatnya muncul di sini." />
         ) : (
           <div className="divide-y divide-[#eef2f5] rounded-2xl border border-[#e3ebf1] bg-white shadow-sm">
@@ -960,7 +1024,8 @@ export default function FollowUpPanelView() {
               </div>
             ))}
           </div>
-        )
+        )}
+        </>
       ) : items.length === 0 ? (
         <EmptyState
           title={view === "unscheduled" ? "Semua pelanggan sudah punya jadwal." : view === "overdue" ? "Tidak ada yang perlu dikejar." : "Tidak ada jadwal hari ini."}
