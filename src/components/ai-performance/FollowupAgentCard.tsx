@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Loader2, MessageCircle, Send, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Clock, Copy, Loader2, MessageCircle, Save, Sparkles, Users } from "lucide-react";
 import { authToken, opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { LOST_REASONS, OUTCOMES, defaultFirstFollowup, fmtWibDateTime, waLink } from "@/lib/ops-followup";
 
@@ -16,12 +16,20 @@ type Item = {
 };
 type Resp = { items: Item[]; stats: { total: number; terlambat: number; hariIni: number; adaDraf: number } };
 
-const STATE_LABEL: Record<Item["state"], { text: string; bg: string; fg: string }> = {
-  terlambat: { text: "Terlambat", bg: "#FCE8E8", fg: "#9B2C2C" },
-  hari_ini: { text: "Hari ini", bg: "#E6F4EC", fg: "#1f8a58" },
-  mendatang: { text: "Mendatang", bg: "#EEF3F7", fg: "#4a6a80" },
-  nonaktif: { text: "Belum dijadwalkan", bg: "#FFF4DC", fg: "#8a5a12" },
+const STATE: Record<Item["state"], { text: string; stripe: string; bg: string; fg: string }> = {
+  terlambat: { text: "Terlambat", stripe: "#c0392b", bg: "#fdecea", fg: "#a52a1f" },
+  hari_ini: { text: "Hari ini", stripe: "#1f8a58", bg: "#e3f5ec", fg: "#13683f" },
+  mendatang: { text: "Mendatang", stripe: "#4a90c2", bg: "#e8f1f8", fg: "#2f6f9e" },
+  nonaktif: { text: "Belum dijadwalkan", stripe: "#d99a1c", bg: "#fff3d6", fg: "#7a5200" },
 };
+
+const FILTERS = [
+  { key: "semua", label: "Semua" },
+  { key: "terlambat", label: "Terlambat" },
+  { key: "hari_ini", label: "Hari ini" },
+] as const;
+
+const btn = "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200";
 
 async function call(path: string, body: unknown) {
   const token = await authToken();
@@ -41,7 +49,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const [msg, setMsg] = useState("");
   const [outcome, setOutcome] = useState("");
   const [lost, setLost] = useState<string>(LOST_REASONS[0]);
-  const st = STATE_LABEL[item.state];
+  const st = STATE[item.state];
   const wa = waLink(item.kontak);
 
   async function run(label: string, fn: () => Promise<void>) {
@@ -83,53 +91,65 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
     });
 
   return (
-    <div className="rounded-2xl border bg-white p-4" style={{ borderColor: "#e3ebf1" }}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-black" style={{ color: "#2a1a22" }}>{item.kontak}</p>
-          <p className="text-xs" style={{ color: "#6B6A64" }}>
-            {item.produk || "Produk belum tercatat"} · {item.nextFollowupAt ? fmtWibDateTime(item.nextFollowupAt) : "Belum ada jadwal"}
-          </p>
+    <div className="grid overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3", borderLeft: `5px solid ${st.stripe}` }}>
+      <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "#e3ebf1", background: "#f6f9fc" }}>
+        <span className="w-fit rounded-full px-3 py-1 text-xs font-black" style={{ background: st.bg, color: st.fg }}>{st.text}</span>
+        <p className="break-all text-lg font-black leading-tight" style={{ color: "#16293a" }}>{item.kontak}</p>
+        <p className="text-sm font-semibold" style={{ color: "#3d5566" }}>{item.produk || "Produk belum tercatat"}</p>
+        <p className="flex items-center gap-1.5 text-sm" style={{ color: "#3d5566" }}>
+          <Clock size={14} /> {item.nextFollowupAt ? fmtWibDateTime(item.nextFollowupAt) : "Belum ada jadwal"}
+        </p>
+        {item.catatan ? <p className="line-clamp-2 text-xs" style={{ color: "#5b7080" }}>{item.catatan}</p> : null}
+      </div>
+
+      <div className="flex flex-col gap-3 p-4">
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          rows={3}
+          placeholder="Belum ada draf pesan. Klik “Siapkan draf” dan Agent akan menulisnya."
+          className="w-full resize-y rounded-xl border-2 bg-white p-3 text-[15px] leading-relaxed outline-none placeholder:text-slate-400 focus-visible:border-[#3b87b8]"
+          style={{ borderColor: draft ? "#9db8cb" : "#d5e3ee", color: "#16293a" }}
+        />
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={makeDraft} disabled={!!busy} className={`${btn} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
+            {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
+          </button>
+          <button type="button" disabled={!draft} onClick={() => void navigator.clipboard.writeText(draft)} className={`${btn} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
+            <Copy size={15} /> Salin
+          </button>
+          <button type="button" disabled={!wa || !draft || !!busy} onClick={openWa} className={`${btn} text-white hover:brightness-110`} style={{ background: "#1f8a58" }}>
+            <MessageCircle size={15} /> Buka WA
+          </button>
         </div>
-        <span className="rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: st.bg, color: st.fg }}>{st.text}</span>
-      </div>
 
-      <textarea
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        rows={3}
-        placeholder="Belum ada draf. Klik “Siapkan draf”."
-        className="mt-3 w-full rounded-xl border p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
-        style={{ borderColor: "#d5e3ee", color: "#2a1a22" }}
-      />
-
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={makeDraft} disabled={!!busy} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-white disabled:opacity-50" style={{ background: "#2d5368" }}>
-          {busy === "draf" ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
-        </button>
-        <button type="button" disabled={!draft} onClick={() => void navigator.clipboard.writeText(draft)} className="inline-flex h-9 items-center gap-1.5 rounded-xl border bg-white px-3 text-xs font-bold disabled:opacity-40" style={{ borderColor: "#d5e3ee", color: "#2f6f9e" }}>
-          <Copy size={13} /> Salin
-        </button>
-        <button type="button" disabled={!wa || !draft || !!busy} onClick={openWa} className="inline-flex h-9 items-center gap-1.5 rounded-xl border bg-white px-3 text-xs font-bold disabled:opacity-40" style={{ borderColor: "#d5e3ee", color: "#1f8a58" }}>
-          <MessageCircle size={13} /> Buka WA
-        </button>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: "#eef3f7" }}>
-        <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className="h-9 rounded-xl border bg-white px-2 text-xs font-bold" style={{ borderColor: "#d5e3ee" }}>
-          <option value="">Catat hasil…</option>
-          {OUTCOMES.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
-        </select>
-        {outcome === "not_interested" ? (
-          <select value={lost} onChange={(e) => setLost(e.target.value)} className="h-9 rounded-xl border bg-white px-2 text-xs" style={{ borderColor: "#d5e3ee" }}>
-            {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
+        <div className="flex flex-wrap items-center gap-2 rounded-xl p-3" style={{ background: "#eef4f9" }}>
+          <span className="text-xs font-black" style={{ color: "#3d5566" }}>Hasil follow-up</span>
+          <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className="h-10 min-w-[190px] rounded-xl border-2 bg-white px-3 text-[13px] font-semibold" style={{ borderColor: "#9db8cb", color: "#16293a" }}>
+            <option value="">Pilih hasil…</option>
+            {OUTCOMES.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
           </select>
-        ) : null}
-        <button type="button" disabled={!outcome || !!busy} onClick={save} className="inline-flex h-9 items-center gap-1.5 rounded-xl border bg-white px-3 text-xs font-bold disabled:opacity-40" style={{ borderColor: "#d5e3ee", color: "#2a1a22" }}>
-          {busy === "simpan" ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Simpan
-        </button>
-        {msg ? <span className="text-xs" style={{ color: "#9B2C2C" }}>{msg}</span> : null}
+          {outcome === "not_interested" ? (
+            <select value={lost} onChange={(e) => setLost(e.target.value)} className="h-10 rounded-xl border-2 bg-white px-3 text-[13px]" style={{ borderColor: "#9db8cb", color: "#16293a" }}>
+              {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
+            </select>
+          ) : null}
+          <button type="button" disabled={!outcome || !!busy} onClick={save} className={`${btn} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
+            {busy === "simpan" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan hasil
+          </button>
+          {msg ? <span className="w-full text-sm font-semibold" style={{ color: "#a52a1f" }}>{msg}</span> : null}
+        </div>
       </div>
+    </div>
+  );
+}
+
+function Chip({ label, value, tone }: { label: string; value: number; tone?: string }) {
+  return (
+    <div className="rounded-2xl bg-white/12 px-4 py-3">
+      <p className="text-2xl font-black leading-none" style={{ color: tone || "#fff" }}>{value.toLocaleString("id-ID")}</p>
+      <p className="mt-1 text-xs font-semibold text-white/70">{label}</p>
     </div>
   );
 }
@@ -137,6 +157,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
 export default function FollowupAgentCard() {
   const [data, setData] = useState<Resp | null>(null);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("semua");
 
   const load = useCallback(async () => {
     try {
@@ -151,30 +172,55 @@ export default function FollowupAgentCard() {
     void load();
   }, [load]);
 
+  const shown = useMemo(
+    () => (data?.items || []).filter((i) => filter === "semua" || i.state === filter),
+    [data, filter],
+  );
+
   return (
-    <div className="rounded-3xl border bg-white p-5 shadow-sm" style={{ borderColor: "#e3ebf1" }}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="flex items-center gap-2 text-base font-black" style={{ color: "#2a1a22" }}><Check size={16} style={{ color: "#2d5368" }} /> Follow-up Agent</p>
-          <p className="mt-0.5 text-xs" style={{ color: "#6B6A64" }}>
-            Lead jalur Agent. Agent hanya menyiapkan draf pesan; admin yang membaca, mengirim, dan mencatat hasilnya.
-          </p>
+    <div className="overflow-hidden rounded-3xl border shadow-sm" style={{ borderColor: "#c9d8e3", background: "#fff" }}>
+      <div className="p-5 text-white sm:p-6" style={{ background: "linear-gradient(120deg,#1f3a4d 0%,#2d5368 60%,#3b687d 100%)" }}>
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15"><Users size={22} /></span>
+          <div>
+            <h2 className="text-xl font-black">Follow-up Agent</h2>
+            <p className="text-sm text-white/75">Agent menyiapkan draf pesan. Admin yang membaca, mengirim, dan mencatat hasilnya.</p>
+          </div>
         </div>
         {data ? (
-          <p className="text-xs font-bold" style={{ color: "#4a6a80" }}>
-            {data.stats.total} lead · {data.stats.terlambat} terlambat · {data.stats.hariIni} hari ini · {data.stats.adaDraf} sudah ada draf
-          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Chip label="Lead jalur Agent" value={data.stats.total} />
+            <Chip label="Terlambat" value={data.stats.terlambat} tone="#ffb4a8" />
+            <Chip label="Jatuh tempo hari ini" value={data.stats.hariIni} tone="#a8f0cb" />
+            <Chip label="Sudah ada draf" value={data.stats.adaDraf} />
+          </div>
         ) : null}
       </div>
 
-      {error ? <p className="mt-3 text-sm" style={{ color: "#9B2C2C" }}>{error}</p> : null}
-      {!data && !error ? <p className="mt-4 flex items-center gap-2 text-sm" style={{ color: "#6B6A64" }}><Loader2 size={14} className="animate-spin" /> Memuat…</p> : null}
-      {data && data.items.length === 0 ? <p className="mt-4 text-sm" style={{ color: "#6B6A64" }}>Tidak ada lead Agent yang perlu di-follow-up.</p> : null}
+      <div className="p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap gap-2">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilter(f.key)}
+              className="h-9 rounded-full border-2 px-4 text-[13px] font-bold transition"
+              style={filter === f.key ? { background: "#25506b", borderColor: "#25506b", color: "#fff" } : { background: "#fff", borderColor: "#9db8cb", color: "#25506b" }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
 
-      <div className="mt-4 flex max-h-[640px] flex-col gap-3 overflow-y-auto">
-        {data?.items.slice(0, 50).map((it) => <Row key={it.id} item={it} onChanged={load} />)}
+        {error ? <p className="text-sm font-semibold" style={{ color: "#a52a1f" }}>{error}</p> : null}
+        {!data && !error ? <p className="flex items-center gap-2 text-sm" style={{ color: "#3d5566" }}><Loader2 size={15} className="animate-spin" /> Memuat…</p> : null}
+        {data && shown.length === 0 ? <p className="text-sm" style={{ color: "#3d5566" }}>Tidak ada lead di kategori ini.</p> : null}
+
+        <div className="flex max-h-[760px] flex-col gap-3 overflow-y-auto pr-1">
+          {shown.slice(0, 50).map((it) => <Row key={it.id} item={it} onChanged={load} />)}
+        </div>
+        {shown.length > 50 ? <p className="mt-3 text-xs" style={{ color: "#5b7080" }}>Menampilkan 50 teratas dari {shown.length} lead.</p> : null}
       </div>
-      {data && data.items.length > 50 ? <p className="mt-2 text-[11px]" style={{ color: "#8a7d83" }}>Menampilkan 50 teratas dari {data.items.length} lead.</p> : null}
     </div>
   );
 }
