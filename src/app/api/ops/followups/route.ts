@@ -39,12 +39,15 @@ export async function GET(req: NextRequest) {
   //   unscheduled : lead aktif yang belum punya jadwal → antrean "Perlu Dijadwalkan"
   //   today/overdue: tugas terjadwal yang jatuh tempo hari ini / sudah lewat (batas hari WIB)
   const nonTerminalOutcome = "outcome.is.null,outcome.eq.no_reply,outcome.eq.replied,outcome.eq.interested";
+  // Lead jalur Agent (PIC "Agent") diurus di AI Performance, disembunyikan total dari halaman admin ini.
+  const notAgent = "pic.is.null,pic.neq.Agent";
   const [overdueQ, todayQ, noReplyQ, unscheduledQ] = await Promise.all([
     admin
       .from("leads")
       .select("id", { count: "exact", head: true })
       .eq("followup_status", "dijadwalkan")
       .eq("do_not_contact", false)
+      .or(notAgent)
       .not("next_followup_at", "is", null)
       .lt("next_followup_at", startIso),
     admin
@@ -52,18 +55,21 @@ export async function GET(req: NextRequest) {
       .select("id", { count: "exact", head: true })
       .eq("followup_status", "dijadwalkan")
       .eq("do_not_contact", false)
+      .or(notAgent)
       .gte("next_followup_at", startIso)
       .lt("next_followup_at", endIso),
     admin
       .from("leads")
       .select("id", { count: "exact", head: true })
       .eq("do_not_contact", false)
+      .or(notAgent)
       .in("followup_status", ["baru", "dijadwalkan"])
       .or("outcome.is.null,outcome.eq.no_reply"),
     admin
       .from("leads")
       .select("id", { count: "exact", head: true })
       .eq("do_not_contact", false)
+      .or(notAgent)
       .in("followup_status", ["baru", "dijadwalkan"])
       .is("next_followup_at", null)
       .or(nonTerminalOutcome),
@@ -78,7 +84,7 @@ export async function GET(req: NextRequest) {
 
   // ── Opsi filter (PIC & sumber) dari data yang ada ──
   const { data: optRows } = await admin.from("leads").select("pic, sumber").limit(2000);
-  const pics = Array.from(new Set((optRows || []).map((r) => r.pic).filter(Boolean))) as string[];
+  const pics = Array.from(new Set((optRows || []).map((r) => r.pic).filter((p) => p && p !== "Agent"))) as string[];
   const sumbers = Array.from(new Set((optRows || []).map((r) => r.sumber).filter(Boolean))) as string[];
 
   // ── Riwayat satu lead (dipakai drawer Catat Hasil) ──
@@ -141,6 +147,7 @@ export async function GET(req: NextRequest) {
       const q = search.toLowerCase();
       items = items.filter((i) => (i.kontak || "").toLowerCase().includes(q));
     }
+    items = items.filter((i) => i.pic !== "Agent");
     if (pic) items = items.filter((i) => i.pic === pic);
     if (sumber) items = items.filter((i) => i.sumber === sumber);
 
@@ -153,6 +160,7 @@ export async function GET(req: NextRequest) {
       .from("leads")
       .select("*")
       .eq("do_not_contact", false)
+      .or(notAgent)
       .in("followup_status", ["baru", "dijadwalkan"])
       .is("next_followup_at", null)
       .or(nonTerminalOutcome)
@@ -193,6 +201,7 @@ export async function GET(req: NextRequest) {
     .select("*")
     .eq("followup_status", "dijadwalkan")
     .eq("do_not_contact", false)
+    .or(notAgent)
     .not("next_followup_at", "is", null)
     .order("next_followup_at", { ascending: true })
     .limit(limit);
