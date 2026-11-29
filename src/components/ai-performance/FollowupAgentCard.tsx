@@ -91,7 +91,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
     });
 
   return (
-    <div className="grid overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3", borderLeft: `5px solid ${st.stripe}` }}>
+    <div className="grid shrink-0 overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3", borderLeft: `5px solid ${st.stripe}` }}>
       <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "#e3ebf1", background: "#f6f9fc" }}>
         <span className="w-fit rounded-full px-3 py-1 text-xs font-black" style={{ background: st.bg, color: st.fg }}>{st.text}</span>
         <p className="break-all text-lg font-black leading-tight" style={{ color: "#16293a" }}>{item.kontak}</p>
@@ -216,7 +216,7 @@ export default function FollowupAgentCard() {
         {!data && !error ? <p className="flex items-center gap-2 text-sm" style={{ color: "#3d5566" }}><Loader2 size={15} className="animate-spin" /> Memuat…</p> : null}
         {data && shown.length === 0 ? <p className="text-sm" style={{ color: "#3d5566" }}>Tidak ada lead di kategori ini.</p> : null}
 
-        <div className="flex max-h-[760px] flex-col gap-3 overflow-y-auto pr-1">
+        <div className="flex flex-col gap-3">
           {shown.slice(0, 50).map((it) => <Row key={it.id} item={it} onChanged={load} />)}
         </div>
         {shown.length > 50 ? <p className="mt-3 text-xs" style={{ color: "#5b7080" }}>Menampilkan 50 teratas dari {shown.length} lead.</p> : null}

@@ -295,6 +295,7 @@ export default function AiPerformanceView() {
   const [data, setData] = useState<Response | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"ringkasan" | "followup">("ringkasan");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -366,7 +367,23 @@ export default function AiPerformanceView() {
         <div className="rounded-xl border px-4 py-3 text-sm" style={{ background: "#FCE8E8", borderColor: "#F3CFCB", color: "#9B2C2C" }}>{error}</div>
       ) : null}
 
-      {loading && !stats ? (
+      <div className="flex gap-2">
+        {([["ringkasan", "Ringkasan"], ["followup", "Follow-up Agent"]] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className="h-10 rounded-full border-2 px-5 text-sm font-bold transition"
+            style={tab === key ? { background: "#25506b", borderColor: "#25506b", color: "#fff" } : { background: "#fff", borderColor: "#9db8cb", color: "#25506b" }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "followup" ? (
+        <FollowupAgentCard />
+      ) : loading && !stats ? (
         <div className="flex min-h-[260px] items-center justify-center gap-2 rounded-2xl border bg-white text-sm" style={{ borderColor: "#e3ebf1", color: "#6B6A64" }}>
           <Loader2 className="animate-spin" size={18} /> Memuat performa AI…
         </div>
@@ -430,8 +447,6 @@ export default function AiPerformanceView() {
           </div>
 
           <ChatRamaiChart data={stats.chatRamai} periode={periode} />
-
-          <FollowupAgentCard />
 
           <ProdukTerjualAi data={stats.produkTerjual} periode={periode} />
 
