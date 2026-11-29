@@ -61,7 +61,9 @@ const BASE_MENU_GROUPS: MenuGroup[] = [
       { title: "Reseller", href: "/ops/reseller", icon: IconReseller, badgeKey: "reseller" },
       { title: "Return", href: "/ops/retur", icon: RotateCcw },
       { title: "Leads", href: "/ops/leads", icon: Users },
-      { title: "Follow-up", href: "/ops/follow-up", icon: IconPhoneCall },
+      // Follow-up dipindah ke panel admin (/panel-admin/follow-up). Menu Office disembunyikan; halaman, API, dan data
+      // tetap ada (halaman yang sama dipakai panel). Untuk menampilkan lagi: aktifkan baris di bawah.
+      // { title: "Follow-up", href: "/ops/follow-up", icon: IconPhoneCall },
       { title: "Laporan Leads", href: "/ops/leads/laporan", icon: BarChart3 },
       { title: "Pelanggan", href: "/ops/pelanggan", icon: Users },
       { title: "Database Kota", href: "/ops/database-kota", icon: MapPin },
