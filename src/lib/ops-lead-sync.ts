@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { normalizeKontak } from "@/lib/ops-followup";
+import { closingFollowupPatch, normalizeKontak } from "@/lib/ops-followup";
 import { orderRevenue } from "@/lib/transaksi";
 
 /**
@@ -190,6 +190,8 @@ export async function syncLeadOnOrderSaved(
       nominal,
       order_id: input.orderId,
       order_number: input.orderNumber,
+      // Lead yang sudah beli tidak boleh tetap jadi tugas follow-up.
+      ...closingFollowupPatch(),
       updated_at: nowIso,
     })
     // Guard: hanya kalau masih Belum Closing (tidak menimpa perubahan manual yang balapan).
@@ -428,6 +430,8 @@ export async function syncLeadOnLeadSaved(
       nominal,
       order_id: order.id,
       order_number: order.order_number,
+      // Lead yang sudah beli tidak boleh tetap jadi tugas follow-up.
+      ...closingFollowupPatch(),
       updated_at: new Date().toISOString(),
     })
     .eq("id", lead.id)

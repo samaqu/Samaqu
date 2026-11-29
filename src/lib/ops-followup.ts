@@ -116,6 +116,17 @@ export function hasTerminalOutcome(lead: { outcome?: string | null }): boolean {
   return (TERMINAL_OUTCOMES as readonly string[]).includes((lead.outcome || "").trim());
 }
 
+/**
+ * Nilai follow-up untuk lead yang sudah CLOSING: tugasnya selesai, hasilnya "Membeli", dan tanpa jadwal.
+ * Sama persis dengan yang dilakukan "Catat Hasil -> Ingin membeli" di Follow-up Center (`/api/ops/followups`).
+ *
+ * SATU definisi untuk semua jalur yang membuat lead jadi closing (order disimpan, lead tertaut ke order, lead dibuat
+ * langsung closing, dan status lead diubah manual), supaya lead yang sudah beli tidak menumpuk di antrean follow-up.
+ */
+export function closingFollowupPatch() {
+  return { followup_status: "selesai" as const, outcome: "buy" as const, next_followup_at: null };
+}
+
 /** State tugas dari jadwal + status lead. */
 export function taskState(
   lead: { next_followup_at?: string | null; followup_status?: string | null; do_not_contact?: boolean | null; outcome?: string | null },

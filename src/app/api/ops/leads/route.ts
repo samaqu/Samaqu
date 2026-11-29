@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { defaultFirstFollowup, normalizeKontak, formatTanggalId } from "@/lib/ops-followup";
+import { closingFollowupPatch, defaultFirstFollowup, normalizeKontak, formatTanggalId } from "@/lib/ops-followup";
 import { isOpsAdmin, opsIdentity } from "@/lib/ops-auth";
 import { canManageAllLeads, canModifyLead, describeLeadChanges, picValueFor, type LeadActor } from "@/lib/lead-guard";
 import { syncLeadOnLeadSaved } from "@/lib/ops-lead-sync";
@@ -133,8 +133,10 @@ export async function POST(req: NextRequest) {
     const prepared = rows.map((r: Record<string, unknown>) => ({
       ...r,
       ...(actor && !actor.isBot && (!canManageAllLeads(actor) || !r.pic) ? { pic: picValueFor(actor) } : {}),
-      followup_status: "dijadwalkan",
-      next_followup_at: (r.next_followup_at as string) || fallbackSchedule,
+      // Lead yang langsung dicatat Closing tidak perlu follow-up; yang lain dapat jadwal bawaan.
+      ...(r.status === "closing"
+        ? closingFollowupPatch()
+        : { followup_status: "dijadwalkan", next_followup_at: (r.next_followup_at as string) || fallbackSchedule }),
       do_not_contact: false,
     }));
 
@@ -234,6 +236,8 @@ export async function PATCH(req: NextRequest) {
     const patch = pickLead(rawPatch);
     // Hanya Owner/Leader yang boleh memindahkan PIC.
     if (!canManageAllLeads(actor)) delete patch.pic;
+    // Lead dipindah ke Closing secara manual: tugas follow-up ikut selesai (hasil "Membeli", tanpa jadwal).
+    if (patch.status === "closing" && before.status !== "closing") Object.assign(patch, closingFollowupPatch());
 
     const { data, error } = await admin
       .from("leads")
