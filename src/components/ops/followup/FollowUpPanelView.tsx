@@ -140,7 +140,7 @@ function scheduleIso(preset: PresetKey, custom: string): string | null {
 function StatusChip({ lead }: { lead: TaskLead }) {
   if (!lead.nextFollowupAt) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
         <IconCalendarClock size={12} /> Belum dijadwalkan
       </span>
     );
@@ -148,20 +148,20 @@ function StatusChip({ lead }: { lead: TaskLead }) {
   const late = daysAgo(lead.nextFollowupAt);
   if (late !== null && late >= 1) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700">
         <AlertTriangle size={12} /> Terlambat {late} hari
       </span>
     );
   }
   if (late !== null && late === 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
         <Clock size={12} /> Hari ini
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
       <IconCalendarClock size={12} /> {fmtWibDateTime(lead.nextFollowupAt)}
     </span>
   );
@@ -508,56 +508,118 @@ function LeadCard({
   onResult: () => void;
   onSnooze: () => void;
 }) {
-  const masuk = agoText(lead.tanggal, "");
+  const info = [lead.produk || "Produk belum dicatat", lead.sumber, `PIC ${lead.pic || "-"}`].filter(Boolean).join(" · ");
   return (
-    <div className="flex flex-col rounded-2xl border border-[#e3ebf1] bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-[#e3ebf1] bg-white p-3.5 shadow-sm">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-lg font-black tracking-tight text-[#2a1a22]">{lead.kontak}</p>
-          <p className="mt-0.5 truncate text-xs font-semibold text-[#7c93a6]">
-            {lead.produk || "Produk belum dicatat"}
-          </p>
-        </div>
+        <p className="min-w-0 truncate text-base font-black tracking-tight text-[#2a1a22]">{lead.kontak}</p>
         <StatusChip lead={lead} />
       </div>
-
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {lead.sumber ? (
-          <span className="rounded-full bg-[#e8f3fb] px-2.5 py-1 text-[11px] font-bold text-[#2f6f9e]">{lead.sumber}</span>
-        ) : null}
-        <span className="rounded-full bg-[#f3eef9] px-2.5 py-1 text-[11px] font-bold text-[#7a4a8a]">PIC {lead.pic || "-"}</span>
-        {masuk ? (
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">Masuk {masuk}</span>
-        ) : null}
-      </div>
-
-      <p className="mt-3 text-[11px] font-semibold text-[#7c93a6]">
+      <p className="mt-1 truncate text-[11px] font-semibold text-[#7c93a6]">{info}</p>
+      <p className="mt-0.5 text-[11px] font-semibold text-[#9aacb8]">
         {lead.lastContactAt ? `Terakhir dihubungi ${agoText(lead.lastContactAt, "")}` : "Belum pernah dihubungi"}
       </p>
-
-      <div className="mt-4 grid gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={onWa}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#1fa855] text-sm font-black text-white shadow-sm active:scale-[.99]"
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1fa855] text-sm font-black text-white active:scale-[.99]"
         >
-          <MessageCircle size={17} /> Chat WA
+          <MessageCircle size={16} /> Chat WA
         </button>
         <button
           type="button"
           onClick={onResult}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#2a1a22] text-sm font-black text-white active:scale-[.99]"
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#2a1a22] text-sm font-black text-white active:scale-[.99]"
         >
-          <IconCheckCircle size={17} /> Catat hasil
-        </button>
-        <button
-          type="button"
-          onClick={onSnooze}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-[#d5e3ee] bg-white text-sm font-black text-[#2f6f9e] active:scale-[.99]"
-        >
-          <IconCalendarClock size={17} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
+          <IconCheckCircle size={16} /> Catat hasil
         </button>
       </div>
+      <button type="button" onClick={onSnooze} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e]">
+        <IconCalendarClock size={14} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
+      </button>
+    </div>
+  );
+}
+
+/** Desktop: satu baris per lead supaya banyak yang terlihat sekaligus. Di HP dipakai kartu ringkas (LeadCard). */
+function LeadTable({
+  leads,
+  onWa,
+  onResult,
+  onSnooze,
+}: {
+  leads: TaskLead[];
+  onWa: (lead: TaskLead) => void;
+  onResult: (lead: TaskLead) => void;
+  onSnooze: (lead: TaskLead) => void;
+}) {
+  return (
+    <div className="hidden overflow-x-auto rounded-2xl border border-[#e3ebf1] bg-white shadow-sm md:block">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-[#f5f8fa]">
+          <tr className="text-[10px] font-bold uppercase tracking-wider text-[#7c93a6]">
+            <th className="px-4 py-3">Pelanggan</th>
+            <th className="hidden px-3 py-3 2xl:table-cell">Asal</th>
+            <th className="hidden px-3 py-3 2xl:table-cell">PIC</th>
+            <th className="px-3 py-3">Status</th>
+            <th className="hidden px-3 py-3 2xl:table-cell">Terakhir dihubungi</th>
+            <th className="px-4 py-3 text-right">Aksi</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#eef2f5]">
+          {leads.map((lead) => (
+            <tr key={lead.id} className="hover:bg-[#fafcfd]">
+              <td className="px-4 py-2.5">
+                <p className="font-black tracking-tight text-[#2a1a22]">{lead.kontak}</p>
+                <p className="max-w-[260px] truncate text-[11px] font-semibold text-[#7c93a6] 2xl:max-w-[320px]">
+                  {lead.produk || "Produk belum dicatat"}
+                  <span className="2xl:hidden"> · {lead.sumber || "-"} · PIC {lead.pic || "-"}</span>
+                </p>
+              </td>
+              <td className="hidden px-3 py-2.5 2xl:table-cell">
+                {lead.sumber ? (
+                  <span className="rounded-full bg-[#e8f3fb] px-2.5 py-1 text-[11px] font-bold text-[#2f6f9e]">{lead.sumber}</span>
+                ) : (
+                  <span className="text-[#9aacb8]">-</span>
+                )}
+              </td>
+              <td className="hidden px-3 py-2.5 2xl:table-cell">
+                <span className="rounded-full bg-[#f3eef9] px-2.5 py-1 text-[11px] font-bold text-[#7a4a8a]">{lead.pic || "-"}</span>
+              </td>
+              <td className="px-3 py-2.5"><StatusChip lead={lead} /></td>
+              <td className="hidden px-3 py-2.5 text-xs font-semibold text-[#7c93a6] 2xl:table-cell">
+                {lead.lastContactAt ? agoText(lead.lastContactAt, "") : "Belum pernah"}
+              </td>
+              <td className="whitespace-nowrap px-4 py-2.5">
+                <div className="flex justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onWa(lead)}
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1fa855] px-3 text-xs font-black text-white hover:brightness-95"
+                  >
+                    <MessageCircle size={14} /> Chat WA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onResult(lead)}
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2a1a22] px-3 text-xs font-black text-white hover:brightness-125"
+                  >
+                    <IconCheckCircle size={14} /> Catat hasil
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSnooze(lead)}
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-black text-[#2f6f9e] hover:bg-[#f5f8fa]"
+                  >
+                    <IconCalendarClock size={14} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -702,61 +764,63 @@ export default function FollowUpPanelView() {
 
       {/* Cari dan saring */}
       <div className="rounded-2xl border border-[#e3ebf1] bg-white p-3 shadow-sm">
-        <div className="relative">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9aacb8]" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Cari nomor pelanggan"
-            aria-label="Cari nomor pelanggan"
-            className="h-11 w-full rounded-xl border border-[#d5e3ee] bg-[#f8fafc] pl-9 pr-3 text-sm font-semibold text-[#2a1a22] outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
-          />
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <select
-            value={pic}
-            onChange={(event) => setPic(event.target.value)}
-            aria-label="Penanggung jawab"
-            className="h-11 rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-bold text-[#2a1a22]"
-          >
-            <option value="">Semua PIC</option>
-            {options.pics.map((item: string) => <option key={item} value={item}>{item}</option>)}
-          </select>
-          <select
-            value={sumber}
-            onChange={(event) => setSumber(event.target.value)}
-            aria-label="Asal pelanggan"
-            className="h-11 rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-bold text-[#2a1a22]"
-          >
-            <option value="">Semua asal</option>
-            {options.sumbers.map((item: string) => <option key={item} value={item}>{item}</option>)}
-          </select>
-        </div>
-        <div className="mt-2 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setView(view === "history" ? "today" : "history")}
-            aria-pressed={view === "history"}
-            className={`inline-flex h-10 flex-1 items-center justify-center rounded-xl border text-xs font-black ${
-              view === "history" ? "border-[#2a1a22] bg-[#2a1a22] text-white" : "border-[#d5e3ee] text-slate-600"
-            }`}
-          >
-            Riwayat aktivitas
-          </button>
-          <button
-            type="button"
-            onClick={refresh}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#d5e3ee] px-4 text-xs font-black text-[#2f6f9e]"
-          >
-            {query.isFetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Muat ulang
-          </button>
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div className="relative md:flex-1">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9aacb8]" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Cari nomor pelanggan"
+              aria-label="Cari nomor pelanggan"
+              className="h-11 w-full rounded-xl border border-[#d5e3ee] bg-[#f8fafc] pl-9 pr-3 text-sm font-semibold text-[#2a1a22] outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2 md:flex">
+            <select
+              value={pic}
+              onChange={(event) => setPic(event.target.value)}
+              aria-label="Penanggung jawab"
+              className="h-11 rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-bold text-[#2a1a22] md:w-36"
+            >
+              <option value="">Semua PIC</option>
+              {options.pics.map((item: string) => <option key={item} value={item}>{item}</option>)}
+            </select>
+            <select
+              value={sumber}
+              onChange={(event) => setSumber(event.target.value)}
+              aria-label="Asal pelanggan"
+              className="h-11 rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-bold text-[#2a1a22] md:w-36"
+            >
+              <option value="">Semua asal</option>
+              {options.sumbers.map((item: string) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setView(view === "history" ? "today" : "history")}
+              aria-pressed={view === "history"}
+              className={`inline-flex h-11 flex-1 items-center justify-center rounded-xl border px-4 text-xs font-black md:flex-none ${
+                view === "history" ? "border-[#2a1a22] bg-[#2a1a22] text-white" : "border-[#d5e3ee] text-slate-600"
+              }`}
+            >
+              Riwayat aktivitas
+            </button>
+            <button
+              type="button"
+              onClick={refresh}
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#d5e3ee] px-4 text-xs font-black text-[#2f6f9e]"
+            >
+              {query.isFetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Muat ulang
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Isi */}
       {loading ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => <div key={i} className="h-64 animate-pulse rounded-2xl bg-slate-100" />)}
+        <div className="grid gap-2.5">
+          {[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-100 md:h-14" />)}
         </div>
       ) : query.isError ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
@@ -800,7 +864,7 @@ export default function FollowUpPanelView() {
           {view === "overdue" && stats.overdue > items.length ? (
             <p className="text-xs font-semibold text-[#7c93a6]">Menampilkan {nfmt(items.length)} dari {nfmt(stats.overdue)} tugas.</p>
           ) : null}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-2.5 md:hidden">
             {visible.map((lead) => (
               <LeadCard
                 key={lead.id}
@@ -811,6 +875,12 @@ export default function FollowUpPanelView() {
               />
             ))}
           </div>
+          <LeadTable
+            leads={visible}
+            onWa={(lead) => void openWa(lead)}
+            onResult={setResultLead}
+            onSnooze={setSnoozeLead}
+          />
           {items.length > shown ? (
             <button
               type="button"

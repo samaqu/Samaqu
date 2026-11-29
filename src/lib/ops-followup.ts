@@ -127,6 +127,15 @@ export function closingFollowupPatch() {
   return { followup_status: "selesai" as const, outcome: "buy" as const, next_followup_at: null };
 }
 
+/**
+ * Nilai follow-up untuk lead BATAL (order dibatalkan atau lead dicatat batal): tidak ada yang perlu dikejar, jadi
+ * ditutup sebagai Lost dengan alasan "Alasan lainnya" dan tanpa jadwal. Dipakai di semua jalur yang membuat lead batal.
+ */
+export function batalFollowupPatch() {
+  // `outcome` dikosongkan: lead yang tadinya closing (hasil "Membeli") lalu batal tidak boleh tetap tercatat Membeli.
+  return { followup_status: "lost" as const, lost_reason: "Alasan lainnya" as const, outcome: null, next_followup_at: null };
+}
+
 /** State tugas dari jadwal + status lead. */
 export function taskState(
   lead: { next_followup_at?: string | null; followup_status?: string | null; do_not_contact?: boolean | null; outcome?: string | null },

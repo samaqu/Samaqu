@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { closingFollowupPatch, normalizeKontak } from "@/lib/ops-followup";
+import { batalFollowupPatch, closingFollowupPatch, normalizeKontak } from "@/lib/ops-followup";
 import { orderRevenue } from "@/lib/transaksi";
 
 /**
@@ -245,6 +245,8 @@ export async function revertLeadOnOrderCancelled(
     .update({
       status: LEAD_STATUS_CANCELLED,
       nominal: 0,
+      // Order batal: tidak ada yang perlu dikejar, tutup sebagai Lost (bukan Selesai/Membeli).
+      ...batalFollowupPatch(),
       updated_at: nowIso,
     })
     .eq("id", data.id)
