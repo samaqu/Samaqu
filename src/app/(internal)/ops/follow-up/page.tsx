@@ -61,6 +61,7 @@ const ACTION_LABEL: Record<string, string> = {
   schedule: "Jadwal diubah",
   set_pic: "PIC diubah",
   created: "Lead dibuat",
+  bulk_cleanup: "Pembersihan otomatis",
 };
 
 async function opsFetch(path: string, init?: RequestInit) {
