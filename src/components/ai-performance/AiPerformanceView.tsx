@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, MessageSquare, RefreshCw, Sparkles, Users, Wallet, XCircle } from "lucide-react";
 import { opsGet } from "@/app/(internal)/panel-admin/panel-api";
+import { isAdminHours } from "@/lib/admin-hours";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PromoFchSection, { type PromoFchData } from "@/components/ops/laporan/PromoFchSection";
 
@@ -67,13 +68,20 @@ const URUTAN_HARI = [1, 2, 3, 4, 5, 6, 0];
 const jam = (hour: number) => `${String(hour).padStart(2, "0")}.00`;
 
 /** Grafik "Waktu Pelanggan Paling Ramai Menghubungi": total pesan masuk per jam (WIB) + per hari dalam seminggu. */
-function ChatRamaiChart({ data }: { data?: { perJam: number[]; perHari: number[]; total: number } }) {
+function ChatRamaiChart({
+  data,
+  periode,
+}: {
+  data?: { perJam: number[]; perHari: number[]; total: number };
+  /** "bulan ini" untuk bulan berjalan, selain itu nama bulan (mis. "Oktober 2026"). */
+  periode: string;
+}) {
   const card = "rounded-2xl border bg-white p-4 shadow-sm sm:p-5";
   const head = (
     <div>
       <h3 className="text-base font-black" style={{ color: "#2a1a22" }}>Waktu Pelanggan Paling Ramai Menghubungi</h3>
       <p className="mt-0.5 text-xs" style={{ color: "#8a7d83" }}>
-        Menampilkan waktu dan hari dengan aktivitas WhatsApp tertinggi selama bulan ini.
+        Menampilkan waktu dan hari dengan aktivitas WhatsApp tertinggi selama {periode}.
       </p>
     </div>
   );
@@ -96,18 +104,18 @@ function ChatRamaiChart({ data }: { data?: { perJam: number[]; perHari: number[]
       <div className="flex flex-wrap items-start justify-between gap-2">
         {head}
         <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ background: "#e8f3fb", color: "#2f6f9e" }}>
-          {number(data.total)} pesan bulan ini
+          {number(data.total)} pesan {periode}
         </span>
       </div>
 
       <ul className="mt-3 space-y-0.5 text-sm" style={{ color: "#2a1a22" }}>
         <li>
           <b>Jam tersibuk: {jam(peakHour)}–{jam((peakHour + 1) % 24)}</b>
-          <span style={{ color: "#6B6A64" }}> ({number(maxJam)} pesan selama bulan ini)</span>
+          <span style={{ color: "#6B6A64" }}> ({number(maxJam)} pesan selama {periode})</span>
         </li>
         <li>
           <b>Hari tersibuk: {HARI[peakDay]}</b>
-          <span style={{ color: "#6B6A64" }}> ({number(maxHari)} pesan selama bulan ini)</span>
+          <span style={{ color: "#6B6A64" }}> ({number(maxHari)} pesan selama {periode})</span>
         </li>
       </ul>
 
@@ -220,6 +228,67 @@ function KpiCard({
   );
 }
 
+/**
+ * Status bot di hero. Bot hidup terus (jalan tiap menit); yang berubah hanya apakah ia membalas:
+ * jam admin (Senin-Sabtu 07.30-16.40 WIB) bot standby dan tidak membalas, selain itu bot membalas.
+ * Kill switch `off` dibaca dari mode bot; gagal dibaca = ikut jadwal saja. Jam dihitung setelah mount
+ * supaya hasil server dan browser tidak beda.
+ */
+function BotStatusBadge() {
+  const [off, setOff] = useState(false);
+  const [adminNow, setAdminNow] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const tick = () => setAdminNow(isAdminHours(Date.now()));
+    tick();
+    const timer = setInterval(tick, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    opsGet<{ mode?: string }>("/api/admin/wa-bot-mode")
+      .then((res) => {
+        if (alive) setOff(res.mode === "off");
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (adminNow === null) return null;
+  const badge = off
+    ? {
+        label: "Bot dimatikan",
+        background: "rgba(248,113,113,.16)",
+        color: "#fca5a5",
+        hint: "Mode bot dimatikan (kill switch): bot tidak membalas customer sama sekali.",
+      }
+    : adminNow
+      ? {
+          label: "Jam admin, bot standby",
+          background: "rgba(147,197,253,.16)",
+          color: "#9cc7ee",
+          hint: "Senin-Sabtu 07.30-16.40 WIB admin yang membalas. Bot tetap hidup dan mencatat pesan, tapi tidak membalas.",
+        }
+      : {
+          label: "Bot membalas",
+          background: "rgba(83,224,145,.14)",
+          color: "#82e6a8",
+          hint: "Di luar jam admin: bot yang membalas customer.",
+        };
+  return (
+    <span
+      className="rounded-full px-3 py-1 text-[11px] font-bold"
+      style={{ background: badge.background, color: badge.color }}
+      title={badge.hint}
+    >
+      {badge.label}
+    </span>
+  );
+}
+
 export default function AiPerformanceView() {
   const [month, setMonth] = useState(wibMonth);
   const [data, setData] = useState<Response | null>(null);
@@ -243,6 +312,8 @@ export default function AiPerformanceView() {
   }, [load]);
 
   const stats = data?.stats;
+  // Teks periode: "bulan ini" hanya untuk bulan berjalan; bulan lain memakai namanya.
+  const periode = month === wibMonth() ? "bulan ini" : data?.period.label || month;
 
   return (
     <section className="flex min-h-0 flex-col gap-4">
@@ -284,7 +355,7 @@ export default function AiPerformanceView() {
               <p className="text-xs text-white/60">SAMAQU Intelligence Overview</p>
             </div>
           </div>
-          <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ background: "rgba(83,224,145,.14)", color: "#82e6a8" }}>Operational</span>
+          <BotStatusBadge />
         </div>
         <h2 className="mt-5 text-2xl font-black sm:text-3xl">Performa AI Agent</h2>
         <p className="mt-1 text-xs text-white/60">Periode: {data?.period.label || month}</p>
@@ -346,7 +417,7 @@ export default function AiPerformanceView() {
               hint={
                 stats.closing > 0
                   ? `Rata-rata ${money(stats.nominal / stats.closing)} per closing`
-                  : "Belum ada closing bulan ini"
+                  : `Belum ada closing ${periode}`
               }
               icon={<Wallet size={16} />}
               tone="#7a4a8a"
@@ -357,9 +428,9 @@ export default function AiPerformanceView() {
             />
           </div>
 
-          <ChatRamaiChart data={stats.chatRamai} />
+          <ChatRamaiChart data={stats.chatRamai} periode={periode} />
 
-          <ProdukTerjualAi data={stats.produkTerjual} />
+          <ProdukTerjualAi data={stats.produkTerjual} periode={periode} />
 
           {stats.promoCover ? <PromoFchSection month={month} data={stats.promoCover} modeAi /> : null}
 

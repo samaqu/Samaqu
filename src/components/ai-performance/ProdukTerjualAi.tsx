@@ -73,7 +73,14 @@ function BreakdownColumn({ title, items, accent }: { title: string; items: Break
   );
 }
 
-export default function ProdukTerjualAi({ data }: { data?: ProdukTerjualData | null }) {
+export default function ProdukTerjualAi({
+  data,
+  periode = "bulan ini",
+}: {
+  data?: ProdukTerjualData | null;
+  /** "bulan ini" untuk bulan berjalan, selain itu nama bulan (mis. "Oktober 2026"). */
+  periode?: string;
+}) {
   const [sortMode, setSortMode] = useState<"units" | "revenue">("units");
   const [groupMode, setGroupMode] = useState<"series" | "product">("series");
   const [showAll, setShowAll] = useState(false);
@@ -101,7 +108,7 @@ export default function ProdukTerjualAi({ data }: { data?: ProdukTerjualData | n
         <div>
           <h2 className="text-lg font-black tracking-tight text-[#374151]">Produk Paling Banyak Terjual Melalui AI</h2>
           <p className="text-xs font-medium text-slate-500">
-            Daftar produk yang berhasil terjual melalui bantuan AI bulan ini, diurutkan berdasarkan jumlah unit terjual.
+            Daftar produk yang berhasil terjual melalui bantuan AI {periode === "bulan ini" ? periode : `pada ${periode}`}, diurutkan berdasarkan jumlah unit terjual.
           </p>
         </div>
       </div>

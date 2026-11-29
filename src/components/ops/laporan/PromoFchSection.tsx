@@ -189,7 +189,7 @@ export default function PromoFchSection({
             <h2 className="text-sm font-black tracking-tight text-zinc-900">Rincian Biaya Free Gift</h2>
             <p className="mt-0.5 text-xs font-medium text-zinc-500">
               {modeAi
-                ? "Cover & hanger gratis yang ikut keluar di pesanan hasil closing AI bulan ini: berapa unit, nilainya, dan modalnya."
+                ? "Cover & hanger gratis yang ikut keluar di pesanan hasil closing AI pada periode ini: berapa unit, nilainya, dan modalnya."
                 : "Promo Free Cover Hanger: berapa cover & hanger gratis yang keluar, dari mana asalnya, dan sisa stoknya. Uangnya sudah ikut Total Omset, modalnya sudah ada di Modal Barang Terjual, jadi tidak mengurangi laba lagi."}
             </p>
           </div>
