@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail, opsIdentity } from "@/lib/ops-auth";
 import { canModifyLead } from "@/lib/lead-guard";
 import { OUTCOMES, jakartaDayBounds, isActiveTask } from "@/lib/ops-followup";
+import { buildFollowupDraft } from "@/lib/followup-draft";
 
 /**
  * Follow-up Center — API.
@@ -269,6 +270,21 @@ export async function POST(req: NextRequest) {
       });
       if (error && error.code !== "23505") return NextResponse.json({ error: error.message }, { status: 500 });
       return NextResponse.json({ ok: true, duplicate: error?.code === "23505" });
+    }
+
+    // ── Draf pesan follow-up + "Kenapa begini" (admin belajar closing). Tidak mengirim apa pun. ──
+    if (action === "draft") {
+      if (!isActiveTask(lead)) return NextResponse.json({ error: "Lead ini sudah tidak aktif di follow-up" }, { status: 400 });
+      const draft = await buildFollowupDraft(admin, lead, { withReasons: true });
+      if (!draft.ok) return NextResponse.json({ error: draft.error }, { status: draft.status });
+      await admin.from("lead_activities").insert({
+        lead_id: leadId,
+        actor,
+        action: "draft_ai",
+        note: draft.text,
+        source: "office",
+      });
+      return NextResponse.json({ ok: true, draft: { text: draft.text, reasons: draft.reasons, chatRows: draft.chatRows } });
     }
 
     // ── Jadwalkan ulang ──

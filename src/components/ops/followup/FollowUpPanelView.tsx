@@ -82,6 +82,7 @@ const WIB_MS = 7 * 3_600_000;
 
 const ACTION_LABEL: Record<string, string> = {
   open_wa: "Membuka WhatsApp",
+  draft_ai: "Draf pesan dibuat",
   result: "Hasil dicatat",
   schedule: "Jadwal diubah",
   set_pic: "Penanggung jawab diubah",
@@ -497,16 +498,108 @@ function SnoozeSheet({ lead, onClose, onSaved }: { lead: TaskLead; onClose: () =
   );
 }
 
+function DraftSheet({ lead, onClose, onWa }: { lead: TaskLead; onClose: () => void; onWa: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const [reasons, setReasons] = useState<string[]>([]);
+  const [chatRows, setChatRows] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  async function make() {
+    setLoading(true);
+    setError("");
+    setCopied(false);
+    try {
+      const json = await opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "draft", leadId: lead.id }) });
+      setText(json.draft.text);
+      setReasons(json.draft.reasons || []);
+      setChatRows(json.draft.chatRows ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal membuat draf. Coba lagi.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Sheet title="Draf pesan" subtitle={lead.kontak} onClose={() => { if (!loading) onClose(); }}>
+      <p className="mb-3 text-xs font-semibold leading-relaxed text-[#6b7f8f]">
+        Ini contoh pesan dari AI. Baca dan sesuaikan dulu sebelum dikirim, karena kamu yang paling tahu pelanggannya.
+      </p>
+      {!text ? (
+        <button
+          type="button"
+          onClick={() => void make()}
+          disabled={loading}
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#2a1a22] text-sm font-black text-white disabled:opacity-50"
+        >
+          {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} Buat draf pesan
+        </button>
+      ) : (
+        <>
+          <textarea
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            rows={6}
+            className="w-full resize-y rounded-2xl border-2 border-[#c9d6df] bg-white p-3 text-[15px] leading-relaxed text-[#2a1a22] outline-none focus-visible:border-[#4a90c2]"
+          />
+          {chatRows === 0 ? (
+            <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+              Riwayat chat pelanggan ini tidak ditemukan, jadi draf hanya dari data lead. Cek dulu isi chatnya di WhatsApp.
+            </p>
+          ) : null}
+          {reasons.length ? (
+            <div className="mt-3 rounded-2xl bg-[#eef4f9] p-3.5">
+              <p className="text-sm font-black text-[#2a1a22]">Kenapa begini?</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs font-semibold leading-relaxed text-[#3d5566]">
+                {reasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            </div>
+          ) : null}
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => { void navigator.clipboard.writeText(text); setCopied(true); }}
+              className="inline-flex h-11 items-center justify-center rounded-xl border-2 border-[#9db8cb] text-sm font-black text-[#25506b]"
+            >
+              {copied ? "Tersalin" : "Salin"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onWa(text)}
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1fa855] text-sm font-black text-white"
+            >
+              <MessageCircle size={16} /> Chat WA
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => void make()}
+            disabled={loading}
+            className="mt-2 inline-flex h-10 w-full items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e] disabled:opacity-50"
+          >
+            {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Buat ulang draf
+          </button>
+        </>
+      )}
+      {error ? <p role="alert" className="mt-3 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">{error}</p> : null}
+    </Sheet>
+  );
+}
+
 function LeadCard({
   lead,
   onWa,
   onResult,
   onSnooze,
+  onDraft,
 }: {
   lead: TaskLead;
   onWa: () => void;
   onResult: () => void;
   onSnooze: () => void;
+  onDraft: () => void;
 }) {
   const info = [lead.produk || "Produk belum dicatat", lead.sumber, `PIC ${lead.pic || "-"}`].filter(Boolean).join(" · ");
   return (
@@ -535,9 +628,14 @@ function LeadCard({
           <IconCheckCircle size={16} /> Catat hasil
         </button>
       </div>
-      <button type="button" onClick={onSnooze} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e]">
-        <IconCalendarClock size={14} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
-      </button>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onDraft} className="inline-flex h-9 items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e]">
+          <Sparkles size={14} /> Draf pesan
+        </button>
+        <button type="button" onClick={onSnooze} className="inline-flex h-9 items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e]">
+          <IconCalendarClock size={14} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -548,11 +646,13 @@ function LeadTable({
   onWa,
   onResult,
   onSnooze,
+  onDraft,
 }: {
   leads: TaskLead[];
   onWa: (lead: TaskLead) => void;
   onResult: (lead: TaskLead) => void;
   onSnooze: (lead: TaskLead) => void;
+  onDraft: (lead: TaskLead) => void;
 }) {
   return (
     <div className="hidden overflow-x-auto rounded-2xl border border-[#e3ebf1] bg-white shadow-sm md:block">
@@ -602,6 +702,13 @@ function LeadTable({
                   </button>
                   <button
                     type="button"
+                    onClick={() => onDraft(lead)}
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-black text-[#2f6f9e] hover:bg-[#f5f8fa]"
+                  >
+                    <Sparkles size={14} /> Draf
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onResult(lead)}
                     className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2a1a22] px-3 text-xs font-black text-white hover:brightness-125"
                   >
@@ -636,6 +743,7 @@ export default function FollowUpPanelView() {
   const [autoPicked, setAutoPicked] = useState(false);
   const [resultLead, setResultLead] = useState<TaskLead | null>(null);
   const [snoozeLead, setSnoozeLead] = useState<TaskLead | null>(null);
+  const [draftLead, setDraftLead] = useState<TaskLead | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search.trim()), 300);
@@ -685,13 +793,13 @@ export default function FollowUpPanelView() {
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["followups"] });
 
-  async function openWa(lead: TaskLead) {
+  async function openWa(lead: TaskLead, text?: string) {
     const link = waLink(lead.kontak);
     if (!link) {
       toast({ title: "Nomor tidak valid", description: `Kontak "${lead.kontak}" bukan nomor WhatsApp yang bisa dipakai.`, variant: "destructive" });
       return;
     }
-    window.open(link, "_blank", "noopener,noreferrer");
+    window.open(text ? `${link}?text=${encodeURIComponent(text)}` : link, "_blank", "noopener,noreferrer");
     // Tercatat otomatis sebagai "sudah dihubungi" (percobaan kontak). Gagal mencatat tidak menghalangi admin.
     try {
       await opsFetch("/api/ops/followups", {
@@ -872,6 +980,7 @@ export default function FollowUpPanelView() {
                 onWa={() => void openWa(lead)}
                 onResult={() => setResultLead(lead)}
                 onSnooze={() => setSnoozeLead(lead)}
+                onDraft={() => setDraftLead(lead)}
               />
             ))}
           </div>
@@ -880,6 +989,7 @@ export default function FollowUpPanelView() {
             onWa={(lead) => void openWa(lead)}
             onResult={setResultLead}
             onSnooze={setSnoozeLead}
+            onDraft={setDraftLead}
           />
           {items.length > shown ? (
             <button
@@ -895,6 +1005,14 @@ export default function FollowUpPanelView() {
 
       {resultLead ? (
         <ResultSheet key={resultLead.id} lead={resultLead} onClose={() => setResultLead(null)} onSaved={refresh} />
+      ) : null}
+      {draftLead ? (
+        <DraftSheet
+          key={draftLead.id}
+          lead={draftLead}
+          onClose={() => setDraftLead(null)}
+          onWa={(text) => { void openWa(draftLead, text); }}
+        />
       ) : null}
       {snoozeLead ? (
         <SnoozeSheet key={snoozeLead.id} lead={snoozeLead} onClose={() => setSnoozeLead(null)} onSaved={refresh} />

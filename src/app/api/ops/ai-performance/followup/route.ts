@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail } from "@/lib/ops-auth";
-import { getAdminProfile } from "@/lib/ai/config";
-import { fetchWithRetry } from "@/lib/ai/provider";
+import { buildFollowupDraft } from "@/lib/followup-draft";
 import { defaultFirstFollowup, isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
 
 /**
@@ -16,19 +15,6 @@ import { defaultFirstFollowup, isActiveTask, normalizeKontak, taskState } from "
 
 const AGENT_PIC = "Agent";
 const DRAFT_ACTION = "agent_draft";
-const DRAFT_MODEL = "deepseek/deepseek-v4.1-flash";
-
-const SYSTEM = `Kamu Agent penjualan SAMAQU (busana muslim pria: thobe, kandora, dll). Tugasmu menulis SATU pesan follow-up WhatsApp ke calon pembeli yang belum closing.
-Ini pesan PEMBUKA yang kita kirim duluan setelah customer berhenti membalas. Bukan balasan.
-Aturan:
-- Bahasa Indonesia santai tapi sopan, sapa "Ka", maksimal 3 kalimat pendek.
-- JANGAN mulai dengan salam balasan ("Wa'alaikumussalam", "Waalaikumsalam"). Mulai dengan "Halo Ka" atau "Hai Ka".
-- Lanjutkan dari titik TERAKHIR percakapan: kalau pertanyaan terakhir kita belum dijawab, tanyakan lagi dengan kalimat baru. Jangan mengulang hal yang sudah dibahas atau dijawab.
-- Produk: pakai yang benar-benar dibahas di chat terakhir. Catatan lead hanyalah asal lead, jangan disebut ("iklan", "cara order") kecuali itu topik terakhir.
-- Akhiri dengan satu pertanyaan ringan.
-- JANGAN mengarang harga, diskon, stok, ukuran, alamat, kode pos, atau janji apa pun yang tidak tertulis di data di bawah.
-- Kalau data kurang, tulis sapaan hangat yang menanyakan apakah masih berminat.
-- Keluarkan hanya teks pesannya, tanpa tanda kutip dan tanpa penjelasan.`;
 
 const NO_REPLY_AFTER_MS = 2 * 86400000;
 
@@ -155,74 +141,9 @@ export async function POST(req: NextRequest) {
   if (!lead || lead.pic !== AGENT_PIC) return NextResponse.json({ error: "Lead jalur Agent tidak ditemukan" }, { status: 404 });
   if (!isActiveTask(lead)) return NextResponse.json({ error: "Lead ini sudah tidak aktif di follow-up" }, { status: 400 });
 
-  const profile = await getAdminProfile();
-  if (!profile.enabled) return NextResponse.json({ error: "Kredensial AI belum tersedia." }, { status: 503 });
-
-  // Riwayat chat WhatsApp lead ini (nomor dicocokkan lewat angka belakang, format 08xx/62xx sama saja).
-  const tail = normalizeKontak(lead.kontak);
-  let chat = "";
-  if (tail && /^\d+$/.test(tail)) {
-    const { data: msgs } = await admin
-      .from("wa_inbox")
-      .select("message, reply_text, created_at")
-      .eq("is_group", false)
-      .ilike("sender", `%${tail}`)
-      .order("created_at", { ascending: false })
-      .limit(12);
-    const rows = (msgs || []).slice().reverse();
-    const wib = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3600000).toISOString().slice(5, 16).replace("T", " ");
-    chat = rows
-      .flatMap((m) => {
-        const t = wib(m.created_at);
-        return [
-          m.message ? `[${t}] Customer: ${String(m.message).slice(0, 300)}` : "",
-          m.reply_text ? `[${t}] Agent: ${String(m.reply_text).slice(0, 300)}` : "",
-        ];
-      })
-      .filter(Boolean)
-      .join("\n");
-    const last = rows[rows.length - 1];
-    if (last) {
-      const hari = Math.floor((Date.now() - new Date(last.created_at).getTime()) / 86400000);
-      chat += `\n\nPercakapan terakhir ${hari <= 0 ? "hari ini" : `${hari} hari lalu`}; yang bicara terakhir: ${last.reply_text ? "Agent (customer belum menjawab)" : "Customer"}.`;
-    }
-  }
-
-  const userPrompt = [
-    `Produk di data lead: ${lead.produk || "(belum tercatat, simpulkan dari chat)"}`,
-    `Asal lead (jangan disebut di pesan): ${lead.note_followup || lead.catatan || "(kosong)"}`,
-    `Riwayat chat terakhir (urut dari lama ke baru):\n${chat || "(tidak ada riwayat chat)"}`,
-  ].join("\n");
-
-  // DeepSeek lewat Command Code (kredensial sama dengan chat). `reasoning_effort: "off"` mematikan
-  // token berpikir (hasil uji model); `chat_template_kwargs` milik provider.ts tidak berpengaruh di sini.
-  const res = await fetchWithRetry(
-    `${profile.baseUrl.replace(/\/+$/, "")}/chat/completions`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${profile.apiKey}` },
-      body: JSON.stringify({
-        model: DRAFT_MODEL,
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.5,
-        max_tokens: 300,
-        reasoning_effort: "off",
-      }),
-      signal: AbortSignal.timeout(45_000),
-    },
-    2,
-  );
-  if (!res.ok) {
-    console.error("[AGENT-FOLLOWUP] provider:", res.status, (await res.text().catch(() => "")).slice(0, 200));
-    return NextResponse.json({ error: "Agent sedang tidak bisa menyusun draf. Coba lagi." }, { status: 502 });
-  }
-  const json = await res.json().catch(() => null);
-  const content = String(json?.choices?.[0]?.message?.content || "");
-  const text = content.trim().replace(/^["“]|["”]$/g, "").slice(0, 1000);
-  if (!text) return NextResponse.json({ error: "Draf kosong. Coba lagi." }, { status: 502 });
+  const draft = await buildFollowupDraft(admin, lead, { withReasons: false });
+  if (!draft.ok) return NextResponse.json({ error: draft.error }, { status: draft.status });
+  const text = draft.text;
 
   const { error } = await admin.from("lead_activities").insert({
     lead_id: leadId,
