@@ -131,8 +131,8 @@ function Tile({
 
 /**
  * `data` (opsional): angka sudah disediakan pemanggil, jadi kartu TIDAK mengambil sendiri. Dipakai AI Performance.
- * `modeAi` (opsional): versi khusus AI, menyembunyikan stok (stok seluruh toko) dan asal "Website"; asal pesanan
- * tetap tampil (Bot WA vs Input admin) supaya selisihnya dengan Laporan Office terlihat.
+ * `modeAi` (opsional): versi khusus AI (hanya order Bot WA): menyembunyikan blok Asal pesanan dan kolom Asal karena
+ * semuanya Bot WA, dan memakai kalimat khusus AI. Sisa stok tetap tampil seperti di Laporan.
  * Tanpa keduanya kartu bekerja persis seperti di Laporan Office.
  */
 export default function PromoFchSection({
@@ -176,10 +176,8 @@ export default function PromoFchSection({
     };
   });
   const maxGratis = Math.max(1, ...varianRows.map((row) => row.gratis));
-  const waspada = modeAi ? [] : varianRows.filter((row) => row.stok === 0 || (row.hari !== null && row.hari <= HARI_WASPADA));
-  // Versi AI tidak punya asal "Website" (semua closing berasal dari chat WA).
-  const origins = modeAi ? ORIGIN_ORDER.filter((origin) => origin !== "website") : ORIGIN_ORDER;
-  const persen = data ? bagiPersen(origins.map((origin) => data.perAsal[origin])) : [];
+  const waspada = varianRows.filter((row) => row.stok === 0 || (row.hari !== null && row.hari <= HARI_WASPADA));
+  const persen = data ? bagiPersen(ORIGIN_ORDER.map((origin) => data.perAsal[origin])) : [];
 
   return (
     <section data-testid="promo-fch-card" className="lpr-rise rounded-3xl border border-[#E4E4E7] bg-[#EFEFF1] p-5 shadow-sm md:p-6">
@@ -192,7 +190,7 @@ export default function PromoFchSection({
             <h2 className="text-sm font-black tracking-tight text-zinc-900">Rincian Biaya Free Gift</h2>
             <p className="mt-0.5 text-xs font-medium text-zinc-500">
               {modeAi
-                ? "Cover & hanger gratis yang ikut keluar di pesanan hasil closing AI pada periode ini: berapa unit, nilainya, dan modalnya."
+                ? "Promo Free Cover Hanger dari pesanan Bot WA: berapa cover & hanger gratis yang keluar, berapa yang dibeli customer, dan sisa stoknya."
                 : "Promo Free Cover Hanger: berapa cover & hanger gratis yang keluar, dari mana asalnya, dan sisa stoknya. Uangnya sudah ikut Total Omset, modalnya sudah ada di Modal Barang Terjual, jadi tidak mengurangi laba lagi."}
             </p>
           </div>
@@ -236,7 +234,9 @@ export default function PromoFchSection({
               note={
                 data.modalTanpaData > 0
                   ? `${nfmt(data.modalTanpaData)} cover belum punya data modal`
-                  : "uang yang benar-benar keluar (HPP)"
+                  : modeAi
+                    ? "Total HPP"
+                    : "uang yang benar-benar keluar (HPP)"
               }
             />
           </div>
@@ -260,7 +260,8 @@ export default function PromoFchSection({
             </div>
           ) : null}
 
-          {/* 3. Asal pesanan */}
+          {/* 3. Asal pesanan (disembunyikan di versi AI: semua order sudah Bot WA) */}
+          {modeAi ? null : (
           <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Asal pesanan</p>
@@ -269,7 +270,7 @@ export default function PromoFchSection({
             {keluar > 0 ? (
               <>
                 <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-zinc-100">
-                  {origins.map((origin) =>
+                  {ORIGIN_ORDER.map((origin) =>
                     data.perAsal[origin] > 0 ? (
                       <span
                         key={origin}
@@ -281,7 +282,7 @@ export default function PromoFchSection({
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-                  {origins.map((origin, index) => (
+                  {ORIGIN_ORDER.map((origin, index) => (
                     <span key={origin} className="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-900">
                       <span className={`h-2.5 w-2.5 rounded-full ring-1 ring-zinc-300 ${ORIGIN_META[origin].bar}`} />
                       {ORIGIN_META[origin].label}
@@ -291,17 +292,12 @@ export default function PromoFchSection({
                     </span>
                   ))}
                 </div>
-                {modeAi ? (
-                  <p className="mt-2 text-[11px] font-semibold text-zinc-500">
-                    Bot WA = order dari draft bot (sama dengan Laporan Office). Input admin = closing AI yang ordernya
-                    dicatat atau diperbaiki admin.
-                  </p>
-                ) : null}
               </>
             ) : (
               <p className="mt-2 text-xs font-semibold text-zinc-500">Belum ada cover gratis yang keluar di {data.period.label}.</p>
             )}
           </div>
+          )}
 
           {/* 4. Per varian: gratis, dibeli, stok, perkiraan hari */}
           <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -318,7 +314,6 @@ export default function PromoFchSection({
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100">
                     <span className="block h-full rounded-full bg-zinc-800" style={{ width: `${(row.gratis / maxGratis) * 100}%` }} />
                   </div>
-                  {modeAi ? null : (
                   <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
                     <Package size={12} strokeWidth={2} />
                     Sisa stok{" "}
@@ -329,12 +324,11 @@ export default function PromoFchSection({
                       <span className="font-black text-rose-700">· habis</span>
                     ) : null}
                   </p>
-                  )}
                 </div>
               ))}
             </div>
             <p className="mt-3 border-t border-zinc-100 pt-2.5 text-[11px] font-semibold text-zinc-500">
-              Dibeli (berbayar, termasuk add-on Open Order): {nfmt(data.dibeli.unit)} cover · {rp(data.dibeli.omzet)}
+              {modeAi ? "Dibeli customer (cross-selling bot)" : "Dibeli (berbayar, termasuk add-on Open Order)"}: {nfmt(data.dibeli.unit)} cover · {rp(data.dibeli.omzet)}
             </p>
           </div>
 
@@ -382,7 +376,7 @@ export default function PromoFchSection({
                       <th className="px-3 py-2.5">Pelanggan</th>
                       <th className="px-3 py-2.5">Varian</th>
                       <th className="px-3 py-2.5 text-right">Cover</th>
-                      <th className="px-3 py-2.5">Asal</th>
+                      {modeAi ? null : <th className="px-3 py-2.5">Asal</th>}
                       <th className="px-3 py-2.5">Status</th>
                     </tr>
                   </thead>
@@ -394,17 +388,19 @@ export default function PromoFchSection({
                         <td className="px-3 py-2 font-semibold text-zinc-700">{row.pelanggan}</td>
                         <td className="px-3 py-2 font-semibold text-zinc-600">{row.varian}</td>
                         <td className="px-3 py-2 text-right font-black tabular-nums text-zinc-900">{nfmt(row.unit)}</td>
-                        <td className="px-3 py-2">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${ORIGIN_META[row.asal].badge}`}>
-                            {ORIGIN_META[row.asal].label}
-                          </span>
-                        </td>
+                        {modeAi ? null : (
+                          <td className="px-3 py-2">
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${ORIGIN_META[row.asal].badge}`}>
+                              {ORIGIN_META[row.asal].label}
+                            </span>
+                          </td>
+                        )}
                         <td className="px-3 py-2 font-semibold text-zinc-600">{row.status}</td>
                       </tr>
                     ))}
                     {!data.rinci.length ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-4 text-center font-semibold text-zinc-500">
+                        <td colSpan={modeAi ? 6 : 7} className="px-3 py-4 text-center font-semibold text-zinc-500">
                           Belum ada pesanan dengan cover gratis di periode ini.
                         </td>
                       </tr>

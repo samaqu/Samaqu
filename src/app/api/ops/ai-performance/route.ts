@@ -6,6 +6,8 @@ import { SALE_STATUSES, orderRevenue, statusLabel } from "@/lib/transaksi";
 import {
   buildPromoFchReport,
   COVER_PRODUCT_IDS,
+  VARIAN_KOKO,
+  VARIAN_THOBE,
   type PromoItem,
   type PromoOrder,
 } from "@/lib/promo-fch-report";
@@ -385,12 +387,12 @@ async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNum
 }
 
 /**
- * Cover & Hanger dari order closing AI: kartu "Rincian Biaya Free Gift" versi AI. Bahannya DAFTAR ORDER YANG SAMA
- * dengan angka closing dan "Produk terjual lewat AI" (`orderNumbers`), jadi otomatis cocok dengan 74 closing itu.
- * Aturan gratis vs dibeli = `buildPromoFchReport` (fungsi yang sama dengan kartu di Laporan Office). Hanya membaca.
- * Bentuk keluarannya sama dengan `/api/ops/promo-fch` supaya komponen kartu bisa dipakai ulang; `stok` sengaja
- * kosong karena stok cover itu stok seluruh toko, bukan stok AI. `perAsal.bot` = order dari draft bot (sama dengan
- * "Bot WA" di Laporan Office), `perAsal.admin` = sisanya, yaitu closing AI yang ordernya dicatat/diperbaiki admin.
+ * Cover & Hanger khusus AI: kartu "Rincian Biaya Free Gift" versi AI. Bahannya order closing AI yang dihitung
+ * (`orderNumbers`, sama dengan angka closing dan "Produk terjual lewat AI"), DIPERSEMPIT ke order Bot WA saja
+ * (draft bertanda "Draft dari chat WA"), jadi cover gratisnya sama dengan potongan "Bot WA" di Laporan Office.
+ * Aturan gratis vs dibeli = `buildPromoFchReport` (fungsi yang sama dengan kartu di Laporan Office); "dibeli" =
+ * cover yang dibayar customer (bukti bot berhasil cross-selling). Bentuk keluarannya sama dengan
+ * `/api/ops/promo-fch` supaya komponen kartu bisa dipakai ulang. Hanya membaca.
  */
 async function coverFromClosings(
   admin: ReturnType<typeof getSupabaseAdmin>,
@@ -412,19 +414,9 @@ async function coverFromClosings(
     }
   }
 
-  const items: PromoItem[] = [];
-  for (let i = 0; i < orders.length; i += CHUNK) {
-    const { data, error } = await admin
-      .from("order_items")
-      .select("*")
-      .in("order_id", orders.slice(i, i + CHUNK).map((order) => String(order.id)))
-      .in("product_id", [...COVER_PRODUCT_IDS]);
-    if (error) throw new Error(error.message);
-    items.push(...((data || []) as PromoItem[]));
-  }
-
-  // Asal pesanan seperti Laporan Office: "bot" = order dari draft bot ("Draft dari chat WA"), selain itu "admin"
-  // (closing AI yang ordernya dicatat/diperbaiki admin: draft backfill, draft manual, atau order manual yang cocok).
+  // KHUSUS AI = order Bot WA, definisi yang sama dengan potongan "Bot WA" di Laporan Office: order yang lahir dari
+  // draft bot (`order_drafts.ai_note` "Draft dari chat WA"). Closing AI yang ordernya dicatat/diperbaiki admin
+  // (draft backfill, draft manual, order manual yang cocok) tidak ikut kartu ini.
   const botNumbers = new Set<string>();
   const orderNumbersAll = orders.map((order) => String(order.order_number || "")).filter(Boolean);
   for (let i = 0; i < orderNumbersAll.length; i += CHUNK) {
@@ -435,6 +427,18 @@ async function coverFromClosings(
       .ilike("ai_note", "Draft dari chat WA%");
     if (error) throw new Error(error.message);
     for (const row of data || []) botNumbers.add(String(row.approved_order_number || ""));
+  }
+  const botOrders = orders.filter((order) => botNumbers.has(String(order.order_number || "")));
+
+  const items: PromoItem[] = [];
+  for (let i = 0; i < botOrders.length; i += CHUNK) {
+    const { data, error } = await admin
+      .from("order_items")
+      .select("*")
+      .in("order_id", botOrders.slice(i, i + CHUNK).map((order) => String(order.id)))
+      .in("product_id", [...COVER_PRODUCT_IDS]);
+    if (error) throw new Error(error.message);
+    items.push(...((data || []) as PromoItem[]));
   }
 
   // Modal per unit: HPP baris bila ada, kalau tidak HPP produk (sama seperti `/api/ops/promo-fch`).
@@ -455,18 +459,38 @@ async function coverFromClosings(
   const dayKeys = Array.from({ length: hariBerjalan }, (_, i) => `${month.value}-${String(i + 1).padStart(2, "0")}`);
 
   const report = buildPromoFchReport({
-    orders,
+    orders: botOrders,
     items,
-    originOf: (order) => (botNumbers.has(String(order.order_number || "")) ? "bot" : "admin"),
+    originOf: () => "bot",
     hppOf,
     dayKeys,
     statusLabel,
   });
 
+  // Sisa stok = stok cover seluruh toko yang sama dengan Laporan (stok memang tidak dibedakan per AI). "Perkiraan hari
+  // cukup" sengaja null: laju keluar versi AI hanya sebagian kecil pemakaian toko, jadi perkiraannya akan menyesatkan.
+  const stok = await Promise.all(
+    [VARIAN_THOBE, VARIAN_KOKO].map(async (varian) => {
+      try {
+        const { data, error } = await admin
+          .from("product_variant_stock")
+          .select("effective_stock")
+          .eq("product_id", "cover-hanger")
+          .eq("color", varian)
+          .eq("size", "ALL SIZE")
+          .maybeSingle();
+        const value = Number((data as { effective_stock?: unknown } | null)?.effective_stock);
+        return { varian, stok: !error && Number.isFinite(value) ? value : null, perkiraanHari: null as number | null };
+      } catch {
+        return { varian, stok: null as number | null, perkiraanHari: null as number | null };
+      }
+    }),
+  );
+
   return {
     period: { month: month.value, label: month.label, isPartial, hariBerjalan },
     ...report,
-    stok: [] as { varian: string; stok: number | null; perkiraanHari: number | null }[],
+    stok,
   };
 }
 
