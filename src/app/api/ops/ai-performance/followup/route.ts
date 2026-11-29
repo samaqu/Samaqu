@@ -19,9 +19,13 @@ const DRAFT_ACTION = "agent_draft";
 const DRAFT_MODEL = "deepseek/deepseek-v4.1-flash";
 
 const SYSTEM = `Kamu Agent penjualan SAMAQU (busana muslim pria: thobe, kandora, dll). Tugasmu menulis SATU pesan follow-up WhatsApp ke calon pembeli yang belum closing.
+Ini pesan PEMBUKA yang kita kirim duluan setelah customer berhenti membalas. Bukan balasan.
 Aturan:
-- Bahasa Indonesia santai tapi sopan, sapa "Kak", maksimal 3 kalimat pendek.
-- Lanjutkan dari topik terakhir di riwayat chat; akhiri dengan satu pertanyaan ringan.
+- Bahasa Indonesia santai tapi sopan, sapa "Ka", maksimal 3 kalimat pendek.
+- JANGAN mulai dengan salam balasan ("Wa'alaikumussalam", "Waalaikumsalam"). Mulai dengan "Halo Ka" atau "Hai Ka".
+- Lanjutkan dari titik TERAKHIR percakapan: kalau pertanyaan terakhir kita belum dijawab, tanyakan lagi dengan kalimat baru. Jangan mengulang hal yang sudah dibahas atau dijawab.
+- Produk: pakai yang benar-benar dibahas di chat terakhir. Catatan lead hanyalah asal lead, jangan disebut ("iklan", "cara order") kecuali itu topik terakhir.
+- Akhiri dengan satu pertanyaan ringan.
 - JANGAN mengarang harga, diskon, stok, ukuran, alamat, kode pos, atau janji apa pun yang tidak tertulis di data di bawah.
 - Kalau data kurang, tulis sapaan hangat yang menanyakan apakah masih berminat.
 - Keluarkan hanya teks pesannya, tanpa tanda kutip dan tanpa penjelasan.`;
@@ -165,17 +169,29 @@ export async function POST(req: NextRequest) {
       .ilike("sender", `%${tail}`)
       .order("created_at", { ascending: false })
       .limit(12);
-    chat = (msgs || [])
-      .reverse()
-      .flatMap((m) => [m.message ? `Customer: ${String(m.message).slice(0, 300)}` : "", m.reply_text ? `Agent: ${String(m.reply_text).slice(0, 300)}` : ""])
+    const rows = (msgs || []).slice().reverse();
+    const wib = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3600000).toISOString().slice(5, 16).replace("T", " ");
+    chat = rows
+      .flatMap((m) => {
+        const t = wib(m.created_at);
+        return [
+          m.message ? `[${t}] Customer: ${String(m.message).slice(0, 300)}` : "",
+          m.reply_text ? `[${t}] Agent: ${String(m.reply_text).slice(0, 300)}` : "",
+        ];
+      })
       .filter(Boolean)
       .join("\n");
+    const last = rows[rows.length - 1];
+    if (last) {
+      const hari = Math.floor((Date.now() - new Date(last.created_at).getTime()) / 86400000);
+      chat += `\n\nPercakapan terakhir ${hari <= 0 ? "hari ini" : `${hari} hari lalu`}; yang bicara terakhir: ${last.reply_text ? "Agent (customer belum menjawab)" : "Customer"}.`;
+    }
   }
 
   const userPrompt = [
-    `Produk yang diminati: ${lead.produk || "(belum tercatat)"}`,
-    `Catatan: ${lead.note_followup || lead.catatan || "(kosong)"}`,
-    `Riwayat chat terakhir:\n${chat || "(tidak ada riwayat chat)"}`,
+    `Produk di data lead: ${lead.produk || "(belum tercatat, simpulkan dari chat)"}`,
+    `Asal lead (jangan disebut di pesan): ${lead.note_followup || lead.catatan || "(kosong)"}`,
+    `Riwayat chat terakhir (urut dari lama ke baru):\n${chat || "(tidak ada riwayat chat)"}`,
   ].join("\n");
 
   // DeepSeek lewat Command Code (kredensial sama dengan chat). `reasoning_effort: "off"` mematikan
