@@ -2983,7 +2983,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                         <span className="block text-[10.5px] font-semibold text-slate-400 dark:text-slate-500">
                           {isEdit
                             ? "Mode Ubah: status PO/ready barang yang sudah tercatat tidak bisa diganti dari sini (stoknya sudah kepotong/belum). Barang baru yang ditambah otomatis PO."
-                            : "Bawaannya semua PO. Uncheck barang yang stoknya sebenarnya sudah ada — stok barang itu langsung dipotong sekarang, tidak ikut menunggu."}
+                            : "Otomatis dicek pas disimpan: sebanyak stok yang BENERAN ada sekarang langsung jadi ready (kepotong saat itu juga), sisanya otomatis PO — walau satu baris sama dipesan lebih dari stoknya (mis. pesan 4, stok 1 → 1 ready + 3 PO). Tidak perlu dicentang manual."}
                         </span>
                         <div className="space-y-1 pt-1">
                           {items.map((row, index) => {
@@ -2995,26 +2995,32 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                               .filter(Boolean)
                               .join(" · ");
                             return (
-                              <label
+                              <div
                                 key={index}
-                                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800"
+                                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"
                               >
                                 <span className="min-w-0 truncate font-semibold text-slate-700 dark:text-slate-200">
                                   {label}
                                   {detail ? <span className="font-normal text-slate-400"> · {detail}</span> : null}
                                   <span className="font-normal text-slate-400"> · {Number(row.quantity) || 0} pcs</span>
                                 </span>
-                                <span className="flex shrink-0 items-center gap-1.5">
-                                  <input
-                                    type="checkbox"
-                                    data-testid={`preorder-item-po-${index}`}
-                                    checked={row.is_preorder_item !== false}
-                                    disabled={isEdit}
-                                    onChange={(event) => updateRow(index, { is_preorder_item: event.target.checked })}
-                                  />
-                                  <span className="text-[10.5px] font-bold text-purple-700 dark:text-purple-300">PO</span>
-                                </span>
-                              </label>
+                                {isEdit ? (
+                                  <span className="flex shrink-0 items-center gap-1.5">
+                                    <input
+                                      type="checkbox"
+                                      data-testid={`preorder-item-po-${index}`}
+                                      checked={row.is_preorder_item !== false}
+                                      disabled={isEdit}
+                                      onChange={(event) => updateRow(index, { is_preorder_item: event.target.checked })}
+                                    />
+                                    <span className="text-[10.5px] font-bold text-purple-700 dark:text-purple-300">PO</span>
+                                  </span>
+                                ) : (
+                                  <span className="shrink-0 text-[10.5px] font-bold text-purple-700 dark:text-purple-300">
+                                    Dicek otomatis
+                                  </span>
+                                )}
+                              </div>
                             );
                           })}
                         </div>

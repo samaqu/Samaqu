@@ -20,7 +20,9 @@ import {
   preorderReadyLinesUnchanged,
   PREORDER_MIXED_READY_LOCKED_MESSAGE,
   PREORDER_NEEDS_PO_ITEM_MESSAGE,
+  variantKey,
 } from "@/lib/preorder";
+import { effectiveStockMap } from "@/lib/preorder-server";
 import { isLayananCategory } from "@/lib/layanan";
 import { kotaFromShipping } from "@/lib/kota";
 import { itemProductIds, loadOrderPhotoLookup } from "@/lib/order-photo-data";
@@ -303,6 +305,37 @@ async function buildSnapshot(
       is_preorder_item: row.is_preorder_item,
     });
   }
+
+  // Pre-order: admin tidak perlu centang manual "barang mana yang stok kosong" lagi — sebanyak
+  // stok yang BENERAN ada sekarang otomatis jadi baris ready (langsung kepotong), sisanya PO
+  // (menunggu "Stok sudah ready"). Satu baris bisa pecah jadi dua kalau stoknya sebagian
+  // ("4 dipesan, stok 1" → 1 ready + 3 PO). Baris Jasa dilewati (tidak punya stok).
+  if (wantsPreorder) {
+    const stockMap = await effectiveStockMap(
+      admin,
+      items.filter((item) => item.is_preorder_item && !isLayananCategory(item.category)).map((item) => item.product_id),
+    );
+    const split: Snapshot[] = [];
+    for (const item of items) {
+      if (!item.is_preorder_item || isLayananCategory(item.category)) {
+        split.push(item);
+        continue;
+      }
+      const available = Math.max(0, stockMap.get(variantKey(item)) ?? 0);
+      const readyQty = Math.min(item.quantity, available);
+      const poQty = item.quantity - readyQty;
+      if (readyQty <= 0) {
+        split.push(item);
+      } else if (poQty <= 0) {
+        split.push({ ...item, is_preorder_item: false });
+      } else {
+        split.push({ ...item, quantity: poQty, is_preorder_item: true });
+        split.push({ ...item, quantity: readyQty, is_preorder_item: false });
+      }
+    }
+    return { items: split };
+  }
+
   return { items };
 }
 
