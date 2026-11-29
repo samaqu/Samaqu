@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail } from "@/lib/ops-auth";
 import { getAdminProfile } from "@/lib/ai/config";
 import { fetchWithRetry } from "@/lib/ai/provider";
-import { isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
+import { defaultFirstFollowup, isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
 
 /**
  * Follow-up jalur Agent (lead ber-PIC "Agent") — tampil di AI Performance, TIDAK di Follow-up admin.
@@ -26,6 +26,72 @@ Aturan:
 - Kalau data kurang, tulis sapaan hangat yang menanyakan apakah masih berminat.
 - Keluarkan hanya teks pesannya, tanpa tanda kutip dan tanpa penjelasan.`;
 
+const NO_REPLY_AFTER_MS = 2 * 86400000;
+
+/**
+ * Catat hasil otomatis untuk lead Agent yang sudah di-follow-up admin (ada aktivitas `open_wa`) tapi belum
+ * dicatat hasilnya: ada chat masuk setelahnya -> "Pelanggan membalas"; 2 hari tanpa chat masuk -> "Belum ada
+ * balasan" + jadwal maju 2 hari. Hanya menyentuh lead yang punya `open_wa`; jalur manual (/api/ops/followups)
+ * tidak berubah. Idempotent: setelah tercatat (`auto_result`/`result`) lead dilewati.
+ */
+async function syncAutoResults(admin: ReturnType<typeof getSupabaseAdmin>, leads: any[]) {
+  if (!leads.length) return;
+  const { data: acts } = await admin
+    .from("lead_activities")
+    .select("lead_id, action, created_at")
+    .in("lead_id", leads.map((l) => l.id))
+    .in("action", ["open_wa", "result", "auto_result"])
+    .order("created_at", { ascending: false });
+
+  const lastOpen = new Map<string, number>();
+  const lastResult = new Map<string, number>();
+  for (const a of acts || []) {
+    const t = new Date(a.created_at).getTime();
+    const map = a.action === "open_wa" ? lastOpen : lastResult;
+    if (!map.has(a.lead_id)) map.set(a.lead_id, t);
+  }
+
+  const now = Date.now();
+  for (const lead of leads) {
+    const openAt = lastOpen.get(lead.id);
+    if (!openAt || (lastResult.get(lead.id) || 0) > openAt) continue;
+    const tail = normalizeKontak(lead.kontak);
+    if (!tail || !/^\d+$/.test(tail)) continue;
+
+    const { count } = await admin
+      .from("wa_inbox")
+      .select("id", { count: "exact", head: true })
+      .eq("is_group", false)
+      .ilike("sender", `%${tail}`)
+      .gt("created_at", new Date(openAt).toISOString());
+
+    let patch: Record<string, unknown> | null = null;
+    let outcome = "";
+    if ((count || 0) > 0) {
+      outcome = "replied";
+      patch = { outcome, last_contact_at: new Date(now).toISOString() };
+    } else if (now - openAt >= NO_REPLY_AFTER_MS) {
+      outcome = "no_reply";
+      patch = { outcome, followup_status: "dijadwalkan", next_followup_at: defaultFirstFollowup(new Date(now), 2) };
+    }
+    if (!patch) continue;
+
+    const { error } = await admin.from("leads").update(patch).eq("id", lead.id);
+    if (error) continue;
+    await admin.from("lead_activities").insert({
+      lead_id: lead.id,
+      actor: "Sistem",
+      action: "auto_result",
+      outcome,
+      note: outcome === "replied" ? "Customer membalas setelah follow-up (otomatis)" : "Tidak ada balasan 2 hari setelah follow-up (otomatis)",
+      prev_schedule: lead.next_followup_at || null,
+      next_schedule: (patch.next_followup_at as string) ?? lead.next_followup_at ?? null,
+      source: "auto",
+    });
+    Object.assign(lead, patch);
+  }
+}
+
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
   const admin = getSupabaseAdmin();
@@ -41,6 +107,7 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const leads = (data || []).filter((l) => isActiveTask(l));
+  await syncAutoResults(admin, leads).catch((e) => console.error("[AGENT-FOLLOWUP] sync:", e));
   const ids = leads.map((l) => l.id);
   const drafts = new Map<string, { text: string; at: string }>();
   if (ids.length) {
