@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, MessageSquare, RefreshCw, Sparkles, Users, Wallet, XCircle } from "lucide-react";
 import { opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { isAdminHours } from "@/lib/admin-hours";
+import FollowupAgentCard from "@/components/ai-performance/FollowupAgentCard";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PromoFchSection, { type PromoFchData } from "@/components/ops/laporan/PromoFchSection";
 
@@ -429,6 +430,8 @@ export default function AiPerformanceView() {
           </div>
 
           <ChatRamaiChart data={stats.chatRamai} periode={periode} />
+
+          <FollowupAgentCard />
 
           <ProdukTerjualAi data={stats.produkTerjual} periode={periode} />
 

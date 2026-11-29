@@ -1,0 +1,142 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { isOpsAdmin, unauthorized, opsActorEmail } from "@/lib/ops-auth";
+import { getAdminProfile } from "@/lib/ai/config";
+import { consumeOpenAIStream, streamChatCompletion } from "@/lib/ai/provider";
+import { isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
+
+/**
+ * Follow-up jalur Agent (lead ber-PIC "Agent") — tampil di AI Performance, TIDAK di Follow-up admin.
+ *
+ * GET  → daftar lead Agent yang masih aktif + draf terakhir dari Agent.
+ * POST { leadId } → Agent menyusun DRAF pesan follow-up (tidak dikirim). Draf disimpan sebagai
+ *                   baris `lead_activities` dengan action "agent_draft". Hasil follow-up dicatat
+ *                   lewat /api/ops/followups (aksi "record") seperti biasa.
+ */
+
+const AGENT_PIC = "Agent";
+const DRAFT_ACTION = "agent_draft";
+
+const SYSTEM = `Kamu Agent penjualan SAMAQU (busana muslim pria: thobe, kandora, dll). Tugasmu menulis SATU pesan follow-up WhatsApp ke calon pembeli yang belum closing.
+Aturan:
+- Bahasa Indonesia santai tapi sopan, sapa "Kak", maksimal 3 kalimat pendek.
+- Lanjutkan dari topik terakhir di riwayat chat; akhiri dengan satu pertanyaan ringan.
+- JANGAN mengarang harga, diskon, stok, ukuran, alamat, kode pos, atau janji apa pun yang tidak tertulis di data di bawah.
+- Kalau data kurang, tulis sapaan hangat yang menanyakan apakah masih berminat.
+- Keluarkan hanya teks pesannya, tanpa tanda kutip dan tanpa penjelasan.`;
+
+export async function GET(req: NextRequest) {
+  if (!(await isOpsAdmin(req))) return unauthorized();
+  const admin = getSupabaseAdmin();
+
+  const { data, error } = await admin
+    .from("leads")
+    .select("*")
+    .eq("pic", AGENT_PIC)
+    .eq("do_not_contact", false)
+    .in("followup_status", ["baru", "dijadwalkan"])
+    .order("next_followup_at", { ascending: true, nullsFirst: false })
+    .limit(300);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  const leads = (data || []).filter((l) => isActiveTask(l));
+  const ids = leads.map((l) => l.id);
+  const drafts = new Map<string, { text: string; at: string }>();
+  if (ids.length) {
+    const { data: acts } = await admin
+      .from("lead_activities")
+      .select("lead_id, note, created_at")
+      .eq("action", DRAFT_ACTION)
+      .in("lead_id", ids)
+      .order("created_at", { ascending: false });
+    for (const a of acts || []) if (!drafts.has(a.lead_id)) drafts.set(a.lead_id, { text: a.note || "", at: a.created_at });
+  }
+
+  const items = leads.map((l) => ({
+    id: l.id,
+    kontak: l.kontak,
+    produk: l.produk,
+    catatan: l.note_followup || l.catatan || null,
+    nextFollowupAt: l.next_followup_at,
+    state: taskState(l),
+    draft: drafts.get(l.id) || null,
+  }));
+  const stats = {
+    total: items.length,
+    terlambat: items.filter((i) => i.state === "terlambat").length,
+    hariIni: items.filter((i) => i.state === "hari_ini").length,
+    adaDraf: items.filter((i) => i.draft).length,
+  };
+  return NextResponse.json({ items, stats });
+}
+
+export async function POST(req: NextRequest) {
+  if (!(await isOpsAdmin(req))) return unauthorized();
+  const admin = getSupabaseAdmin();
+  const actor = await opsActorEmail(req);
+
+  const body = await req.json().catch(() => ({}));
+  const leadId = String(body?.leadId || "");
+  if (!leadId) return NextResponse.json({ error: "leadId wajib" }, { status: 400 });
+
+  const { data: lead } = await admin.from("leads").select("*").eq("id", leadId).maybeSingle();
+  if (!lead || lead.pic !== AGENT_PIC) return NextResponse.json({ error: "Lead jalur Agent tidak ditemukan" }, { status: 404 });
+  if (!isActiveTask(lead)) return NextResponse.json({ error: "Lead ini sudah tidak aktif di follow-up" }, { status: 400 });
+
+  const profile = await getAdminProfile();
+  if (!profile.enabled) return NextResponse.json({ error: "Kredensial AI belum tersedia." }, { status: 503 });
+
+  // Riwayat chat WhatsApp lead ini (nomor dicocokkan lewat angka belakang, format 08xx/62xx sama saja).
+  const tail = normalizeKontak(lead.kontak);
+  let chat = "";
+  if (tail && /^\d+$/.test(tail)) {
+    const { data: msgs } = await admin
+      .from("wa_inbox")
+      .select("message, reply_text, created_at")
+      .eq("is_group", false)
+      .ilike("sender", `%${tail}`)
+      .order("created_at", { ascending: false })
+      .limit(12);
+    chat = (msgs || [])
+      .reverse()
+      .flatMap((m) => [m.message ? `Customer: ${String(m.message).slice(0, 300)}` : "", m.reply_text ? `Agent: ${String(m.reply_text).slice(0, 300)}` : ""])
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  const userPrompt = [
+    `Produk yang diminati: ${lead.produk || "(belum tercatat)"}`,
+    `Catatan: ${lead.note_followup || lead.catatan || "(kosong)"}`,
+    `Riwayat chat terakhir:\n${chat || "(tidak ada riwayat chat)"}`,
+  ].join("\n");
+
+  const res = await streamChatCompletion({
+    baseUrl: profile.baseUrl,
+    apiKey: profile.apiKey,
+    model: profile.model,
+    messages: [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.5,
+    maxTokens: 300,
+    timeoutMs: Math.min(profile.timeoutMs, 45_000),
+    signal: req.signal,
+  });
+  if (!res.ok || !res.body) return NextResponse.json({ error: "Agent sedang tidak bisa menyusun draf. Coba lagi." }, { status: 502 });
+
+  const { content } = await consumeOpenAIStream(res.body, () => {});
+  const text = content.trim().replace(/^["“]|["”]$/g, "").slice(0, 1000);
+  if (!text) return NextResponse.json({ error: "Draf kosong. Coba lagi." }, { status: 502 });
+
+  const { error } = await admin.from("lead_activities").insert({
+    lead_id: leadId,
+    actor,
+    action: DRAFT_ACTION,
+    note: text,
+    source: "agent",
+  });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  return NextResponse.json({ ok: true, draft: { text, at: new Date().toISOString() } });
+}
