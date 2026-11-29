@@ -273,7 +273,7 @@ function BotStatusBadge() {
           hint: "Senin-Sabtu 07.30-16.40 WIB admin yang membalas. Bot tetap hidup dan mencatat pesan, tapi tidak membalas.",
         }
       : {
-          label: "Bot membalas",
+          label: "Agent Sedang Bekerja",
           background: "rgba(83,224,145,.14)",
           color: "#82e6a8",
           hint: "Di luar jam admin: bot yang membalas customer.",

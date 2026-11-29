@@ -389,7 +389,8 @@ async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNum
  * dengan angka closing dan "Produk terjual lewat AI" (`orderNumbers`), jadi otomatis cocok dengan 74 closing itu.
  * Aturan gratis vs dibeli = `buildPromoFchReport` (fungsi yang sama dengan kartu di Laporan Office). Hanya membaca.
  * Bentuk keluarannya sama dengan `/api/ops/promo-fch` supaya komponen kartu bisa dipakai ulang; `stok` sengaja
- * kosong karena stok cover itu stok seluruh toko, bukan stok AI.
+ * kosong karena stok cover itu stok seluruh toko, bukan stok AI. `perAsal.bot` = order dari draft bot (sama dengan
+ * "Bot WA" di Laporan Office), `perAsal.admin` = sisanya, yaitu closing AI yang ordernya dicatat/diperbaiki admin.
  */
 async function coverFromClosings(
   admin: ReturnType<typeof getSupabaseAdmin>,
@@ -422,6 +423,20 @@ async function coverFromClosings(
     items.push(...((data || []) as PromoItem[]));
   }
 
+  // Asal pesanan seperti Laporan Office: "bot" = order dari draft bot ("Draft dari chat WA"), selain itu "admin"
+  // (closing AI yang ordernya dicatat/diperbaiki admin: draft backfill, draft manual, atau order manual yang cocok).
+  const botNumbers = new Set<string>();
+  const orderNumbersAll = orders.map((order) => String(order.order_number || "")).filter(Boolean);
+  for (let i = 0; i < orderNumbersAll.length; i += CHUNK) {
+    const { data, error } = await admin
+      .from("order_drafts")
+      .select("approved_order_number")
+      .in("approved_order_number", orderNumbersAll.slice(i, i + CHUNK))
+      .ilike("ai_note", "Draft dari chat WA%");
+    if (error) throw new Error(error.message);
+    for (const row of data || []) botNumbers.add(String(row.approved_order_number || ""));
+  }
+
   // Modal per unit: HPP baris bila ada, kalau tidak HPP produk (sama seperti `/api/ops/promo-fch`).
   const { data: productRows } = await admin.from("products").select("id, hpp").in("id", [...COVER_PRODUCT_IDS]);
   const productHpp = new Map<string, number>(
@@ -442,7 +457,7 @@ async function coverFromClosings(
   const report = buildPromoFchReport({
     orders,
     items,
-    originOf: () => "bot",
+    originOf: (order) => (botNumbers.has(String(order.order_number || "")) ? "bot" : "admin"),
     hppOf,
     dayKeys,
     statusLabel,
