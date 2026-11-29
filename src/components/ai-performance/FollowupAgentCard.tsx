@@ -31,10 +31,10 @@ const FILTERS = [
 
 const btn = "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200";
 
-async function call(path: string, body: unknown) {
+async function call(path: string, body: unknown, method = "POST") {
   const token = await authToken();
   const res = await fetch(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
@@ -49,6 +49,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const [msg, setMsg] = useState("");
   const [outcome, setOutcome] = useState("");
   const [lost, setLost] = useState<string>(LOST_REASONS[0]);
+  const [nominal, setNominal] = useState("");
   const st = STATE[item.state];
   const wa = waLink(item.kontak);
 
@@ -78,6 +79,13 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
 
   const save = () =>
     run("simpan", async () => {
+      if (outcome === "closing") {
+        // Closing di luar WA (mis. IG) tidak tertaut otomatis: ubah status lead jadi Closing. Aturan lead yang sudah ada
+        // menutup follow-up-nya sekaligus (hasil "Membeli", tanpa jadwal).
+        await call("/api/ops/leads", { id: item.id, status: "closing", nominal: Number(nominal.replace(/\D/g, "")) || 0 }, "PATCH");
+        onChanged();
+        return;
+      }
       const terminal = outcome === "buy" || outcome === "not_interested" || outcome === "stop";
       await call("/api/ops/followups", {
         action: "record",
@@ -128,8 +136,19 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
           <span className="text-xs font-black" style={{ color: "#3d5566" }}>Hasil follow-up</span>
           <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className="h-10 min-w-[190px] rounded-xl border-2 bg-white px-3 text-[13px] font-semibold" style={{ borderColor: "#9db8cb", color: "#16293a" }}>
             <option value="">Pilih hasil…</option>
-            {OUTCOMES.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+            <option value="closing">Sudah closing</option>
+            {OUTCOMES.filter((o) => o.code !== "buy").map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
           </select>
+          {outcome === "closing" ? (
+            <input
+              inputMode="numeric"
+              value={nominal}
+              onChange={(e) => setNominal(e.target.value)}
+              placeholder="Nominal (boleh kosong)"
+              className="h-10 w-[190px] rounded-xl border-2 bg-white px-3 text-[13px]"
+              style={{ borderColor: "#9db8cb", color: "#16293a" }}
+            />
+          ) : null}
           {outcome === "not_interested" ? (
             <select value={lost} onChange={(e) => setLost(e.target.value)} className="h-10 rounded-xl border-2 bg-white px-3 text-[13px]" style={{ borderColor: "#9db8cb", color: "#16293a" }}>
               {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
