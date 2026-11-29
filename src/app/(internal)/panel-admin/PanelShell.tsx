@@ -210,6 +210,7 @@ const NAV: NavGroup[] = [
     icon: "users",
     items: [
       { label: "Leads", href: "/panel-admin/leads", icon: "users" },
+      { label: "Follow-up", href: "/panel-admin/follow-up", icon: "clock" },
       { label: "Reseller", href: "/panel-admin/reseller", icon: "reseller", badge: "reseller" },
       { label: "Promo", href: "/panel-admin/promo", icon: "tag" },
       { label: "Ulasan Pelanggan", href: "/panel-admin/ulasan", icon: "star", badge: "reviews" },
