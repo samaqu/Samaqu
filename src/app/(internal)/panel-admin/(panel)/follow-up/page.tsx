@@ -1,19 +1,19 @@
 /**
  * Halaman Follow-up (tindak lanjut calon pelanggan) di panel admin.
  *
- * Memakai halaman yang SAMA dengan dashboard ops (`/ops/follow-up`) — bukan disalin — supaya daftar tugas,
- * filter, drawer hasil, dan aturan status berperilaku identik. Pola yang sama dengan halaman Leads dan Transaksi.
+ * Tampilan BARU untuk panel (`FollowUpPanelView`: HP dulu, satu layar, bahasa sehari-hari), tetapi memakai API dan
+ * aturan status yang SAMA dengan halaman Office (`/api/ops/followups`). Halaman Office tidak diubah.
  *
- * Dibungkus `.ops-root` + `ops.css` karena halaman ops memakai token & font tema ops. React Query dan Toaster
+ * Dibungkus `.ops-root` + `ops.css` karena komponen ops memakai token & font tema ops. React Query dan Toaster
  * sudah disediakan `PanelShell`.
  */
 import "@/app/(internal)/ops/ops.css";
-import OpsFollowUp from "@/app/(internal)/ops/follow-up/page";
+import FollowUpPanelView from "@/components/ops/followup/FollowUpPanelView";
 
 export default function PanelFollowUpPage() {
   return (
     <div className="ops-root panel-ops">
-      <OpsFollowUp />
+      <FollowUpPanelView />
     </div>
   );
 }
