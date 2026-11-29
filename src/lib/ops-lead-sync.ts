@@ -455,3 +455,80 @@ export async function syncLeadOnLeadSaved(
 
   return { linked: true, orderNumber: order.order_number };
 }
+
+/**
+ * Tautkan SATU lead ke SATU order lewat NOMOR ORDER, atas perintah admin.
+ *
+ * Untuk lead yang tidak bisa dicocokkan otomatis lewat nomor HP (mis. kontak berupa username IG, sedangkan
+ * `orders.customer_whatsapp` selalu nomor). Hasilnya sama dengan sinkron otomatis: lead jadi Closing, nominal =
+ * harga produk order (`orderRevenue`, tanpa ongkir), `order_id`/`order_number` tersimpan sehingga nominal ikut
+ * berubah saat order diedit dan lead jadi Batal saat order dibatalkan.
+ *
+ * Ditolak kalau: lead sudah tertaut atau sudah Closing, order tidak ada, order dibatalkan, atau order sudah tertaut
+ * ke lead lain (supaya satu order tidak dihitung dua kali).
+ */
+export type LinkLeadResult =
+  | { ok: true; nominal: number; orderNumber: string }
+  | { ok: false; status: number; error: string };
+
+export async function linkLeadToOrderNumber(
+  admin: SupabaseClient,
+  input: { leadId: string; orderNumber: string; actor: string }
+): Promise<LinkLeadResult> {
+  const orderNumber = String(input.orderNumber || "").trim().toUpperCase();
+  if (!orderNumber) return { ok: false, status: 400, error: "Nomor order wajib diisi" };
+
+  const { data: lead } = await admin
+    .from("leads")
+    .select("id, status, order_id")
+    .eq("id", input.leadId)
+    .maybeSingle();
+  if (!lead) return { ok: false, status: 404, error: "Lead tidak ditemukan" };
+  if (lead.order_id) return { ok: false, status: 409, error: "Lead ini sudah tertaut ke sebuah order" };
+  if (lead.status === "closing") return { ok: false, status: 409, error: "Lead ini sudah berstatus Closing" };
+
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, order_number, total, shipping_cost, status")
+    .eq("order_number", orderNumber)
+    .maybeSingle();
+  if (!order) return { ok: false, status: 404, error: `Order ${orderNumber} tidak ditemukan` };
+  if (String(order.status || "").toLowerCase() === "dibatalkan") {
+    return { ok: false, status: 400, error: `Order ${orderNumber} sudah dibatalkan` };
+  }
+
+  const { data: taken } = await admin.from("leads").select("id").eq("order_id", order.id).limit(1);
+  if (taken && taken.length > 0) {
+    return { ok: false, status: 409, error: `Order ${orderNumber} sudah tertaut ke lead lain` };
+  }
+
+  const nominal = orderRevenue(order as { total?: unknown; shipping_cost?: unknown });
+  const { data: updated, error: updateError } = await admin
+    .from("leads")
+    .update({
+      status: "closing",
+      nominal,
+      order_id: order.id,
+      order_number: order.order_number,
+      ...closingFollowupPatch(),
+      updated_at: new Date().toISOString(),
+    })
+    // Guard balapan: hanya kalau lead masih belum tertaut dan belum Closing.
+    .eq("id", lead.id)
+    .is("order_id", null)
+    .neq("status", "closing")
+    .select("id");
+  if (updateError) return { ok: false, status: 500, error: updateError.message };
+  if (!updated || updated.length === 0) return { ok: false, status: 409, error: "Lead berubah saat diproses, coba lagi" };
+
+  const { error: actError } = await admin.from("lead_activities").insert({
+    lead_id: lead.id,
+    actor: input.actor,
+    action: "order_linked",
+    note: `Ditautkan manual ke order ${order.order_number} · Rp ${nominal.toLocaleString("id-ID")} (harga produk, tanpa ongkir)`,
+    source: "office",
+  });
+  if (actError) console.error("[LEAD-SYNC] Gagal mencatat aktivitas tautan manual:", actError.message);
+
+  return { ok: true, nominal, orderNumber: order.order_number };
+}

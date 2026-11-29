@@ -50,6 +50,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const [outcome, setOutcome] = useState("");
   const [lost, setLost] = useState<string>(LOST_REASONS[0]);
   const [nominal, setNominal] = useState("");
+  const [orderNo, setOrderNo] = useState("");
   const st = STATE[item.state];
   const wa = waLink(item.kontak);
 
@@ -80,8 +81,14 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const save = () =>
     run("simpan", async () => {
       if (outcome === "closing") {
-        // Closing di luar WA (mis. IG) tidak tertaut otomatis: ubah status lead jadi Closing. Aturan lead yang sudah ada
-        // menutup follow-up-nya sekaligus (hasil "Membeli", tanpa jadwal).
+        // Closing di luar WA (mis. IG) tidak tertaut otomatis lewat nomor HP. Dengan nomor order: lead ditautkan ke order
+        // (nominal = harga produk order, ikut tersinkron). Tanpa nomor order: status Closing + nominal ketikan.
+        // Keduanya menutup follow-up (hasil "Membeli", tanpa jadwal).
+        if (orderNo.trim()) {
+          await call("/api/ops/followups", { action: "link_order", leadId: item.id, orderNumber: orderNo.trim() });
+          onChanged();
+          return;
+        }
         await call("/api/ops/leads", { id: item.id, status: "closing", nominal: Number(nominal.replace(/\D/g, "")) || 0 }, "PATCH");
         onChanged();
         return;
@@ -140,14 +147,29 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
             {OUTCOMES.filter((o) => o.code !== "buy").map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
           </select>
           {outcome === "closing" ? (
-            <input
-              inputMode="numeric"
-              value={nominal}
-              onChange={(e) => setNominal(e.target.value)}
-              placeholder="Nominal (boleh kosong)"
-              className="h-10 w-[190px] rounded-xl border-2 bg-white px-3 text-[13px]"
-              style={{ borderColor: "#9db8cb", color: "#16293a" }}
-            />
+            <>
+              <input
+                value={orderNo}
+                onChange={(e) => setOrderNo(e.target.value)}
+                placeholder="Nomor order, mis. OPS-20261129-393"
+                className="h-10 w-[250px] rounded-xl border-2 bg-white px-3 text-[13px]"
+                style={{ borderColor: "#9db8cb", color: "#16293a" }}
+              />
+              {!orderNo.trim() ? (
+                <input
+                  inputMode="numeric"
+                  value={nominal}
+                  onChange={(e) => setNominal(e.target.value)}
+                  placeholder="atau Nominal (kalau order belum ada)"
+                  className="h-10 w-[250px] rounded-xl border-2 bg-white px-3 text-[13px]"
+                  style={{ borderColor: "#9db8cb", color: "#16293a" }}
+                />
+              ) : (
+                <span className="w-full text-xs font-semibold" style={{ color: "#3d5566" }}>
+                  Nominal diambil dari order (harga produk tanpa ongkir), dan lead tertaut ke order itu.
+                </span>
+              )}
+            </>
           ) : null}
           {outcome === "not_interested" ? (
             <select value={lost} onChange={(e) => setLost(e.target.value)} className="h-10 rounded-xl border-2 bg-white px-3 text-[13px]" style={{ borderColor: "#9db8cb", color: "#16293a" }}>

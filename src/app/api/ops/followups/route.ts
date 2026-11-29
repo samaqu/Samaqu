@@ -4,6 +4,7 @@ import { isOpsAdmin, unauthorized, opsActorEmail, opsIdentity } from "@/lib/ops-
 import { canManageAllLeads, canModifyLead } from "@/lib/lead-guard";
 import { OUTCOMES, jakartaDayBounds, isActiveTask } from "@/lib/ops-followup";
 import { buildFollowupDraft } from "@/lib/followup-draft";
+import { linkLeadToOrderNumber } from "@/lib/ops-lead-sync";
 import { NOTE_DRAF_APA_ADANYA, NOTE_DRAF_DIEDIT, bandingkanDraf, buildCoaching } from "@/lib/draft-coaching";
 
 /**
@@ -364,6 +365,17 @@ export async function POST(req: NextRequest) {
         request_id: requestId,
       });
       return NextResponse.json({ ok: true, nextSchedule: next });
+    }
+
+    // ── Tautkan lead ke order lewat nomor order (mis. lead IG yang tidak bisa dicocokkan lewat nomor HP) ──
+    if (action === "link_order") {
+      const me = await opsIdentity(req);
+      if (!me) return unauthorized();
+      const access = canModifyLead({ name: me.name, email: me.email, role: me.role, isBot: me.isBot }, lead.pic);
+      if (!access.ok) return NextResponse.json({ error: access.message, code: "lead_read_only" }, { status: 403 });
+      const result = await linkLeadToOrderNumber(admin, { leadId, orderNumber: String(body?.orderNumber || ""), actor });
+      if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+      return NextResponse.json({ ok: true, nominal: result.nominal, orderNumber: result.orderNumber });
     }
 
     // ── Set PIC ──
