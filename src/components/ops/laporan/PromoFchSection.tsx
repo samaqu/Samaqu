@@ -195,10 +195,12 @@ export default function PromoFchSection({
             <Gift size={18} strokeWidth={1.9} />
           </span>
           <div>
-            <h2 className="text-sm font-black tracking-tight text-zinc-900">Rincian Biaya Free Gift</h2>
+            <h2 className="text-sm font-black tracking-tight text-zinc-900">
+              {modeAi ? "Promo & Cross-selling oleh Agent" : "Rincian Biaya Free Gift"}
+            </h2>
             <p className="mt-0.5 text-xs font-medium text-zinc-500">
               {modeAi
-                ? "Dari pesanan Bot WA: cover & hanger gratis (promo), cover & hanger dan Kabak yang dibeli customer (cross-selling), dan sisa stok cover."
+                ? "Dari pesanan yang ditutup Agent di WhatsApp: cover & hanger gratis (promo), cover & hanger serta Kabak yang dibeli customer atas tawaran Agent (cross-selling), dan sisa stok cover."
                 : "Promo Free Cover Hanger: berapa cover & hanger gratis yang keluar, dari mana asalnya, dan sisa stoknya. Uangnya sudah ikut Total Omset, modalnya sudah ada di Modal Barang Terjual, jadi tidak mengurangi laba lagi."}
             </p>
           </div>
