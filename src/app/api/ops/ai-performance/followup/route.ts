@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail } from "@/lib/ops-auth";
 import { getAdminProfile } from "@/lib/ai/config";
-import { consumeOpenAIStream, streamChatCompletion } from "@/lib/ai/provider";
+import { fetchWithRetry } from "@/lib/ai/provider";
 import { isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
 
 /**
@@ -16,6 +16,7 @@ import { isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
 
 const AGENT_PIC = "Agent";
 const DRAFT_ACTION = "agent_draft";
+const DRAFT_MODEL = "deepseek/deepseek-v4.1-flash";
 
 const SYSTEM = `Kamu Agent penjualan SAMAQU (busana muslim pria: thobe, kandora, dll). Tugasmu menulis SATU pesan follow-up WhatsApp ke calon pembeli yang belum closing.
 Aturan:
@@ -110,22 +111,33 @@ export async function POST(req: NextRequest) {
     `Riwayat chat terakhir:\n${chat || "(tidak ada riwayat chat)"}`,
   ].join("\n");
 
-  const res = await streamChatCompletion({
-    baseUrl: profile.baseUrl,
-    apiKey: profile.apiKey,
-    model: profile.model,
-    messages: [
-      { role: "system", content: SYSTEM },
-      { role: "user", content: userPrompt },
-    ],
-    temperature: 0.5,
-    maxTokens: 300,
-    timeoutMs: Math.min(profile.timeoutMs, 45_000),
-    signal: req.signal,
-  });
-  if (!res.ok || !res.body) return NextResponse.json({ error: "Agent sedang tidak bisa menyusun draf. Coba lagi." }, { status: 502 });
-
-  const { content } = await consumeOpenAIStream(res.body, () => {});
+  // DeepSeek lewat Command Code (kredensial sama dengan chat). `reasoning_effort: "off"` mematikan
+  // token berpikir (hasil uji model); `chat_template_kwargs` milik provider.ts tidak berpengaruh di sini.
+  const res = await fetchWithRetry(
+    `${profile.baseUrl.replace(/\/+$/, "")}/chat/completions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${profile.apiKey}` },
+      body: JSON.stringify({
+        model: DRAFT_MODEL,
+        messages: [
+          { role: "system", content: SYSTEM },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.5,
+        max_tokens: 300,
+        reasoning_effort: "off",
+      }),
+      signal: AbortSignal.timeout(45_000),
+    },
+    2,
+  );
+  if (!res.ok) {
+    console.error("[AGENT-FOLLOWUP] provider:", res.status, (await res.text().catch(() => "")).slice(0, 200));
+    return NextResponse.json({ error: "Agent sedang tidak bisa menyusun draf. Coba lagi." }, { status: 502 });
+  }
+  const json = await res.json().catch(() => null);
+  const content = String(json?.choices?.[0]?.message?.content || "");
   const text = content.trim().replace(/^["“]|["”]$/g, "").slice(0, 1000);
   if (!text) return NextResponse.json({ error: "Draf kosong. Coba lagi." }, { status: 502 });
 
