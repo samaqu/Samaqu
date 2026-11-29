@@ -391,8 +391,9 @@ async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNum
  * (`orderNumbers`, sama dengan angka closing dan "Produk terjual lewat AI"), DIPERSEMPIT ke order Bot WA saja
  * (draft bertanda "Draft dari chat WA"), jadi cover gratisnya sama dengan potongan "Bot WA" di Laporan Office.
  * Aturan gratis vs dibeli = `buildPromoFchReport` (fungsi yang sama dengan kartu di Laporan Office); "dibeli" =
- * cover yang dibayar customer (bukti bot berhasil cross-selling). Bentuk keluarannya sama dengan
- * `/api/ops/promo-fch` supaya komponen kartu bisa dipakai ulang. Hanya membaca.
+ * cover yang dibayar customer (bukti bot berhasil cross-selling). Kabak yang dibeli (harga > Rp0) dari order yang
+ * sama ikut dihitung sebagai `kabak`. Bentuk keluarannya sama dengan `/api/ops/promo-fch` supaya komponen kartu
+ * bisa dipakai ulang. Hanya membaca.
  */
 async function coverFromClosings(
   admin: ReturnType<typeof getSupabaseAdmin>,
@@ -439,6 +440,37 @@ async function coverFromClosings(
       .in("product_id", [...COVER_PRODUCT_IDS]);
     if (error) throw new Error(error.message);
     items.push(...((data || []) as PromoItem[]));
+  }
+
+  // Kabak (kategori produk "Kabak") yang DIBELI customer = cross-selling bot. Hanya order Bot WA yang sama dengan
+  // cover di atas; baris berharga Rp0 (digratiskan) tidak dihitung. Varian ada di kolom `color` (mis. "Kabak 01").
+  const kabakVarian = new Map<string, { units: number; revenue: number }>();
+  const kabakOrders = new Set<string>();
+  let kabakUnits = 0;
+  let kabakRevenue = 0;
+  const { data: kabakProducts, error: kabakProductError } = await admin.from("products").select("id").eq("category", "Kabak");
+  if (kabakProductError) throw new Error(kabakProductError.message);
+  const kabakIds = (kabakProducts || []).map((row) => String(row.id));
+  for (let i = 0; kabakIds.length > 0 && i < botOrders.length; i += CHUNK) {
+    const { data, error } = await admin
+      .from("order_items")
+      .select("order_id, product_name, color, quantity, price")
+      .in("order_id", botOrders.slice(i, i + CHUNK).map((order) => String(order.id)))
+      .in("product_id", kabakIds);
+    if (error) throw new Error(error.message);
+    for (const row of data || []) {
+      const qty = Math.max(0, Number(row.quantity) || 0);
+      const price = Math.max(0, Number(row.price) || 0);
+      if (qty <= 0 || price <= 0) continue;
+      const label = String(row.color || row.product_name || "Kabak").trim() || "Kabak";
+      const entry = kabakVarian.get(label) || { units: 0, revenue: 0 };
+      entry.units += qty;
+      entry.revenue += price * qty;
+      kabakVarian.set(label, entry);
+      kabakUnits += qty;
+      kabakRevenue += price * qty;
+      kabakOrders.add(String(row.order_id));
+    }
   }
 
   // Modal per unit: HPP baris bila ada, kalau tidak HPP produk (sama seperti `/api/ops/promo-fch`).
@@ -491,6 +523,14 @@ async function coverFromClosings(
     period: { month: month.value, label: month.label, isPartial, hariBerjalan },
     ...report,
     stok,
+    kabak: {
+      units: kabakUnits,
+      revenue: kabakRevenue,
+      orders: kabakOrders.size,
+      perVarian: [...kabakVarian.entries()]
+        .map(([varian, value]) => ({ varian, ...value }))
+        .sort((a, b) => b.units - a.units || a.varian.localeCompare(b.varian)),
+    },
   };
 }
 

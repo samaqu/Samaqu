@@ -39,6 +39,13 @@ export type PromoFchData = {
     status: string;
   }>;
   stok: Array<{ varian: string; stok: number | null; perkiraanHari: number | null }>;
+  /** Hanya dikirim versi AI (`modeAi`): Kabak yang dibeli customer dari order Bot WA (cross-selling). */
+  kabak?: {
+    units: number;
+    revenue: number;
+    orders: number;
+    perVarian: Array<{ varian: string; units: number; revenue: number }>;
+  };
 };
 
 const ORIGIN_META: Record<Origin, { label: string; bar: string; badge: string }> = {
@@ -131,8 +138,9 @@ function Tile({
 
 /**
  * `data` (opsional): angka sudah disediakan pemanggil, jadi kartu TIDAK mengambil sendiri. Dipakai AI Performance.
- * `modeAi` (opsional): versi khusus AI (hanya order Bot WA): menyembunyikan blok Asal pesanan dan kolom Asal karena
- * semuanya Bot WA, dan memakai kalimat khusus AI. Sisa stok tetap tampil seperti di Laporan.
+ * `modeAi` (opsional): versi khusus AI (hanya order Bot WA). Tiga tile data tanpa uang modal: Cover Hanger gratis
+ * (promo), Cover Hanger dibeli dan Kabak (cross-selling), plus rincian Kabak per varian. Blok Asal pesanan dan
+ * kolom Asal disembunyikan karena semuanya Bot WA. Per varian + Sisa stok cover dan grafik harian tetap seperti Laporan.
  * Tanpa keduanya kartu bekerja persis seperti di Laporan Office.
  */
 export default function PromoFchSection({
@@ -190,7 +198,7 @@ export default function PromoFchSection({
             <h2 className="text-sm font-black tracking-tight text-zinc-900">Rincian Biaya Free Gift</h2>
             <p className="mt-0.5 text-xs font-medium text-zinc-500">
               {modeAi
-                ? "Promo Free Cover Hanger dari pesanan Bot WA: berapa cover & hanger gratis yang keluar, berapa yang dibeli customer, dan sisa stoknya."
+                ? "Dari pesanan Bot WA: cover & hanger gratis (promo), cover & hanger dan Kabak yang dibeli customer (cross-selling), dan sisa stok cover."
                 : "Promo Free Cover Hanger: berapa cover & hanger gratis yang keluar, dari mana asalnya, dan sisa stoknya. Uangnya sudah ikut Total Omset, modalnya sudah ada di Modal Barang Terjual, jadi tidak mengurangi laba lagi."}
             </p>
           </div>
@@ -213,6 +221,33 @@ export default function PromoFchSection({
         <div className="mt-4 space-y-3">
           {/* 1. Tiga angka utama */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {modeAi ? (
+              <>
+                <Tile
+                  dark
+                  testId="promo-fch-keluar"
+                  icon={<Gift size={14} strokeWidth={2.1} />}
+                  label="Cover Hanger gratis"
+                  value={`${nfmt(data.keluar)} cover`}
+                  note={`dari ${nfmt(data.rinci.length)} pesanan`}
+                />
+                <Tile
+                  testId="promo-fch-dibeli"
+                  icon={<Coins size={14} strokeWidth={2.1} />}
+                  label="Cover Hanger dibeli"
+                  value={`${nfmt(data.dibeli.unit)} cover`}
+                  note={`${rp(data.dibeli.omzet)} · cross-selling`}
+                />
+                <Tile
+                  testId="promo-fch-kabak"
+                  icon={<Package size={14} strokeWidth={2.1} />}
+                  label="Kabak"
+                  value={`${nfmt(data.kabak?.units)} unit`}
+                  note={`${rp(data.kabak?.revenue)} · cross-selling`}
+                />
+              </>
+            ) : (
+              <>
             <Tile
               dark
               testId="promo-fch-keluar"
@@ -234,11 +269,11 @@ export default function PromoFchSection({
               note={
                 data.modalTanpaData > 0
                   ? `${nfmt(data.modalTanpaData)} cover belum punya data modal`
-                  : modeAi
-                    ? "Total HPP"
-                    : "uang yang benar-benar keluar (HPP)"
+                  : "uang yang benar-benar keluar (HPP)"
               }
             />
+              </>
+            )}
           </div>
 
           {/* 2. Peringatan stok (hanya kalau perlu) */}
@@ -327,10 +362,33 @@ export default function PromoFchSection({
                 </div>
               ))}
             </div>
-            <p className="mt-3 border-t border-zinc-100 pt-2.5 text-[11px] font-semibold text-zinc-500">
-              {modeAi ? "Dibeli customer (cross-selling bot)" : "Dibeli (berbayar, termasuk add-on Open Order)"}: {nfmt(data.dibeli.unit)} cover · {rp(data.dibeli.omzet)}
-            </p>
+            {modeAi ? null : (
+              <p className="mt-3 border-t border-zinc-100 pt-2.5 text-[11px] font-semibold text-zinc-500">
+                Dibeli (berbayar, termasuk add-on Open Order): {nfmt(data.dibeli.unit)} cover · {rp(data.dibeli.omzet)}
+              </p>
+            )}
           </div>
+
+          {/* 4b. Kabak yang dibeli customer (cross-selling), hanya versi AI */}
+          {modeAi && data.kabak ? (
+            <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Kabak per varian</p>
+              {data.kabak.perVarian.length ? (
+                <div className="mt-2 divide-y divide-zinc-100">
+                  {data.kabak.perVarian.map((row) => (
+                    <div key={row.varian} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+                      <span className="text-xs font-black text-zinc-900">{row.varian}</span>
+                      <span className="text-[11px] font-semibold tabular-nums text-zinc-500">
+                        {nfmt(row.units)} unit · {rp(row.revenue)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-xs font-semibold text-zinc-500">Belum ada Kabak yang dibeli lewat bot di {data.period.label}.</p>
+              )}
+            </div>
+          ) : null}
 
           {/* 5. Keluar per hari */}
           <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
