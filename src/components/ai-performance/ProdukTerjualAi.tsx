@@ -321,7 +321,7 @@ export default function ProdukTerjualAi({ data }: { data?: ProdukTerjualData | n
             ) : null}
 
             <p className="mt-3 text-[11px] font-semibold text-slate-400">
-              Omzet sudah dipotong diskon dan tidak termasuk ongkir. Cover &amp; hanger tidak ikut daftar.
+              Omzet sudah dipotong diskon dan tidak termasuk ongkir. Cover &amp; hanger dihitung terpisah.
             </p>
           </div>
         </>

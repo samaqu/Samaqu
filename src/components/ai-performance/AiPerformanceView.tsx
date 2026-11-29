@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, MessageSquare, RefreshCw, Sparkles, Users, Wallet, XCircle } from "lucide-react";
 import { opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
+import PromoFchSection, { type PromoFchData } from "@/components/ops/laporan/PromoFchSection";
 
 type Stats = {
   conversations: number;
@@ -31,6 +32,8 @@ type Stats = {
   closingExcluded?: number;
   /** Hanya ada pada bulan terpilih; null/kosong = belum termuat. */
   produkTerjual?: ProdukTerjualData | null;
+  /** Cover & hanger dari order closing AI (kartu Rincian Biaya Free Gift versi AI). Hanya bulan terpilih. */
+  promoCover?: PromoFchData | null;
   growth: {
     conversations: number | null;
     handled: number | null;
@@ -357,6 +360,8 @@ export default function AiPerformanceView() {
           <ChatRamaiChart data={stats.chatRamai} />
 
           <ProdukTerjualAi data={stats.produkTerjual} />
+
+          {stats.promoCover ? <PromoFchSection month={month} data={stats.promoCover} modeAi /> : null}
 
           {(stats.closingUnlinked || 0) > 0 || (stats.closingExcluded || 0) > 0 ? (
             <div className="rounded-2xl border px-4 py-3 text-[12px] leading-relaxed" style={{ borderColor: "#f1dfb8", background: "#fff9ec", color: "#7a5a1a" }}>

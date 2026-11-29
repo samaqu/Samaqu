@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { BIZ_OFFSET_MS, jakartaMonthBounds } from "@/lib/ops-followup";
-import { SALE_STATUSES, orderRevenue } from "@/lib/transaksi";
+import { SALE_STATUSES, orderRevenue, statusLabel } from "@/lib/transaksi";
+import {
+  buildPromoFchReport,
+  COVER_PRODUCT_IDS,
+  type PromoItem,
+  type PromoOrder,
+} from "@/lib/promo-fch-report";
 import {
   MANUAL_MATCH_AFTER_MS,
   MANUAL_MATCH_BEFORE_MS,
@@ -379,6 +385,77 @@ async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNum
 }
 
 /**
+ * Cover & Hanger dari order closing AI: kartu "Rincian Biaya Free Gift" versi AI. Bahannya DAFTAR ORDER YANG SAMA
+ * dengan angka closing dan "Produk terjual lewat AI" (`orderNumbers`), jadi otomatis cocok dengan 74 closing itu.
+ * Aturan gratis vs dibeli = `buildPromoFchReport` (fungsi yang sama dengan kartu di Laporan Office). Hanya membaca.
+ * Bentuk keluarannya sama dengan `/api/ops/promo-fch` supaya komponen kartu bisa dipakai ulang; `stok` sengaja
+ * kosong karena stok cover itu stok seluruh toko, bukan stok AI.
+ */
+async function coverFromClosings(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  orderNumbers: string[],
+  month: ReturnType<typeof jakartaMonthBounds>,
+) {
+  const numbers = [...new Set(orderNumbers)];
+  const CHUNK = 100;
+
+  const orders: PromoOrder[] = [];
+  for (let i = 0; i < numbers.length; i += CHUNK) {
+    const { data, error } = await admin
+      .from("orders")
+      .select("id, order_number, status, discount, customer_name, created_at")
+      .in("order_number", numbers.slice(i, i + CHUNK));
+    if (error) throw new Error(error.message);
+    for (const row of data || []) {
+      if (isValidSaleOrder(row.status)) orders.push(row as PromoOrder);
+    }
+  }
+
+  const items: PromoItem[] = [];
+  for (let i = 0; i < orders.length; i += CHUNK) {
+    const { data, error } = await admin
+      .from("order_items")
+      .select("*")
+      .in("order_id", orders.slice(i, i + CHUNK).map((order) => String(order.id)))
+      .in("product_id", [...COVER_PRODUCT_IDS]);
+    if (error) throw new Error(error.message);
+    items.push(...((data || []) as PromoItem[]));
+  }
+
+  // Modal per unit: HPP baris bila ada, kalau tidak HPP produk (sama seperti `/api/ops/promo-fch`).
+  const { data: productRows } = await admin.from("products").select("id, hpp").in("id", [...COVER_PRODUCT_IDS]);
+  const productHpp = new Map<string, number>(
+    ((productRows || []) as { id: string; hpp?: number | null }[]).map((row) => [String(row.id), Number(row.hpp) || 0]),
+  );
+  const hppOf = (item: PromoItem) => {
+    const line = Number(item.hpp);
+    if (Number.isFinite(line) && line > 0) return line;
+    return productHpp.get(String(item.product_id)) || productHpp.get("cover-hanger") || 0;
+  };
+
+  // Hari di grafik: bulan berjalan sampai hari ini (WIB), bulan lampau penuh.
+  const todayWib = new Date(Date.now() + BIZ_OFFSET_MS);
+  const isPartial = month.value === todayWib.toISOString().slice(0, 7);
+  const hariBerjalan = isPartial ? todayWib.getUTCDate() : month.daysInMonth;
+  const dayKeys = Array.from({ length: hariBerjalan }, (_, i) => `${month.value}-${String(i + 1).padStart(2, "0")}`);
+
+  const report = buildPromoFchReport({
+    orders,
+    items,
+    originOf: () => "bot",
+    hppOf,
+    dayKeys,
+    statusLabel,
+  });
+
+  return {
+    period: { month: month.value, label: month.label, isPartial, hariBerjalan },
+    ...report,
+    stok: [] as { varian: string; stok: number | null; perkiraanHari: number | null }[],
+  };
+}
+
+/**
  * Kapan WhatsApp paling ramai: TOTAL pesan masuk customer selama bulan itu, per jam (0-23, WIB) dan per hari
  * dalam seminggu (indeks 0 = Minggu). Bahannya baris `wa_inbox` yang sama dengan angka percakapan
  * (bukan grup, bukan yang dilewati bot). Hanya menghitung, tidak mengubah data.
@@ -501,6 +578,14 @@ async function periodStats(
       })
     : null;
 
+  // Cover & hanger dari order closing yang sama (hanya bulan terpilih). Gagal = kartu kosong, angka lain tetap tampil.
+  const promoCover = withProducts
+    ? await coverFromClosings(admin, closingOrderNumbers, month).catch((error) => {
+        console.error("[AI-PERFORMANCE] Gagal menghitung cover & hanger:", error instanceof Error ? error.message : error);
+        return null;
+      })
+    : null;
+
   const conversations = metrics.conversations;
   const handled = handledSenders.size;
   return {
@@ -529,6 +614,8 @@ async function periodStats(
     closingExcluded: closingStats?.excluded || 0,
     /** Produk dari order closing bot yang dihitung (hanya bulan terpilih); null = tidak dimuat/gagal. */
     produkTerjual,
+    /** Rincian cover & hanger dari order closing yang dihitung (hanya bulan terpilih); null = tidak dimuat/gagal. */
+    promoCover,
   };
 }
 
