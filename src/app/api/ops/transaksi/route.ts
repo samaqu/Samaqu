@@ -880,6 +880,33 @@ export async function GET(req: NextRequest) {
 }
 
 /** Catat transaksi manual: langsung Lunas (`diproses`), stok langsung terpotong. */
+/**
+ * Berat kirim (gram) dari item pesanan baru: berat varian → berat produk (fungsi pusat `shipping-weight`,
+ * sama dengan edit/checkout). Layanan tidak dihitung. Gagal membaca atau ada item tanpa berat → null
+ * (kolom dibiarkan kosong, tidak menebak; resi menghitung ulang saat dibuat).
+ */
+async function weightForNewOrder(admin: Admin, items: Snapshot[]): Promise<number | null> {
+  try {
+    const ids = [...new Set(items.map((item) => item.product_id).filter(Boolean))];
+    if (ids.length === 0) return null;
+    const [{ data: pRows }, { data: vRows }] = await Promise.all([
+      admin.from("products").select("id, weight").in("id", ids),
+      admin.from("product_variants").select("product_id, color, size, weight").in("product_id", ids),
+    ]);
+    const result = sumWeightGramsBySize(
+      items.map((item) => ({ productId: item.product_id, color: item.color, size: item.size, quantity: item.quantity })),
+      productWeightMapFromRows(pRows as { id?: string | null; weight?: number | null }[]),
+      variantWeightMapFromRows(
+        vRows as { product_id?: string | null; color?: string | null; size?: string | null; weight?: number | null }[],
+      ),
+    );
+    return result.missingQty === 0 && result.grams > 0 ? Math.round(result.grams) : null;
+  } catch (weightError) {
+    console.error("[OPS] hitung berat transaksi baru gagal (dilewati):", weightError);
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
 
@@ -1024,7 +1051,10 @@ export async function POST(req: NextRequest) {
       .order("display_order");
     const paymentMethod = (activeMethods || []).find((m) => m.method_type === "bank")?.id ?? null;
 
+    const orderWeight = await weightForNewOrder(admin, items);
+
     const orderRow = {
+      ...(orderWeight ? { weight: orderWeight } : {}),
       customer_id: customerId,
       customer_name: customerName,
       customer_whatsapp: customerWhatsapp,
