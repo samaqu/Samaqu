@@ -1192,7 +1192,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
   // PO yang menunggu stok belum punya resi, jadi server TIDAK membatasi berat (PATCH: `isPoEdit`).
   // Form harus sama dengan server; flag-nya dari GET (`isPreorderWaiting`), sama seperti dataset stok.
   const poWaiting = isEdit && initialData?.preorder_waiting === true;
-  const weightOver = !poWaiting && oldWeight > 0 && weightSummary.grams > oldWeight;
+  // Sama dengan server: batas berat hanya berlaku setelah resi terbit (`awb_no` terisi).
+  const weightOver = !poWaiting && Boolean(initialData?.awb_no) && oldWeight > 0 && weightSummary.grams > oldWeight;
   const editBlockedReason = totalChanged
     ? `Total berubah (Rp ${formatRupiah(originalTotal)} → Rp ${formatRupiah(total)}). Untuk website/Open Order, gunakan batal lalu buat order baru.`
     : weightOver

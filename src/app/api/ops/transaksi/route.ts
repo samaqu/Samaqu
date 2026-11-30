@@ -1629,7 +1629,9 @@ export async function PATCH(req: NextRequest) {
     }
     // PO menunggu stok belum punya resi, jadi berat boleh bertambah (batas berat hanya untuk pesanan
     // yang resinya mungkin sudah terbit).
-    const weightError = isPoEdit ? "" : weightEditError(order.weight, newWeight);
+    // Resi belum terbit → berat boleh naik (orders.weight ikut diperbarui); batas hanya setelah resi ada.
+    // Sama dengan penjaga di fungsi database samaqu_edit_order_items.
+    const weightError = isPoEdit || !order.awb_no ? "" : weightEditError(order.weight, newWeight);
     if (weightError) return bad(weightError);
 
     // Snapshot HPP dihitung SEBELUM RPC, lalu ditulis di transaksi yang sama. Index tetap
