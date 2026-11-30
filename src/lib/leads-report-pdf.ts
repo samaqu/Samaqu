@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import type { LeadTransaksiReport } from "@/lib/leads-transaksi";
 
 /* ────────────────────────────── data & agregasi (tidak berubah) ────────────────────────────── */
 
@@ -1083,8 +1084,59 @@ export interface BuiltLeadsReport {
   pageCount: number;
 }
 
+/** Halaman "Transaksi dari Leads": ringkasan saja (kartu angka + sebaran jeda). Rincian per lead ada di CSV panel. */
+function drawTransaksiPage(ctx: Ctx, t: LeadTransaksiReport) {
+  const { page, regular, bold } = ctx;
+  const dec = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+  const cards = [
+    { label: "Lead masuk", value: nfmt(t.leads), note: "di bulan ini", fill: SKY, ink: "#ffffff", sub: "#e0f2fe" },
+    { label: "Jadi transaksi", value: nfmt(t.closing), note: t.leads ? `${dec((t.closing / t.leads) * 100)}% dari lead` : "-", fill: ORANGE, ink: "#ffffff", sub: "#ffedd5" },
+    { label: "Rata-rata jeda", value: t.jedaRata === null ? "-" : `${dec(t.jedaRata)} hari`, note: t.jedaMedian === null ? "belum ada data" : t.jedaMedian <= 0 ? "separuhnya di hari yang sama" : `separuhnya ≤ ${dec(t.jedaMedian)} hari`, fill: SOFT, ink: INK, sub: SUB },
+    { label: "Nilai transaksi", value: `Rp${nfmt(t.nominal)}`, note: "harga produk, tanpa ongkir", fill: SOFT, ink: INK, sub: SUB },
+  ];
+  const gap = 7;
+  const w = (CW - gap * (cards.length - 1)) / cards.length;
+  const h = 68;
+  cards.forEach((c, i) => {
+    const x = MARGIN + i * (w + gap);
+    const y = ctx.y - h;
+    rrect(page, { x, y, w, h, r: 10, fill: c.fill, border: c.fill === SOFT ? LINE : undefined });
+    text(page, regular, c.label, { x: x + 11, y: y + h - 18, size: fitSize(regular, c.label, w - 22, 7.6), color: c.sub });
+    text(page, bold, c.value, { x: x + 11, y: y + h - 42, size: fitSize(bold, c.value, w - 22, 18, 9), color: c.ink });
+    text(page, regular, c.note, { x: x + 11, y: y + 10, size: fitSize(regular, c.note, w - 22, 7, 5.5), color: c.sub });
+  });
+  ctx.y -= h + 26;
+
+  sectionTitle(ctx, "Berapa lama dari lead masuk sampai transaksi?", `${nfmt(t.tertaut)} transaksi tertaut order`);
+  const max = Math.max(1, ...t.sebaran.map((b) => b.count));
+  const colors = [GREEN, SKY, ORANGE, "#dc2626"];
+  t.sebaran.forEach((b, i) => {
+    const barX = MARGIN + 110;
+    const barW = CW - 110 - 40;
+    text(page, regular, b.label, { x: MARGIN, y: ctx.y, size: 9, color: TEXT });
+    rrect(page, { x: barX, y: ctx.y - 2, w: barW, h: 9, r: 4.5, fill: TRACK });
+    if (b.count > 0) rrect(page, { x: barX, y: ctx.y - 2, w: Math.max(9, (b.count / max) * barW), h: 9, r: 4.5, fill: colors[i] });
+    textRight(page, bold, nfmt(b.count), { right: MARGIN + CW, y: ctx.y, size: 9, color: INK });
+    ctx.y -= 22;
+  });
+
+  ctx.y -= 8;
+  const notes = [
+    "Bulan dihitung dari tanggal lead masuk. Jeda = selisih hari dari tanggal lead masuk sampai tanggal order dibuat.",
+    t.tanpaTautan > 0 ? `${nfmt(t.tanpaTautan)} closing belum tertaut ke order, jadi jedanya belum bisa dihitung dan tidak ikut rata-rata.` : "",
+    t.batal > 0 ? `${nfmt(t.batal)} lead berstatus Batal tidak dihitung sebagai transaksi.` : "",
+    "Daftar per lead tersedia lewat tombol Export CSV di tab Transaksi dari Leads (dashboard).",
+  ].filter(Boolean);
+  notes.forEach((n) =>
+    wrap(n, regular, 8, CW).forEach((l) => {
+      text(page, regular, l, { x: MARGIN, y: ctx.y, size: 8, color: FAINT });
+      ctx.y -= 11;
+    }),
+  );
+}
+
 export async function buildLeadsReportPdf(
-  input: LeadsReportInput & { fonts?: ReportFonts; agent?: AgentStats | null }
+  input: LeadsReportInput & { fonts?: ReportFonts; agent?: AgentStats | null; transaksi?: LeadTransaksiReport | null }
 ): Promise<BuiltLeadsReport> {
   const now = input.now ?? new Date();
   const summary = summarizeLeadsReport({ month: input.month, leads: input.leads, now });
@@ -1163,6 +1215,13 @@ export async function buildLeadsReportPdf(
     ctx.page = doc.addPage([PAGE_W, PAGE_H]);
     slimBand("Agent, Admin, dan dibantu Surya", `${summary.periodLabel}${summary.running ? " · data berjalan" : ""} · satu sumber dengan AI Performance Center`);
     drawGroupsPage(ctx, groups);
+  }
+
+  /* ═══ Halaman Transaksi dari Leads (hanya bila datanya berhasil dimuat) ═══ */
+  if (input.transaksi) {
+    ctx.page = doc.addPage([PAGE_W, PAGE_H]);
+    slimBand("Transaksi dari Leads", `${summary.periodLabel} · lead yang masuk bulan ini dan sudah jadi transaksi`);
+    drawTransaksiPage(ctx, input.transaksi);
   }
 
   /* ═══ Halaman rekap data harian ═══ */

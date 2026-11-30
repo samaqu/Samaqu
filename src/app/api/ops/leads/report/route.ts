@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { buildLeadsReportPdf, reportFileName, loadReportFonts, type AgentStats, type LeadRow } from "@/lib/leads-report-pdf";
+import { loadLeadTransaksi, type LeadTransaksiReport } from "@/lib/leads-transaksi";
 import { GET as aiPerformanceGET } from "../../ai-performance/route";
 
 /**
@@ -79,7 +80,15 @@ export async function GET(req: NextRequest) {
       console.error("[OPS] AI Performance untuk laporan tidak terbaca:", aiErr);
     }
 
-    const report = await buildLeadsReportPdf({ month: bulan, leads: rows, fonts, agent });
+    // Halaman "Transaksi dari Leads": gagal dimuat → halaman dilewati, laporan lain tetap jadi.
+    let transaksi: LeadTransaksiReport | null = null;
+    try {
+      transaksi = await loadLeadTransaksi(admin, bulan);
+    } catch (trxErr) {
+      console.error("[OPS] Transaksi dari leads untuk laporan tidak terbaca:", trxErr);
+    }
+
+    const report = await buildLeadsReportPdf({ month: bulan, leads: rows, fonts, agent, transaksi });
 
     return new NextResponse(Buffer.from(report.bytes), {
       status: 200,

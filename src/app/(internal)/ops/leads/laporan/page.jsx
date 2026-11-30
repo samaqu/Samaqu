@@ -1246,7 +1246,214 @@ function AgentAdminHelperSection({ data }) {
 
 /* ───────────────────────── halaman ───────────────────────── */
 
+/* ───────────────────────── tab: Transaksi dari Leads ───────────────────────── */
+
+const BUCKET_COLOR = { sama: "#16A34A", "1-3": "#0EA5E9", "4-7": "#F59E0B", "8+": "#DC2626" };
+const jedaText = (j) => (j === null || j === undefined ? "belum ada data" : j <= 0 ? "hari yang sama" : `${nfmt(j)} hari`);
+const dec1 = (v) => (Number(v) || 0).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+
+function csvCell(v) {
+  const s = v === null || v === undefined ? "" : String(v);
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** CSV pakai titik koma + BOM supaya langsung rapi saat dibuka di Excel versi Indonesia. */
+function downloadCsv(data) {
+  const head = ["Tanggal lead masuk", "Jam", "Kontak", "Sumber", "PIC", "No. order", "Tanggal transaksi", "Jeda (hari)", "Nominal produk"];
+  const lines = data.rows.map((r) =>
+    [r.tanggal, r.jam, r.kontak, r.sumber, r.pic, r.orderNumber, r.tanggalOrder, r.jeda ?? "belum ada data", r.nominal].map(csvCell).join(";"),
+  );
+  const blob = new Blob(["﻿" + [head.join(";"), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Transaksi-dari-Leads-SAMAQU-${data.bulan}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function MiniStat({ label, value, hint, dark }) {
+  return (
+    <div
+      style={{
+        minWidth: 0,
+        borderRadius: 18,
+        padding: "16px 16px",
+        background: dark ? "linear-gradient(100deg, #18181B 0%, #27272A 100%)" : "#FFFFFF",
+        border: dark ? "none" : `1px solid ${COLORS.border}`,
+        color: dark ? "#FFFFFF" : COLORS.ink,
+      }}
+    >
+      <p style={{ margin: 0, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: dark ? "rgba(255,255,255,0.65)" : COLORS.faint }}>{label}</p>
+      <p className="tabular-nums" style={{ margin: "6px 0 0", fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{value}</p>
+      {hint ? <p style={{ margin: "6px 0 0", fontSize: 12, lineHeight: 1.4, color: dark ? "rgba(255,255,255,0.7)" : COLORS.muted }}>{hint}</p> : null}
+    </div>
+  );
+}
+
+function TransaksiDariLeadsTab({ monthKey }) {
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["leads_transaksi", monthKey],
+    queryFn: async () => {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess.session?.access_token;
+      const res = await fetch(`/api/ops/leads/transaksi-dari-leads?bulan=${monthKey}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(payload?.error || `Gagal memuat (${res.status})`);
+      }
+      return res.json();
+    },
+    retry: false,
+  });
+
+  const bulanLabel = monthKeyLabel(monthKey);
+
+  if (isLoading) {
+    return <div style={{ height: 320, borderRadius: 20, background: "#FFFFFF", border: `1px solid ${COLORS.border}` }} />;
+  }
+  if (isError || !data) {
+    return (
+      <Panel>
+        <p style={{ margin: 0, fontSize: 13, color: COLORS.muted }}>{error?.message || "Datanya belum bisa dimuat."}</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          style={{ marginTop: 10, border: `1px solid ${COLORS.border}`, background: "#FFFFFF", borderRadius: 10, padding: "7px 12px", fontSize: 12, fontWeight: 800, color: COLORS.ink, cursor: "pointer" }}
+        >
+          Coba lagi
+        </button>
+      </Panel>
+    );
+  }
+
+  const maxBucket = Math.max(1, ...data.sebaran.map((b) => b.count));
+  const sameDayShare = data.tertaut ? Math.round(((data.sebaran.find((b) => b.key === "sama")?.count || 0) / data.tertaut) * 100) : 0;
+
+  return (
+    <>
+      <style>{`
+        .tl-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .tl-cards { display: none; }
+        @media (max-width: 900px) { .tl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 720px) { .tl-table { display: none; } .tl-cards { display: grid; gap: 10px; } }
+      `}</style>
+
+      <div className="tl-grid">
+        <MiniStat label="Lead masuk" value={nfmt(data.leads)} hint={`di ${bulanLabel}`} />
+        <MiniStat label="Jadi transaksi" value={nfmt(data.closing)} hint={`${data.leads ? pct((data.closing / data.leads) * 100) : "0%"} dari lead yang masuk`} />
+        <MiniStat
+          label="Rata-rata jeda"
+          dark
+          value={data.jedaRata === null ? "-" : `${dec1(data.jedaRata)} hari`}
+          hint={data.jedaMedian === null ? "Belum ada transaksi yang tertaut ke order." : data.jedaMedian <= 0 ? "Separuh transaksi terjadi di hari yang sama dengan lead masuk." : `Separuh transaksi terjadi dalam ${dec1(data.jedaMedian)} hari atau kurang.`}
+        />
+        <MiniStat label="Nilai transaksi" value={rpShort(data.nominal)} hint={`${rp(data.nominal)} (harga produk, tanpa ongkir)`} />
+      </div>
+
+      <Panel delay={0.05}>
+        <PanelHead
+          title="Berapa lama dari lead masuk sampai transaksi?"
+          subtitle={
+            data.tertaut
+              ? `${sameDayShare}% transaksi terjadi di hari yang sama dengan lead masuk. Dihitung dari ${nfmt(data.tertaut)} transaksi yang sudah tertaut ke order.`
+              : "Belum ada transaksi yang tertaut ke order di bulan ini."
+          }
+        />
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {data.sebaran.map((b) => (
+            <div key={b.key} style={{ display: "grid", gridTemplateColumns: "minmax(96px, 150px) 1fr 44px", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: COLORS.ink }}>{b.label}</span>
+              <div style={{ height: 12, borderRadius: 999, background: "#F1F2F4", overflow: "hidden" }}>
+                <div style={{ width: `${(b.count / maxBucket) * 100}%`, height: "100%", borderRadius: 999, background: BUCKET_COLOR[b.key], transition: "width 0.5s ease" }} />
+              </div>
+              <span className="tabular-nums" style={{ fontSize: 13, fontWeight: 800, textAlign: "right" }}>{nfmt(b.count)}</span>
+            </div>
+          ))}
+        </div>
+        {data.tanpaTautan > 0 ? (
+          <p style={{ margin: "14px 0 0", fontSize: 12, lineHeight: 1.5, color: COLORS.muted, background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 12, padding: "9px 12px" }}>
+            {nfmt(data.tanpaTautan)} closing belum tertaut ke order, jadi lamanya belum bisa dihitung dan tidak ikut rata-rata.
+          </p>
+        ) : null}
+        {data.batal > 0 ? (
+          <p style={{ margin: "8px 0 0", fontSize: 12, color: COLORS.muted }}>{nfmt(data.batal)} lead berstatus Batal tidak dihitung sebagai transaksi.</p>
+        ) : null}
+      </Panel>
+
+      <Panel delay={0.1}>
+        <PanelHead
+          title="Daftar transaksi"
+          subtitle={`${nfmt(data.rows.length)} transaksi dari lead yang masuk di ${bulanLabel}, terbaru di atas.`}
+          right={
+            <button
+              type="button"
+              onClick={() => downloadCsv(data)}
+              disabled={data.rows.length === 0}
+              style={{ display: "inline-flex", alignItems: "center", gap: 7, border: `1px solid ${COLORS.border}`, background: "#FFFFFF", borderRadius: 12, padding: "9px 13px", fontSize: 13, fontWeight: 800, color: COLORS.ink, cursor: data.rows.length ? "pointer" : "not-allowed", opacity: data.rows.length ? 1 : 0.5 }}
+            >
+              <FileDown size={15} /> Export CSV
+            </button>
+          }
+        />
+        {data.rows.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, color: COLORS.muted }}>Belum ada lead yang jadi transaksi di bulan ini.</p>
+        ) : (
+          <>
+            <div className="tl-table" style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr style={{ textAlign: "left", color: COLORS.faint, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                    {["Lead masuk", "Kontak", "Sumber", "No. order", "Transaksi", "Jeda", "Nominal"].map((h, i) => (
+                      <th key={h} style={{ padding: "8px 10px", fontWeight: 700, textAlign: i === 6 ? "right" : "left", borderBottom: `1px solid ${COLORS.border}` }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((r, i) => (
+                    <tr key={`${r.orderNumber || "x"}-${i}`} className="lt-row" style={{ borderBottom: `1px solid ${COLORS.rowLine}` }}>
+                      <td style={{ padding: "10px", whiteSpace: "nowrap" }}>{formatTanggalPendek(r.tanggal)}{r.jam ? <span style={{ color: COLORS.faint }}> · {r.jam}</span> : null}</td>
+                      <td style={{ padding: "10px" }}>{r.kontak || "-"}</td>
+                      <td style={{ padding: "10px" }}>{r.sumber || "-"}</td>
+                      <td style={{ padding: "10px", fontWeight: 700 }}>{r.orderNumber || <span style={{ color: COLORS.faint, fontWeight: 500 }}>belum tertaut</span>}</td>
+                      <td style={{ padding: "10px", whiteSpace: "nowrap" }}>{r.tanggalOrder ? formatTanggalPendek(r.tanggalOrder) : "-"}</td>
+                      <td style={{ padding: "10px", whiteSpace: "nowrap", fontWeight: 700, color: r.jeda === null ? COLORS.faint : COLORS.ink }}>{jedaText(r.jeda)}</td>
+                      <td className="tabular-nums" style={{ padding: "10px", textAlign: "right", fontWeight: 800 }}>{rp(r.nominal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="tl-cards">
+              {data.rows.map((r, i) => (
+                <div key={`${r.orderNumber || "x"}-m-${i}`} style={{ border: `1px solid ${COLORS.border}`, borderRadius: 14, padding: "12px 14px", minWidth: 0 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ fontWeight: 800, fontSize: 14, overflowWrap: "anywhere" }}>{r.kontak || "-"}</span>
+                    <span className="tabular-nums" style={{ fontWeight: 800, fontSize: 14, whiteSpace: "nowrap" }}>{rp(r.nominal)}</span>
+                  </div>
+                  <p style={{ margin: "6px 0 0", fontSize: 12, color: COLORS.muted, lineHeight: 1.5 }}>
+                    Lead masuk {formatTanggalPendek(r.tanggal)}{r.sumber ? ` lewat ${r.sumber}` : ""}
+                    <br />
+                    {r.tanggalOrder ? `Transaksi ${formatTanggalPendek(r.tanggalOrder)} · ${r.orderNumber}` : "Belum tertaut ke order"}
+                  </p>
+                  <p style={{ margin: "6px 0 0", fontSize: 12, fontWeight: 800, color: r.jeda === null ? COLORS.faint : COLORS.ink }}>Jeda: {jedaText(r.jeda)}</p>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </Panel>
+    </>
+  );
+}
+
 export default function LaporanLeads() {
+  const [tab, setTab] = useState("ringkasan");
   const [monthKey, setMonthKey] = useState(() => currentMonthKey());
   const [sourceFilter, setSourceFilter] = useState("all");
   const [exporting, setExporting] = useState(false);
@@ -1664,7 +1871,24 @@ export default function LaporanLeads() {
           ) : null}
         </header>
 
-        {isLoading ? (
+        <div role="tablist" style={{ display: "flex", gap: 6, background: "#E9EAED", borderRadius: 14, padding: 4, alignSelf: "flex-start", maxWidth: "100%" }}>
+          {[["ringkasan", "Ringkasan"], ["transaksi", "Transaksi dari Leads"]].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              style={{ border: "none", cursor: "pointer", borderRadius: 11, padding: "8px 14px", fontSize: 13, fontWeight: 800, background: tab === key ? "#FFFFFF" : "transparent", color: tab === key ? COLORS.ink : COLORS.muted, boxShadow: tab === key ? "0 1px 3px rgba(0,0,0,0.1)" : "none" }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "transaksi" ? (
+          <TransaksiDariLeadsTab monthKey={monthKey} />
+        ) : isLoading ? (
           <div style={{ display: "grid", gap: 16 }}>
             <div style={{ height: 128, borderRadius: 20, background: "#FFFFFF", border: `1px solid ${COLORS.border}` }} />
             <div style={{ height: 300, borderRadius: 20, background: "#FFFFFF", border: `1px solid ${COLORS.border}` }} />
