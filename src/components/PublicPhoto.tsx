@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import cfImageLoader from "@/lib/cf-image-loader";
+import { toImgUrl } from "@/lib/image-url";
 
 /**
- * Foto publik yang dirender lewat `next/image` (same-origin `/_next/image`), supaya tidak
- * bergantung pada jangkauan host R2 (`samaqu-media.samaqu.workers.dev`) dari perangkat
- * pengunjung. Parent WAJIB `relative` karena komponen ini memakai `fill`.
+ * Foto publik yang dirender lewat `next/image` dengan loader Cloudflare
+ * (`img.samaqu.id/cdn-cgi/image/...`, bukan Vercel). Gagal → coba URL asli sekali → blok abu.
+ * Parent WAJIB `relative` karena komponen ini memakai `fill`.
  *
  * Kalau `src` kosong atau gagal dimuat, yang tampil blok abu (opsional dengan label),
  * bukan kotak kosong tanpa keterangan.
@@ -30,9 +32,10 @@ export default function PublicPhoto({
   fallbackLabel?: string;
   onLoad?: (event: React.SyntheticEvent<HTMLImageElement>) => void;
 }) {
-  const [failed, setFailed] = useState(false);
+  // 0 = lewat Cloudflare (loader), 1 = fallback ke URL asli tanpa transformasi, 2 = gagal total.
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
 
-  if (!src || failed) {
+  if (!src || stage === 2) {
     return (
       <div
         className={`absolute inset-0 grid place-items-center bg-[#f5f5f4] ${
@@ -48,7 +51,9 @@ export default function PublicPhoto({
 
   return (
     <Image
-      src={src}
+      src={stage === 0 ? src : toImgUrl(src)}
+      loader={stage === 0 ? cfImageLoader : undefined}
+      unoptimized={stage === 1}
       alt={alt}
       fill
       sizes={sizes}
@@ -58,7 +63,7 @@ export default function PublicPhoto({
       className={className}
       style={style}
       onLoad={onLoad}
-      onError={() => setFailed(true)}
+      onError={() => setStage((s) => (s === 0 ? 1 : 2))}
     />
   );
 }

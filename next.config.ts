@@ -55,22 +55,6 @@ const securityHeaders = [
  */
 const LOCALES = ["id", "en"] as const;
 
-/**
- * Host media publik R2 (foto Instagram & katalog). Dibaca dari `R2_PUBLIC_BASE_URL`
- * supaya host tidak ditulis dua kali; `next/image` menolak host yang tidak terdaftar
- * (`Invalid src prop … is not configured under images`) dan mematikan seluruh halaman.
- * Kalau variabel kosong/tidak valid, host ini tidak ditambahkan (perilaku lama).
- */
-function r2ImageHostname(): string | null {
-  const base = process.env.R2_PUBLIC_BASE_URL;
-  if (!base) return null;
-  try {
-    return new URL(base).hostname || null;
-  } catch {
-    return null;
-  }
-}
-
 /** Pasangan path lama → tujuan (tanpa prefix locale). "/" berarti beranda. */
 const LEGACY_PATHS: { source: string; destination: string }[] = [
   { source: "/contact", destination: "/faq#hubungi" },
@@ -159,20 +143,11 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    formats: ["image/avif", "image/webp"],
-    // Hasil optimasi gambar disimpan 30 hari. Foto yang diganti memakai URL baru
-    // (Cloudinary version/random id), jadi tidak tertahan cache lama.
-    minimumCacheTTL: 2592000,
-    remotePatterns: [
-      { protocol: "https", hostname: "res.cloudinary.com" },
-      // Media katalog sudah dimigrasi ke Supabase Storage (bucket publik
-      // `media-backup`, URL *.supabase.co) — lihat AGENTS.md. Foto Instagram
-      // BUKAN di sini: diunggah ke Cloudinary (lihat InstagramPhotosManager).
-      { protocol: "https", hostname: "**.supabase.co" },
-      // Foto Instagram & sebagian media katalog sekarang disajikan dari R2.
-      // Tanpa host ini `next/image` melempar "Invalid src prop" dan halaman mati.
-      ...(r2ImageHostname() ? [{ protocol: "https" as const, hostname: r2ImageHostname()! }] : []),
-    ],
+    // Semua `next/image` memakai loader Cloudflare (bukan `/_next/image` Vercel), jadi
+    // `formats`, `minimumCacheTTL`, dan `remotePatterns` tidak dipakai lagi. Format (AVIF/WebP)
+    // dipilih Cloudflare lewat header Accept; cache diatur header R2 (immutable 1 tahun).
+    loader: "custom",
+    loaderFile: "./src/lib/cf-image-loader.ts",
   },
   experimental: {
     // Didaftarkan supaya resolusi import tetap eksplisit kalau ada penambahan ikon baru.

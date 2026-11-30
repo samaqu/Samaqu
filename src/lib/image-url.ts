@@ -14,7 +14,7 @@
 const LEGACY_HOST = "samaqu-media.samaqu.workers.dev";
 
 /** Host gambar aktif; tanpa garis miring di akhir. */
-const IMG_HOST = (process.env.NEXT_PUBLIC_IMG_HOST || "https://img.samaqu.id").replace(/\/+$/, "");
+export const IMG_HOST = (process.env.NEXT_PUBLIC_IMG_HOST || "https://img.samaqu.id").replace(/\/+$/, "");
 
 function hostnameOf(url: string): string | null {
   try {
