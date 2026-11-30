@@ -110,7 +110,20 @@ export async function GET(req: NextRequest) {
     for (const a of acts || []) if (!drafts.has(a.lead_id)) drafts.set(a.lead_id, { text: a.note || "", at: a.created_at });
   }
 
-  const items = leads.map((l) => ({
+  // Urutan antrean: terlambat > hari ini > mendatang; di dalam satu kelompok yang pernah membalas/berminat
+  // dulu (paling panas), lalu yang paling lama tidak disentuh (belum pernah dihubungi = paling lama).
+  const RANK: Record<string, number> = { terlambat: 0, hari_ini: 1 };
+  const warm = (l: any) => (["replied", "interested"].includes(l.outcome) ? 0 : 1);
+  const touched = (l: any) => (l.last_contact_at ? new Date(l.last_contact_at).getTime() : 0);
+  const sorted = [...leads].sort(
+    (a, b) =>
+      (RANK[taskState(a)] ?? 2) - (RANK[taskState(b)] ?? 2) ||
+      warm(a) - warm(b) ||
+      touched(a) - touched(b) ||
+      new Date(a.next_followup_at || 0).getTime() - new Date(b.next_followup_at || 0).getTime(),
+  );
+
+  const items = sorted.map((l) => ({
     id: l.id,
     kontak: l.kontak,
     produk: l.produk,
