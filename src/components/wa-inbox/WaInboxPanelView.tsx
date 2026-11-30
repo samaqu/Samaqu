@@ -168,6 +168,15 @@ export default function WaInboxPanelView() {
     const q = new URLSearchParams(window.location.search).get("chat") || "";
     if (/^\d{6,20}$/.test(q)) setSelected(q);
   }, []);
+  // Di HP hanya satu panel per layar (daftar ATAU chat), dengan tombol kembali.
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const [thread, setThread] = useState<Message[]>([]);
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadError, setThreadError] = useState("");
@@ -539,17 +548,17 @@ export default function WaInboxPanelView() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(280px, 360px) minmax(0, 1fr)",
+          gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(280px, 360px) minmax(0, 1fr)",
           gap: 0,
           border: `1px solid ${LINE}`,
           borderRadius: 16,
           overflow: "hidden",
           background: "#fff",
-          height: "min(74vh, 720px)",
+          height: isMobile ? "calc(100dvh - 150px)" : "min(74vh, 720px)",
         }}
       >
         {/* daftar chat */}
-        <div style={{ display: "flex", flexDirection: "column", minHeight: 0, borderRight: `1px solid ${LINE}` }}>
+        <div style={{ display: isMobile && current ? "none" : "flex", flexDirection: "column", minHeight: 0, borderRight: `1px solid ${LINE}` }}>
           <div style={{ padding: 12, display: "grid", gap: 8, borderBottom: `1px solid ${LINE}` }}>
             <div role="tablist" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", background: "#f1f5f9", borderRadius: 12, padding: 3, gap: 2 }}>
               {(
@@ -688,13 +697,23 @@ export default function WaInboxPanelView() {
         </div>
 
         {/* riwayat */}
-        <div style={{ display: "flex", flexDirection: "column", minHeight: 0, background: "#efeae2" }}>
+        <div style={{ display: isMobile && !current ? "none" : "flex", flexDirection: "column", minHeight: 0, background: "#efeae2" }}>
           {!current ? (
             <div style={{ margin: "auto", textAlign: "center", color: SUB, fontSize: 13 }}>Pilih percakapan di sebelah kiri.</div>
           ) : (
             <>
-              <div style={{ background: "#fff", borderBottom: `1px solid ${LINE}`, padding: "10px 16px", display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ minWidth: 0 }}>
+              <div style={{ background: "#fff", borderBottom: `1px solid ${LINE}`, padding: "10px 16px", display: "flex", alignItems: "center", gap: 10, flexWrap: isMobile ? "wrap" : "nowrap" }}>
+                {isMobile ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelected("")}
+                    aria-label="Kembali ke daftar chat"
+                    style={{ border: `1px solid ${LINE}`, background: "#fff", color: INK, borderRadius: 10, height: 40, padding: "0 12px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}
+                  >
+                    ← Kembali
+                  </button>
+                ) : null}
+                <div style={{ minWidth: 0, flex: isMobile ? "1 1 120px" : undefined }}>
                   <b style={{ display: "block", fontSize: 14, color: INK }}>{current.name || `+${current.sender}`}</b>
                   <span style={{ fontSize: 12, color: SUB }}>
                     +{current.sender} · {current.handover ? "ditangani admin" : "ditangani bot"}
@@ -818,7 +837,7 @@ export default function WaInboxPanelView() {
                   <div
                     role="dialog"
                     aria-label="Pilih template"
-                    style={{ position: "absolute", left: 12, right: 12, bottom: "calc(100% + 6px)", zIndex: 30, background: "#fff", border: `1px solid ${LINE}`, borderRadius: 14, boxShadow: "0 12px 32px rgba(15,23,42,0.18)", maxHeight: 340, display: "flex", flexDirection: "column", overflow: "hidden" }}
+                    style={{ position: "absolute", left: 12, right: 12, bottom: "calc(100% + 6px)", zIndex: 30, background: "#fff", border: `1px solid ${LINE}`, borderRadius: 14, boxShadow: "0 12px 32px rgba(15,23,42,0.18)", maxHeight: isMobile ? "60dvh" : 340, display: "flex", flexDirection: "column", overflow: "hidden" }}
                   >
                     <div style={{ display: "flex", gap: 8, padding: 10, borderBottom: `1px solid ${LINE}`, alignItems: "center" }}>
                       <input
