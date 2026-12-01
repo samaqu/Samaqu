@@ -702,7 +702,7 @@ export default function WaInboxPanelView() {
             <div style={{ margin: "auto", textAlign: "center", color: SUB, fontSize: 13 }}>Pilih percakapan di sebelah kiri.</div>
           ) : (
             <>
-              <div style={{ background: "#fff", borderBottom: `1px solid ${LINE}`, padding: "10px 16px", display: "flex", alignItems: "center", gap: 10, flexWrap: isMobile ? "wrap" : "nowrap" }}>
+              <div style={{ background: "#fff", borderBottom: `1px solid ${LINE}`, padding: isMobile ? "8px 12px" : "10px 16px", display: "flex", alignItems: "center", gap: isMobile ? 8 : 10, flexWrap: isMobile ? "wrap" : "nowrap" }}>
                 {isMobile ? (
                   <button
                     type="button"
@@ -715,7 +715,7 @@ export default function WaInboxPanelView() {
                 ) : null}
                 <div style={{ minWidth: 0, flex: isMobile ? "1 1 120px" : undefined }}>
                   <b style={{ display: "block", fontSize: 14, color: INK }}>{current.name || `+${current.sender}`}</b>
-                  <span style={{ fontSize: 12, color: SUB }}>
+                  <span style={{ fontSize: isMobile ? 11 : 12, color: SUB }}>
                     +{current.sender} · {current.handover ? "ditangani admin" : "ditangani bot"}
                     {(() => {
                       const pic = picLabel(current);
@@ -765,6 +765,7 @@ export default function WaInboxPanelView() {
                   title={current.handover ? "Kembalikan chat ini ke bot" : "Ambil alih chat ini dari bot"}
                   style={{
                     marginLeft: current.pending > 0 ? 0 : "auto",
+                    ...(isMobile ? { flex: "1 1 100%" } : {}),
                     border: `1px solid ${LINE}`,
                     background: current.handover ? "#fef3c7" : "#fff",
                     color: INK,
@@ -900,7 +901,7 @@ export default function WaInboxPanelView() {
                     </button>
                   </div>
                 ) : null}
-                <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 8, flexWrap: isMobile ? "wrap" : "nowrap" }}>
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={onPickPhoto} style={{ display: "none" }} />
                   <button
                     type="button"
@@ -935,9 +936,9 @@ export default function WaInboxPanelView() {
                       }
                     }}
                     rows={2}
-                    placeholder="Ketik balasan… (Enter kirim, Shift+Enter baris baru)"
+                    placeholder={isMobile ? "Ketik balasan…" : "Ketik balasan… (Enter kirim, Shift+Enter baris baru)"}
                     disabled={sending}
-                    style={{ flex: 1, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 12px", fontSize: 13.5, resize: "none", outline: "none", fontFamily: "inherit" }}
+                    style={{ flex: isMobile ? "1 1 100%" : 1, minWidth: 0, order: isMobile ? -1 : 0, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 12px", fontSize: 13.5, resize: "none", outline: "none", fontFamily: "inherit" }}
                   />
                   <button
                     type="button"
@@ -949,6 +950,7 @@ export default function WaInboxPanelView() {
                       color: "#fff",
                       borderRadius: 10,
                       height: 40,
+                      flex: isMobile ? 1 : undefined,
                       padding: "0 18px",
                       fontSize: 13.5,
                       fontWeight: 800,
