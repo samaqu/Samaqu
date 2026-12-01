@@ -316,9 +316,7 @@ export default function PanelAdminHome() {
       <section className={styles.hero}>
         <div className={styles.heroText}>
           <h2 className={styles.heroTitle}>
-            <span>
-              {greeting}, <span className={styles.heroName}>Cantik</span>
-            </span>
+            <span>{greeting}</span>
             <Hand />
           </h2>
           <p className={styles.heroSub}>
