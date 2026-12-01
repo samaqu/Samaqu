@@ -116,6 +116,9 @@ export default function TambahBarangMasuk() {
     items: [emptyItem()],
   });
   const [errors, setErrors] = useState({});
+  // PO yang stoknya jadi cukup setelah barang masuk dicatat — ditawarkan untuk langsung diproses.
+  const [poPrompt, setPoPrompt] = useState(null);
+  const [poBusy, setPoBusy] = useState(false);
   const requestIdRef = useRef(null);
   const submittingRef = useRef(false);
   const addButtonRef = useRef(null);
@@ -189,7 +192,16 @@ export default function TambahBarangMasuk() {
         description: "Stok dan HPP sudah diperbarui di server",
         variant: "success",
       });
-      navigate(pageUrl("MasterProduk"));
+      // Stok baru bisa membuat PO yang menunggu jadi cukup: tawarkan langsung diproses (aksi
+      // "ready_all" yang sama dengan tombol di menu Pre-Order). Gagal memuat = alur lama.
+      queryClient.invalidateQueries(["transaksi", "preorder-summary"]);
+      base44.entities.Preorder.summary()
+        .then((summary) => {
+          const siap = (summary?.orders || []).filter((order) => order.can_ready);
+          if (siap.length > 0) setPoPrompt({ orders: siap });
+          else navigate(pageUrl("MasterProduk"));
+        })
+        .catch(() => navigate(pageUrl("MasterProduk")));
     },
     onError: (error) => {
       submittingRef.current = false;
@@ -200,6 +212,33 @@ export default function TambahBarangMasuk() {
       });
     },
   });
+
+  async function prosesPoSekarang() {
+    setPoBusy(true);
+    try {
+      const hasil = await base44.entities.Preorder.readyAll();
+      const gagal = hasil?.failed || [];
+      toast({
+        title: `✅ ${(hasil?.readied || []).length} pre-order diproses`,
+        description: gagal.length
+          ? `${gagal.length} gagal: ${gagal.map((g) => g.order_number).join(", ")}. Cek di menu Pre-Order.`
+          : "Stok sudah terpotong. Buat resinya lewat alur transaksi seperti biasa.",
+        variant: gagal.length ? "destructive" : "success",
+      });
+    } catch (error) {
+      toast({
+        title: "❌ Gagal memproses pre-order",
+        description: error?.message || "Coba lagi dari menu Pre-Order.",
+        variant: "destructive",
+      });
+    } finally {
+      setPoBusy(false);
+      setPoPrompt(null);
+      queryClient.invalidateQueries(["transaksi", "preorder-summary"]);
+      queryClient.invalidateQueries(["productVariants"]);
+      navigate(pageUrl("MasterProduk"));
+    }
+  }
 
   function updateItem(key, patch) {
     setFormData((prev) => ({
@@ -560,7 +599,49 @@ export default function TambahBarangMasuk() {
                 ))}
               </ul>
             ) : null}
-            <div style={{ marginTop: 6 }}>Setelah barang dicatat masuk, buka menu Pre-Order lalu tekan “Stok sudah ready”.</div>
+            <div style={{ marginTop: 6 }}>Setelah barang dicatat masuk, kamu akan ditawari langsung memproses PO yang stoknya sudah cukup.</div>
+          </div>
+        ) : null}
+
+        {poPrompt ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Proses pre-order">
+            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl font-inter">
+              <h3 className="text-lg font-bold text-gray-900">Barang masuk dicatat ✅</h3>
+              <p className="mt-1 text-sm text-gray-600">
+                <b>{poPrompt.orders.length} pre-order</b> sekarang stoknya cukup. Proses sekarang?
+              </p>
+              <ul className="mt-3 max-h-48 space-y-1 overflow-y-auto rounded-xl bg-purple-50 px-4 py-3 text-sm text-purple-900">
+                {poPrompt.orders.map((order) => (
+                  <li key={order.order_number}>
+                    <b>{order.order_number}</b> · {order.customer_name || "-"}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-gray-500">
+                Stok akan terpotong dan PO lanjut ke alur reguler (urut siapa transfer duluan). Resi tetap dibuat manual.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={poBusy}
+                  onClick={() => {
+                    setPoPrompt(null);
+                    navigate(pageUrl("MasterProduk"));
+                  }}
+                  className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Nanti
+                </button>
+                <button
+                  type="button"
+                  disabled={poBusy}
+                  onClick={prosesPoSekarang}
+                  className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-bold text-white hover:bg-purple-700 disabled:opacity-60"
+                >
+                  {poBusy ? "Memproses…" : `Proses sekarang (${poPrompt.orders.length})`}
+                </button>
+              </div>
+            </div>
           </div>
         ) : null}
 
