@@ -13,7 +13,8 @@ import { summarizeAdmin, summarizeBot, summarizeTeam, validateSlaInput, type Epi
  *  GET /api/ops/performa?from=YYYY-MM-DD&to=YYYY-MM-DD   (WIB, default hari ini, maksimal 62 hari)
  *    - SEMUA peran hanya menerima data DIRINYA SENDIRI (ditangani, rata-rata respons, terlambat, SLA, rincian per hari,
  *      chat yang menunggu). Data admin lain tidak pernah dikirim.
- *    - Owner/Leader tambahan: ringkasan GABUNGAN Bot vs Admin (tanpa nama per orang) untuk dibawa ke Ardo.
+ *    - Owner/Leader tambahan: ringkasan GABUNGAN Bot vs Admin (tanpa nama per orang) untuk dibawa ke Ardo, dan
+ *      `comparison.admins` = rincian PER ADMIN (hanya untuk layar Owner/Leader; PDF tetap tanpa nama).
  *  PUT /api/ops/performa   → simpan pengaturan SLA (hanya Owner/Leader; divalidasi ketat).
  *
  * Hanya MEMBACA wa_inbox / wa_admin_replies / wa_chat_owner; satu-satunya tulisan adalah baris pengaturan wa_sla_config.
@@ -97,8 +98,37 @@ export async function GET(req: NextRequest) {
       level: !e.startedInHours ? "luar-jam" : e.bizMin > cfg.lateMin ? "late" : e.bizMin > cfg.warningMin ? "warning" : "ok",
     }));
 
+  // Rincian PER ADMIN: hanya Owner/Leader (penanggung jawab tim). Memakai rumus yang sama dengan "Performa saya"
+  // (summarizeAdmin) dan hitungan lead yang sama (countMine), jadi angkanya identik dengan yang dilihat admin itu sendiri.
+  let perAdmin: { userId: string; name: string; perf: ReturnType<typeof summarizeAdmin>; leads: ReturnType<typeof countMine> | null }[] | null = null;
+  if (canManage) {
+    const { data: adminRows } = await db.from("admins").select("user_id, display_name, email, active, is_bot");
+    const ownerOf = new Map<string, string>();
+    for (let from = 0; ; from += 1000) {
+      const { data: page } = await db.from("wa_chat_owner").select("sender, owner_user_id").range(from, from + 999);
+      for (const r of page || []) ownerOf.set(String(r.sender), String(r.owner_user_id));
+      if (!page || page.length < 1000) break;
+    }
+    perAdmin = (adminRows || [])
+      .filter((a) => a.is_bot !== true && a.active !== false)
+      .map((a) => {
+        const email = String(a.email || "");
+        const name = String(a.display_name || "").trim() || email.split("@")[0];
+        const userId = String(a.user_id);
+        const who = { email, name, userId };
+        return {
+          userId,
+          name,
+          perf: summarizeAdmin(episodes, cfg, who, (sender) => (ownerOf.get(sender) === userId ? userId : null)),
+          leads: leadRows ? countMine(leadRows, { name, email, role: "admin" }, cfg.effectiveFrom) : null,
+        };
+      })
+      .sort((x, y) => y.perf.handled - x.perf.handled || x.name.localeCompare(y.name));
+  }
+
   const comparison = canManage
     ? {
+        admins: perAdmin,
         bot: summarizeBot(allEpisodes),
         team: summarizeTeam(episodes, cfg),
         episodes: allEpisodes.length,

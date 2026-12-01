@@ -74,6 +74,8 @@ interface Data {
     episodes: number;
     unanswered: number;
     leads: { bot: LeadCount; team: LeadCount; unassigned: number } | null;
+    /** Rincian per admin (Owner/Leader saja). */
+    admins: { userId: string; name: string; perf: Perf; leads: LeadCount | null }[] | null;
   } | null;
 }
 
@@ -603,8 +605,45 @@ function BotVsAdmin({ data, cfg, from, to }: { data: Data; cfg: Config; from: st
           </p>
         </div>
       </div>
+      {c.admins && c.admins.length > 0 ? (
+        <Panel title="Per admin" sub="Angka tiap admin, dihitung dengan rumus yang sama dengan halaman Performa saya milik mereka.">
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm" style={{ minWidth: 760, borderCollapse: "collapse" }}>
+              <thead>
+                <tr className="text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: C.label }}>
+                  {["Admin", "Ditangani", "Selesai", "Lewat HP", "Rata-rata respons", "Terlambat", "SLA", "Lead", "Closing"].map((h) => (
+                    <th key={h} className="whitespace-nowrap px-3 py-2">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {c.admins.map((a) => {
+                  const pct = a.perf.slaPct;
+                  const color = pct === null ? C.muted : pct >= 80 ? C.green : pct >= 50 ? C.amber : C.red;
+                  return (
+                    <tr key={a.userId} style={{ borderTop: `1px solid ${C.divide}`, color: C.ink }}>
+                      <td className="whitespace-nowrap px-3 py-3 text-xs font-bold">{a.name}</td>
+                      <td className="px-3 py-3 text-xs tabular-nums">{a.perf.handled}</td>
+                      <td className="px-3 py-3 text-xs tabular-nums">{a.perf.finished}</td>
+                      <td className="px-3 py-3 text-xs tabular-nums">{a.perf.viaPhone}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums">{fmtMin(a.perf.avgResponseMin)}</td>
+                      <td className="px-3 py-3"><Pill tone={a.perf.late > 0 ? "late" : "ok"}>{a.perf.late} terlambat</Pill></td>
+                      <td className="px-3 py-3 text-xs font-bold tabular-nums" style={{ color }}>{pct === null ? "—" : `${id(pct)}%`}</td>
+                      <td className="px-3 py-3 text-xs tabular-nums">{a.leads ? a.leads.total : "—"}</td>
+                      <td className="px-3 py-3 text-xs tabular-nums">{a.leads ? a.leads.closing : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[10px] leading-relaxed" style={{ color: C.muted }}>
+            Dibalas lewat HP dihitung selesai tetapi jamnya tidak diketahui, jadi tidak masuk rata-rata dan SLA. Lead dihitung dari kolom PIC lead. Admin yang belum membalas lewat panel tampil dengan angka kecil karena balasan dari HP tidak terukur.
+          </p>
+        </Panel>
+      ) : null}
       <p className="text-[11px] leading-relaxed" style={{ color: C.sub }}>
-        Bot dan admin bekerja di jam berbeda: bot membalas malam dan Minggu, admin membalas {daysText(cfg.opDays)} {cfg.openTime.replace(":", ".")}–{cfg.closeTime.replace(":", ".")}. Angkanya untuk gambaran umum, bukan lomba di chat yang sama. Beberapa pesan beruntun dari pelanggan dihitung satu kali. Ringkasan ini gabungan tanpa nama per orang. Data admin dihitung mulai {fullDay(cfg.effectiveFrom)} (chat sebelumnya tidak dihitung); data bot memakai seluruh periode. Chat yang masih menunggu saat ini: {c.unanswered}.{c.leads ? ` Lead dihitung dari kolom PIC: "Agent" = bot, nama admin = admin. Lead tanpa PIC (${c.leads.unassigned}) belum dihitung ke siapa pun.` : ""}
+        Bot dan admin bekerja di jam berbeda: bot membalas malam dan Minggu, admin membalas {daysText(cfg.opDays)} {cfg.openTime.replace(":", ".")}–{cfg.closeTime.replace(":", ".")}. Angkanya untuk gambaran umum, bukan lomba di chat yang sama. Beberapa pesan beruntun dari pelanggan dihitung satu kali. Kartu di atas dan PDF adalah gabungan tanpa nama per orang; rincian per admin hanya tampil di halaman ini untuk Owner dan Leader. Data admin dihitung mulai {fullDay(cfg.effectiveFrom)} (chat sebelumnya tidak dihitung); data bot memakai seluruh periode. Chat yang masih menunggu saat ini: {c.unanswered}.{c.leads ? ` Lead dihitung dari kolom PIC: "Agent" = bot, nama admin = admin. Lead tanpa PIC (${c.leads.unassigned}) belum dihitung ke siapa pun.` : ""}
       </p>
     </>
   );
