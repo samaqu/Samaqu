@@ -223,6 +223,7 @@ async function buildSnapshot(
   admin: Admin,
   input: ItemInput[],
   wantsPreorder: boolean,
+  noAutoSplit = false,
 ): Promise<{ items?: Snapshot[]; error?: string }> {
   const cleaned = input
     .map((row) => ({
@@ -310,7 +311,8 @@ async function buildSnapshot(
   // stok yang BENERAN ada sekarang otomatis jadi baris ready (langsung kepotong), sisanya PO
   // (menunggu "Stok sudah ready"). Satu baris bisa pecah jadi dua kalau stoknya sebagian
   // ("4 dipesan, stok 1" → 1 ready + 3 PO). Baris Jasa dilewati (tidak punya stok).
-  if (wantsPreorder) {
+  // `noAutoSplit` (dikirim menu Pre-Order): semua baris tetap PO, tidak ada stok yang dipotong.
+  if (wantsPreorder && !noAutoSplit) {
     const stockMap = await effectiveStockMap(
       admin,
       items.filter((item) => item.is_preorder_item && !isLayananCategory(item.category)).map((item) => item.product_id),
@@ -962,7 +964,7 @@ export async function POST(req: NextRequest) {
     // `buildSnapshot`). Pesanan reguler (wantsPreorder false): seluruh baris selalu ready.
     const wantsPreorder = body?.is_preorder === true;
 
-    const snapshot = await buildSnapshot(admin, inputItems, wantsPreorder);
+    const snapshot = await buildSnapshot(admin, inputItems, wantsPreorder, wantsPreorder && body?.no_auto_split === true);
     if (snapshot.error || !snapshot.items) return bad(snapshot.error || "Produk tidak valid");
 
     const items = snapshot.items;

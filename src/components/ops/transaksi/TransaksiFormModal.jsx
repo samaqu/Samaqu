@@ -1965,6 +1965,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
             preorder_deadline: String(form.preorder_deadline || "").trim(),
             // Hanya penanda "pilih DP": server menghitung sendiri 50% dari total, bukan dari angka di sini.
             ...(form.preorder_dp ? { preorder_dp: true } : {}),
+            // Dibuat dari menu Pre-Order: semua baris tetap PO, stok TIDAK dipotong/dipecah otomatis.
+            ...(presetPreorder === true ? { no_auto_split: true } : {}),
           }
         : {}),
       notes: form.notes.trim(),
