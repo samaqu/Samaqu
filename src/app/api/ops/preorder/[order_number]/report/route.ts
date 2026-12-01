@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ order_n
     const admin = getSupabaseAdmin();
     const { data: order, error: orderError } = await admin
       .from("orders")
-      .select("id, order_number, customer_name, created_at, is_preorder, preorder_deadline")
+      .select("id, order_number, customer_name, created_at, is_preorder, preorder_deadline, shipping_notes")
       .eq("order_number", orderNumber.trim())
       .maybeSingle();
     if (orderError) throw new Error(orderError.message);
@@ -59,6 +59,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ order_n
       customer_name: order.customer_name,
       created_at: order.created_at,
       preorder_deadline: order.preorder_deadline,
+      notes: order.shipping_notes,
       items: items || [],
       fonts,
     });

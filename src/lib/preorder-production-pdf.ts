@@ -45,6 +45,7 @@ import {
   textCenter,
   textRight,
   todayWib,
+  wrap,
   type Ctx,
   type ReportFonts,
   loadReportFonts,
@@ -72,6 +73,8 @@ export interface ProductionPdfOrder {
   created_at: string;
   /** "YYYY-MM-DD", wajib. */
   preorder_deadline: string;
+  /** Catatan pesanan (`orders.shipping_notes`), mis. request bordir / panjang custom. Opsional. */
+  notes?: string | null;
   items: ProductionPdfItem[];
 }
 
@@ -177,6 +180,25 @@ function drawDeadlineHero(ctx: Ctx, order: ProductionPdfOrder, now: Date) {
   ctx.y = y;
 }
 
+/** Kotak catatan pesanan di bawah kartu tanggal; tidak digambar kalau catatan kosong. */
+function drawOrderNotes(ctx: Ctx, notes: string | null | undefined) {
+  const value = clean(notes);
+  if (!value) return;
+  const size = 9.5;
+  const lineH = 13;
+  const maxLines = 8; // shortcut: catatan lebih panjang dipotong di PDF, selengkapnya ada di detail pesanan
+  const innerW = CW - 28;
+  let lines = wrap(value, ctx.regular, size, innerW);
+  if (lines.length > maxLines) lines = [...lines.slice(0, maxLines - 1), ellipsize(ctx.regular, `${lines[maxLines - 1]} …`, size, innerW)];
+  const h = 34 + lines.length * lineH;
+  ctx.y -= 14;
+  const y = ctx.y - h;
+  rrect(ctx.page, { x: MARGIN, y, w: CW, h, r: 10, fill: "#fff7ed", border: "#fdba74" });
+  text(ctx.page, ctx.bold, "CATATAN PESANAN", { x: MARGIN + 14, y: y + h - 19, size: 7.6, color: "#c2410c" });
+  lines.forEach((line, i) => text(ctx.page, ctx.regular, line, { x: MARGIN + 14, y: y + h - 36 - i * lineH, size, color: INK }));
+  ctx.y = y;
+}
+
 const NAME_W = 150;
 const KAIN_W = 86;
 const SERIES_W = 110;
@@ -277,6 +299,7 @@ export async function buildPreorderProductionPdf(input: ProductionPdfInput): Pro
 
   drawOrderMeta(ctx, input);
   drawDeadlineHero(ctx, input, now);
+  drawOrderNotes(ctx, input.notes);
 
   ctx.y -= 22;
   sectionTitle(ctx, "Daftar produksi", `${nfmt(rows.length)} item · ${nfmt(totalQty)} pcs`);
