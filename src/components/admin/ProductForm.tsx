@@ -25,7 +25,7 @@ import LenganModelPanel from "@/components/admin/LenganModelPanel";
 import { LENGAN_PENDEK, loadLenganPendekState, syncLenganPendek } from "@/lib/lengan-pendek";
 
 const CATEGORIES = ["Thobe", "Kandora", "Koko", "Vest", "Kabak", "Cover & Hanger"] as const;
-const SIZES = ["S", "M", "L", "XL", "XXL"] as const;
+const SIZES = ["S", "M", "L", "XL", "XXL", "3XL"] as const;
 
 /**
  * SKU produk Thobe disimpan per series (…-JHR, …-IMR, dst). Saat form edit memuat
