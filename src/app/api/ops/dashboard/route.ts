@@ -70,13 +70,13 @@ export async function GET(req: NextRequest) {
     countOf((q) => q.is("do_not_contact", false).gte("next_followup_at", startIso).lt("next_followup_at", endIso).or(activeLead)),
     countOf((q) => q.is("do_not_contact", false).not("next_followup_at", "is", null).lt("next_followup_at", startIso).or(activeLead)),
     countOf((q) => q.eq("outcome", "bought").gte("last_contact_at", month.startIso).lt("last_contact_at", month.endIso)),
-    admin.from("orders").select("id, total, shipping_cost, status, created_at, payment_provider, payment_ref").gte("created_at", month.startIso).lt("created_at", month.endIso),
+    admin.from("orders").select("id, total, shipping_cost, status, created_at, payment_provider, payment_ref, is_preorder, preorder_dp_amount, preorder_settled_at").gte("created_at", month.startIso).lt("created_at", month.endIso),
     // `is_sellable`/`track_stock` ikut dibaca supaya angka stok dashboard SAMA dengan
     // Daftar Produk: varian pensiun tidak dihitung, varian berkomponen tidak didobel.
     admin.from("product_variants").select("product_id, stock, base_product_id, is_sellable, track_stock"),
     admin.from("lead_activities").select("id, lead_id, action, note, created_at, actor").order("created_at", { ascending: false }).limit(6),
     // Order 7 hari terakhir (WIB) — sumber grafik `trendHarian` (batas bulan ≠ jendela 7 hari).
-    admin.from("orders").select("id, total, shipping_cost, status, created_at").gte("created_at", trendStartIso).lt("created_at", endIso),
+    admin.from("orders").select("id, total, shipping_cost, status, created_at, is_preorder, preorder_dp_amount, preorder_settled_at").gte("created_at", trendStartIso).lt("created_at", endIso),
   ]);
 
   const orders = (ordersMonth.data || []) as any[];

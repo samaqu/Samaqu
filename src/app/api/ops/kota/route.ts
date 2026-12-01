@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   let query = admin
     .from("orders")
     .select(
-      "id, order_number, created_at, customer_id, customer_name, customer_whatsapp, status, source, total, shipping_cost, shipping_city, shipping_province, shipping_kecamatan",
+      "id, order_number, created_at, customer_id, customer_name, customer_whatsapp, status, source, total, shipping_cost, is_preorder, preorder_dp_amount, preorder_settled_at, shipping_city, shipping_province, shipping_kecamatan",
     )
     .neq("status", "dibatalkan")
     .order("created_at", { ascending: false })

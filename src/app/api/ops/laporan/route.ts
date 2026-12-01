@@ -259,7 +259,7 @@ async function loadPeriod(
   const [ordersRes, returnsCreatedRes, refundsRes, exchangesRes, expensesRes] = await Promise.all([
     admin
       .from("orders")
-      .select("id, order_number, customer_name, customer_whatsapp, created_at, total, discount, subtotal, shipping_cost, shipping_address, shipping_city, shipping_kecamatan, shipping_province, shipping_postal_code, shipping_method, awb_no, weight, status, shipping_status, tracking_status_text, tracking_city, tracking_updated_at, source, payment_method, payment_provider, payment_channel, payment_ref, paid_at")
+      .select("id, order_number, customer_name, customer_whatsapp, created_at, total, discount, subtotal, shipping_cost, shipping_address, shipping_city, shipping_kecamatan, shipping_province, shipping_postal_code, shipping_method, awb_no, weight, status, shipping_status, tracking_status_text, tracking_city, tracking_updated_at, source, payment_method, payment_provider, payment_channel, payment_ref, paid_at, is_preorder, preorder_dp_amount, preorder_settled_at")
       .gte("created_at", startIso)
       .lt("created_at", endIso)
       .order("created_at", { ascending: false })

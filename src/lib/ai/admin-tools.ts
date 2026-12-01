@@ -285,7 +285,7 @@ async function ringkasOperasional(args: Record<string, unknown>): Promise<AdminT
 
   const [ordersRes, variantsRes, productsRes, leadTotal, leadBaru, leadHariIni, leadTerlambat, leadUnscheduled, todayTasks] =
     await Promise.all([
-      admin.from("orders").select("id, status, total, shipping_cost, created_at").gte("created_at", periode.startIso).lt("created_at", periode.endIso),
+      admin.from("orders").select("id, status, total, shipping_cost, created_at, is_preorder, preorder_dp_amount, preorder_settled_at").gte("created_at", periode.startIso).lt("created_at", periode.endIso),
       admin.from("product_variants").select("product_id, stock, base_product_id"),
       admin.from("products").select("id, product_type, name, category, series"),
       countLeads((q) => q),

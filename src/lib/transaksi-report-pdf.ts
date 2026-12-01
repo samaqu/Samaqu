@@ -74,6 +74,9 @@ export interface TxOrder {
   status?: string | null;
   total?: number | null;
   shipping_cost?: number | null;
+  is_preorder?: boolean | null;
+  preorder_dp_amount?: number | null;
+  preorder_settled_at?: string | null;
   source_label?: string | null;
   preorder_waiting?: boolean | null;
   items?: TxItem[] | null;
@@ -216,7 +219,7 @@ export function summarizeTransaksi(month: string, orders: TxOrder[]): TransaksiS
   const sold = orders.filter((o) => SALE_STATUSES.includes(String(o.status || "").toLowerCase()));
   const unpaid = orders.filter((o) => String(o.status || "").toLowerCase() === "pending").length;
   const cancelled = orders.filter((o) => String(o.status || "").toLowerCase() === "dibatalkan").length;
-  const revenue = sold.reduce((t, o) => t + orderRevenue({ total: o.total, shipping_cost: o.shipping_cost }), 0);
+  const revenue = sold.reduce((t, o) => t + orderRevenue(o), 0);
 
   const groups = new Map<string, ProductGroup>();
   const sizeTotals = new Map<string, number>();

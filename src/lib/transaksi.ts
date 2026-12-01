@@ -150,8 +150,24 @@ export const SALE_BASIS_NOTE = "Di luar batal & belum bayar";
  * Rumusnya `total - ongkir` (bukan kolom `subtotal`) supaya diskon voucher tetap terpotong dan
  * nilainya persis sama dengan jumlah `order_items.price × quantity`.
  */
-export function orderRevenue(order?: { total?: unknown; shipping_cost?: unknown } | null): number {
-  return Math.max(0, (Number(order?.total) || 0) - (Number(order?.shipping_cost) || 0));
+export function orderRevenue(
+  order?: {
+    total?: unknown;
+    shipping_cost?: unknown;
+    is_preorder?: unknown;
+    preorder_dp_amount?: unknown;
+    preorder_settled_at?: unknown;
+  } | null,
+): number {
+  const ongkir = Number(order?.shipping_cost) || 0;
+  const goods = Math.max(0, (Number(order?.total) || 0) - ongkir);
+  // PO yang baru DP: omset = uang yang sudah masuk (DP − ongkir), sisanya ikut masuk saat lunas
+  // (`preorder_settled_at` terisi). DP kosong / field tidak dikirim pemanggil = rumus lama (penuh).
+  if (order?.is_preorder === true && !order.preorder_settled_at) {
+    const dp = Number(order.preorder_dp_amount) || 0;
+    if (dp > 0) return Math.max(0, Math.min(goods, dp - ongkir));
+  }
+  return goods;
 }
 
 /** Ringkasan produk satu baris daftar, mis. `Jiharkah B-01 x2 +1 lainnya`. */
