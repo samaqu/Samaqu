@@ -655,6 +655,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
         is_preorder: presetPreorder === true,
         // Pre-Order baru: bawaan DP 50% (admin tinggal pilih "Lunas" kalau customer bayar penuh).
         preorder_dp: presetPreorder === true,
+        // Bawaan PO: stok tidak dipotong. `true` = pakai stok yang ada dulu (pecah ready + PO).
+        po_use_stock: false,
         preorder_estimate: "",
         preorder_deadline: "",
         notes: "",
@@ -1965,8 +1967,9 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
             preorder_deadline: String(form.preorder_deadline || "").trim(),
             // Hanya penanda "pilih DP": server menghitung sendiri 50% dari total, bukan dari angka di sini.
             ...(form.preorder_dp ? { preorder_dp: true } : {}),
-            // Dibuat dari menu Pre-Order: semua baris tetap PO, stok TIDAK dipotong/dipecah otomatis.
-            ...(presetPreorder === true ? { no_auto_split: true } : {}),
+            // Bawaan: semua baris tetap PO, stok TIDAK dipotong. Baru dipecah/dipotong otomatis
+            // kalau admin memilih "Pakai stok yang ada dulu".
+            ...(form.po_use_stock ? {} : { no_auto_split: true }),
           }
         : {}),
       notes: form.notes.trim(),
@@ -2981,13 +2984,53 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                     {isPo && items.some((row) => rowComplete(row)) ? (
                       <div className="space-y-1.5 rounded-xl border border-purple-200 bg-white px-3.5 py-3 dark:border-purple-900 dark:bg-slate-900/40">
                         <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          Barang mana yang stok kosong (PO)?
+                          {isEdit ? "Barang mana yang stok kosong (PO)?" : "Stok barang ini diapakan?"}
                         </span>
-                        <span className="block text-[10.5px] font-semibold text-slate-400 dark:text-slate-500">
-                          {isEdit
-                            ? "Mode Ubah: status PO/ready barang yang sudah tercatat tidak bisa diganti dari sini (stoknya sudah kepotong/belum). Barang baru yang ditambah otomatis PO."
-                            : "Otomatis dicek pas disimpan: sebanyak stok yang BENERAN ada sekarang langsung jadi ready (kepotong saat itu juga), sisanya otomatis PO — walau satu baris sama dipesan lebih dari stoknya (mis. pesan 4, stok 1 → 1 ready + 3 PO). Tidak perlu dicentang manual."}
-                        </span>
+                        {isEdit ? (
+                          <span className="block text-[10.5px] font-semibold text-slate-400 dark:text-slate-500">
+                            Mode Ubah: status PO/ready barang yang sudah tercatat tidak bisa diganti dari sini (stoknya sudah kepotong/belum). Barang baru yang ditambah otomatis PO.
+                          </span>
+                        ) : (
+                          <div className="space-y-1.5 pt-0.5" role="radiogroup" aria-label="Stok barang PO">
+                            {[
+                              {
+                                value: false,
+                                title: "Semua barang PO, stok tidak dipotong",
+                                hint: "Barang dipesan/dibuat dulu. Stok baru terpotong saat kamu tekan “Stok sudah ready”.",
+                              },
+                              {
+                                value: true,
+                                title: "Pakai stok yang ada dulu",
+                                hint: "Barang yang stoknya ada langsung terpotong dan siap kirim, sisanya jadi PO. Contoh: pesan 4, stok 1 → 1 siap kirim + 3 PO.",
+                              },
+                            ].map((opsi) => {
+                              const active = Boolean(form.po_use_stock) === opsi.value;
+                              return (
+                                <label
+                                  key={String(opsi.value)}
+                                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition ${
+                                    active
+                                      ? "border-purple-400 bg-purple-50 dark:border-purple-700 dark:bg-purple-950/30"
+                                      : "border-slate-200 bg-white hover:border-purple-200 dark:border-slate-700 dark:bg-slate-900/40"
+                                  }`}
+                                >
+                                  <input
+                                    type="radio"
+                                    name="po-stock-mode"
+                                    data-testid={opsi.value ? "po-stock-use-stock" : "po-stock-all-po"}
+                                    checked={active}
+                                    onChange={() => updateForm({ po_use_stock: opsi.value })}
+                                    className="mt-0.5"
+                                  />
+                                  <span className="min-w-0">
+                                    <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">{opsi.title}</span>
+                                    <span className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">{opsi.hint}</span>
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
                         <div className="space-y-1 pt-1">
                           {items.map((row, index) => {
                             if (!rowComplete(row)) return null;
@@ -3020,7 +3063,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                                   </span>
                                 ) : (
                                   <span className="shrink-0 text-[10.5px] font-bold text-purple-700 dark:text-purple-300">
-                                    Dicek otomatis
+                                    {form.po_use_stock ? "Dicek otomatis" : "PO"}
                                   </span>
                                 )}
                               </div>
