@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { provinceOfCity } from "@/lib/kota";
 
 import {
   buildOpenOrderProducts,
@@ -510,7 +511,7 @@ export async function POST(request: NextRequest) {
         shipping_address: address,
         shipping_city: [district, city].filter(Boolean).join(", "),
         shipping_kecamatan: district || null,
-        shipping_province: String(rawCustomer.province ?? "").trim() || null,
+        shipping_province: String(rawCustomer.province ?? "").trim() || provinceOfCity(city) || null,
         shipping_postal_code: postalCode || null,
         shipping_method: `J&T ${shippingService}`,
         shipping_cost: shippingCost,

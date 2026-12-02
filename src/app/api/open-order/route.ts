@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { provinceOfCity } from "@/lib/kota";
 import { buildFbc, getClientIp, getMetaCookies, sendMetaPurchaseEvent } from "@/lib/meta-capi";
 import { metaCatalogContents } from "@/lib/meta-catalog";
 import { OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, resolveAddonWeight, resolveAddonWeightFromCatalog, resolveSelectableCover } from "@/lib/open-order-config";
@@ -570,7 +571,7 @@ export async function POST(request: NextRequest) {
         // Kecamatan (dan provinsi bila dikirim wizard) disimpan terpisah juga — sama dengan
         // /api/orders, supaya form/dashboard ops bisa membacanya langsung.
         shipping_kecamatan: district || null,
-        shipping_province: String(rawCustomer.province || "").trim() || null,
+        shipping_province: String(rawCustomer.province || "").trim() || provinceOfCity(city) || null,
         shipping_postal_code: postalCode || null,
         shipping_method: shippingMethod,
         shipping_cost: shippingCost,
