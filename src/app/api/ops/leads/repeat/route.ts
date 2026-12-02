@@ -83,7 +83,8 @@ export async function GET(req: NextRequest) {
   for (const order of orders) order.items = resolveItemPhotos(order.items, photoLookup);
 
   const inWindow = allLeads.filter((lead) => lead.tanggal && lead.tanggal >= start && lead.tanggal <= end);
-  const leadPhones = new Set(allLeads.map((lead) => normalizeLeadPhone(lead.kontak)).filter(Boolean));
+  // Repeat hanya untuk lead yang masuk di rentang yang dilihat (ukuran iklan per bulan), bukan semua lead.
+  const leadPhones = new Set(inWindow.map((lead) => normalizeLeadPhone(lead.kontak)).filter(Boolean));
 
   return NextResponse.json({
     histories: buildLeadHistories(inWindow, orders, SALE_STATUSES),
