@@ -39,7 +39,7 @@ export function AkunProvider({ children }: { children: ReactNode }) {
 
   const bare = pathname.replace(/^\/(id|en)/, "") || "/";
   const isAuthRoute =
-    bare === "/akun/login" || bare === "/akun/register" || bare === "/akun/lupa-password";
+    bare === "/akun/login" || bare === "/akun/register" || bare === "/akun/lupa-password" || bare === "/akun/aktivasi";
 
   useEffect(() => {
     let alive = true;

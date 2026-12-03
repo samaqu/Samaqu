@@ -4,6 +4,7 @@ import {
   requestIp,
   requestPasswordResetOtp,
 } from "@/lib/password-reset";
+import { loginEmail } from "@/lib/customer-id";
 
 /**
  * Langkah 1 reset password: minta kode OTP ke WhatsApp yang terdaftar pada email.
@@ -14,14 +15,14 @@ import {
  */
 
 const GENERIC_MESSAGE =
-  "Kalau email ini terdaftar, kode 6 digit sudah dikirim ke WhatsApp yang terdaftar.";
+  "Kalau akun ini terdaftar, kode 6 digit sudah dikirim ke WhatsApp yang terdaftar.";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}) as Record<string, unknown>);
   const email = typeof body.email === "string" ? body.email.trim() : "";
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: "Format email tidak valid." }, { status: 400 });
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail(email))) {
+    return NextResponse.json({ error: "Isi email atau nomor WhatsApp yang benar." }, { status: 400 });
   }
 
   try {

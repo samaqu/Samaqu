@@ -1,5 +1,6 @@
 "use client";
 
+import { realEmail } from "@/lib/customer-id";
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Truck, Loader2, RefreshCw } from "lucide-react";
@@ -360,7 +361,7 @@ function CheckoutContent() {
         router.replace(`/${localePath}/akun/login?redirect=${encodeURIComponent("/checkout")}`);
         return;
       }
-      if (user.email) setEmail(user.email);
+      if (realEmail(user.email)) setEmail(realEmail(user.email));
       console.log("[CHECKOUT] 📇 User ID:", user.id);
       const { data, error } = await supabase
         .from("saved_addresses")

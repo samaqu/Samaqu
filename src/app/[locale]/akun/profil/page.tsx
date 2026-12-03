@@ -1,5 +1,6 @@
 "use client";
 
+import { realEmail } from "@/lib/customer-id";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Edit, Loader2 } from "lucide-react";
@@ -100,7 +101,7 @@ export default function ProfilPage() {
       setForm(next);
       setSaved(next);
       const { data: { user } } = await supabase.auth.getUser();
-      setEmail(user?.email || "");
+      setEmail(realEmail(user?.email));
       setLoading(false);
     }
     init();

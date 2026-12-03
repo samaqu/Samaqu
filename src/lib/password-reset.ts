@@ -16,6 +16,7 @@
 
 import { randomBytes } from "node:crypto";
 import { getSupabaseAdmin } from "./supabase-admin";
+import { loginEmail } from "./customer-id";
 import { normalizeWhatsappTarget, notifyCustomerPasswordResetOtp } from "./fonnte";
 import {
   OTP_MAX_ATTEMPTS,
@@ -55,8 +56,24 @@ function hashValue(value: string): string {
   return otpHmac(value);
 }
 
+/** Menerima email ATAU nomor WhatsApp (akun yang dibuat dari nomor). */
 function normalizeEmail(email: string): string {
-  return String(email || "").trim().toLowerCase();
+  return loginEmail(email);
+}
+
+/** Token sekali pakai untuk akun baru: dipakai langsung di langkah 3 (set password). Hash-nya saja yang disimpan. */
+export async function issueActivationToken(userId: string, ttlMs: number): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  const { error } = await getSupabaseAdmin().from("password_reset_otp").insert({
+    user_id: userId,
+    code_hash: hashValue(randomBytes(32).toString("hex")), // tidak ada kode OTP untuk jalur ini
+    expires_at: new Date().toISOString(),
+    consumed_at: new Date().toISOString(),
+    reset_token_hash: hashValue(token),
+    reset_token_expires_at: new Date(Date.now() + ttlMs).toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  return token;
 }
 
 /** IP disimpan sebagai hash supaya tidak menyimpan alamat mentah pelanggan. */

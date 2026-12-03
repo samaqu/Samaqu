@@ -25,7 +25,7 @@ export default function LoginPage() {
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!email || !password) { setError("Email dan password wajib diisi"); return; }
+    if (!email || !password) { setError("Email/nomor WhatsApp dan password wajib diisi"); return; }
     setLoading(true);
     const result = await loginCustomer(email, password);
     if (result.error) { setError(result.error); setLoading(false); return; }
@@ -83,14 +83,15 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--espresso)" }}>Email</label>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--espresso)" }}>Email atau nomor WhatsApp</label>
               <div className="relative">
                 <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }} />
                 <input
-                  type="email"
+                  type="text"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@email.com"
+                  placeholder="nama@email.com atau 0812…"
                   className="w-full rounded-xl pl-10 pr-4 py-3.5 text-sm outline-none transition-all focus:ring-2"
                   style={{ border: "1px solid rgba(0,0,0,.15)", background: "white", color: "var(--espresso)", "--tw-ring-color": "var(--gold)" } as React.CSSProperties}
                   required

@@ -1,3 +1,4 @@
+import { realEmail } from "@/lib/customer-id";
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { provinceOfCity } from "@/lib/kota";
@@ -552,7 +553,7 @@ export async function POST(request: NextRequest) {
 
     // ── Atribusi referral (server-side, sama seperti /api/orders) ──
     const referral = await resolveAttribution(supabaseAdmin, request, {
-      email: authData?.user?.email ?? rawCustomer.email ?? null,
+      email: (realEmail(authData?.user?.email) || rawCustomer.email) ?? null,
       whatsapp,
     });
 
@@ -564,7 +565,7 @@ export async function POST(request: NextRequest) {
         order_number: orderNumber,
         customer_id: customerId,
         customer_name: name,
-        customer_email: authData?.user?.email ?? null,
+        customer_email: realEmail(authData?.user?.email) || null,
         customer_whatsapp: whatsapp,
         shipping_address: address,
         shipping_city: [district, city].filter(Boolean).join(", "),
@@ -725,7 +726,7 @@ export async function POST(request: NextRequest) {
         orderId: order.id,
         orderNumber,
         customerName: name,
-        customerEmail: authData?.user?.email ?? null,
+        customerEmail: realEmail(authData?.user?.email) || null,
         customerWhatsapp: whatsapp,
         total,
         items: invoiceItemLines,
@@ -782,7 +783,7 @@ export async function POST(request: NextRequest) {
           eventSourceUrl: metaEventSourceUrl,
           user: {
             name,
-            email: authData?.user?.email ?? null,
+            email: realEmail(authData?.user?.email) || null,
             phone: whatsapp,
             city,
             externalId: customerId,

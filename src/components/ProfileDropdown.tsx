@@ -1,5 +1,6 @@
 "use client";
 
+import { realEmail } from "@/lib/customer-id";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -32,7 +33,7 @@ export default function ProfileDropdown() {
         // maybeSingle: akun auth yang tidak punya baris `customers` (mis. admin)
         // harus mengembalikan null, bukan 406 dari `.single()`.
         supabase.from("customers").select("name, whatsapp").eq("id", session.user.id).maybeSingle().then(({ data: c }) => {
-          setCustomer(c ? { ...c, email: session.user.email || "" } : null);
+          setCustomer(c ? { ...c, email: realEmail(session.user.email) } : null);
           setReady(true);
         });
       } else {

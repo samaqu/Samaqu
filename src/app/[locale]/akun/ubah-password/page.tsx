@@ -30,7 +30,7 @@ export default function UbahPasswordPage() {
           password diganti.
         </p>
 
-        <ChangePasswordFlow email={customer.email || ""} whatsapp={customer.whatsapp || ""} />
+        <ChangePasswordFlow email={customer.email || customer.whatsapp || ""} whatsapp={customer.whatsapp || ""} />
       </div>
     </>
   );

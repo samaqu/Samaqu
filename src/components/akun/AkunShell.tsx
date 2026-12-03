@@ -100,7 +100,8 @@ export default function AkunShell({ children }: { children: ReactNode }) {
   if (
     bare === "/akun/login" ||
     bare === "/akun/register" ||
-    bare === "/akun/lupa-password"
+    bare === "/akun/lupa-password" ||
+    bare === "/akun/aktivasi"
   ) {
     return <>{children}</>;
   }

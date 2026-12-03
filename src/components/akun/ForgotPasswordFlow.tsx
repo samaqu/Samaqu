@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { loginEmail } from "@/lib/customer-id";
 import { useSafeLocale } from "@/lib/safe-i18n";
 
 type Step = "email" | "kode" | "password" | "sukses";
@@ -100,7 +101,7 @@ export default function ForgotPasswordFlow({
         isResend
           ? "Kode baru sudah dikirim. Cek WhatsApp kamu."
           : json.message ||
-              "Kalau email ini terdaftar, kode 6 digit sudah dikirim ke WhatsApp kamu.",
+              "Kalau akun ini terdaftar, kode 6 digit sudah dikirim ke WhatsApp kamu.",
       );
     } catch {
       setError("Tidak bisa menghubungi server. Coba lagi.");
@@ -112,8 +113,8 @@ export default function ForgotPasswordFlow({
   async function handleEmail(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Format email tidak valid.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail(email))) {
+      setError("Isi email atau nomor WhatsApp yang benar.");
       return;
     }
     await requestCode();
@@ -180,7 +181,7 @@ export default function ForgotPasswordFlow({
 
       // Password sudah diganti — coba langsung masuk supaya alurnya tidak berhenti.
       const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: loginEmail(email),
         password,
       });
 
@@ -217,7 +218,7 @@ export default function ForgotPasswordFlow({
             Lupa Password
           </h2>
           <p className="text-sm mb-6" style={{ color: "var(--text-muted)" }}>
-            {step === "email" && "Masukkan email akun. Kode akan dikirim ke WhatsApp yang terdaftar."}
+            {step === "email" && "Masukkan email atau nomor WhatsApp akun. Kode dikirim ke WhatsApp yang terdaftar."}
             {step === "kode" && "Masukkan 6 digit kode yang dikirim ke WhatsApp kamu."}
             {step === "password" && "Buat password baru untuk akun SAMAQU kamu."}
             {step === "sukses" && "Password berhasil diganti."}
@@ -234,11 +235,11 @@ export default function ForgotPasswordFlow({
             <div className="relative">
               <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }} />
               <input
-                type="email"
+                type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@email.com"
-                autoComplete="email"
+                placeholder="nama@email.com atau 0812…"
+                autoComplete="username"
                 className="w-full rounded-xl pl-10 pr-4 py-3.5 text-sm outline-none transition-all focus:ring-2"
                 style={inputStyle}
                 required
@@ -301,7 +302,7 @@ export default function ForgotPasswordFlow({
             className="w-full text-[12px] font-semibold"
             style={{ color: "var(--text-muted)" }}
           >
-            Ganti email
+            Ganti akun
           </button>
         </form>
       )}

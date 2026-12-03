@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { loginEmail, realEmail } from "@/lib/customer-id";
 
 export async function registerCustomer(email: string, password: string, name: string, whatsapp: string) {
   const { data, error } = await supabase.auth.signUp({ email, password });
@@ -24,11 +25,11 @@ export async function registerCustomer(email: string, password: string, name: st
 export async function loginCustomer(email: string, password: string) {
   // Sign out any existing session first (admin might be logged in)
   await supabase.auth.signOut();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail(email), password });
   if (error) {
     const msg = error.message;
     if (msg.includes("Invalid login credentials") || msg.includes("invalid") || msg.includes("Invalid")) {
-      return { error: "Email atau password salah. Jika belum punya akun, silakan daftar terlebih dahulu." };
+      return { error: "Email/nomor WhatsApp atau password salah. Jika belum punya akun, silakan daftar terlebih dahulu." };
     }
     if (msg.includes("not confirmed") || msg.includes("Email not confirmed")) {
       return { error: "Email belum diverifikasi. Cek inbox email Anda untuk link verifikasi." };
@@ -61,7 +62,7 @@ export async function getCurrentCustomer() {
   if (!user) return null;
   const { data } = await supabase.from("customers").select("*").eq("id", user.id).maybeSingle();
   if (!data) return null;
-  return { ...data, email: user.email || "" };
+  return { ...data, email: realEmail(user.email) };
 }
 
 /**
