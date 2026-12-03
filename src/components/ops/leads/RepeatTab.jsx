@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Tab "Repeat" di Laporan Leads: semua pelanggan yang order ulang pada bulan terpilih, termasuk pelanggan lama.
+ * Tab "Repeat" di Laporan Leads: semua pelanggan yang order ulang pada bulan terpilih atau semua bulan.
  * Hanya membaca (/api/ops/leads/repeat). Detail memakai panel dan kartu pesanan yang sama dengan Detail Lead.
  */
 
@@ -25,12 +25,13 @@ const CSS = `
 .rp-sum { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .rp-kartu { background: #fff; border: 1px solid #E6E8EC; border-radius: 20px; padding: 18px; min-width: 0; }
 .rp-kartu.gelap { background: linear-gradient(100deg, #18181B, #27272A); border: none; color: #fff; }
-.rp-kartu span { display: block; font-size: 13px; font-weight: 700; opacity: .65; }
-.rp-kartu strong { display: block; margin-top: 6px; font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.rp-kartu small { display: block; margin-top: 6px; font-size: 13px; opacity: .7; }
+.rp-sum span { display: block; font-size: 13px; font-weight: 700; opacity: .65; }
+.rp-sum strong { display: block; margin-top: 6px; font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rp-sum small { display: block; margin-top: 6px; font-size: 13px; opacity: .7; }
 .rp-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .rp-filter button { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid #E6E8EC; background: #fff; color: #374151; font-size: 13px; font-weight: 800; cursor: pointer; }
 .rp-filter button[aria-pressed="true"] { background: #18181B; border-color: #18181B; color: #fff; }
+.rp-periode { margin-bottom: 0; }
 .rp-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rp-baris { width: 100%; display: grid; align-items: center; gap: 6px 14px; text-align: left; cursor: pointer; background: #fff; color: #111; border: 1px solid #E6E8EC; border-radius: 14px; padding: 14px;
   grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 18px; grid-template-areas: "nama jenis ke nilai panah"; }
@@ -53,7 +54,7 @@ const CSS = `
 }
 `;
 
-function Detail({ customer, onClose }) {
+function Detail({ customer, semua, onClose }) {
   useEffect(() => {
     if (!customer) return undefined;
     const onKey = (event) => event.key === "Escape" && onClose();
@@ -73,7 +74,7 @@ function Detail({ customer, onClose }) {
         <div className="dp-wrap tema-mono">
           <div className="dp-header">
             <div className="dp-header-txt">
-              <span className="dp-sumber">{JENIS[customer.jenis].label}</span>
+              <span className="dp-sumber">{semua ? `${customer.count} transaksi` : JENIS[customer.jenis].label}</span>
               <h1 className="dp-judul">{customer.nama}</h1>
             </div>
             <button type="button" className="dp-tutup" onClick={onClose} aria-label="Tutup">✕</button>
@@ -128,10 +129,12 @@ function Detail({ customer, onClose }) {
 export default function RepeatTab({ monthKey, monthLabel }) {
   const [filter, setFilter] = useState("semua");
   const [selected, setSelected] = useState(null);
+  const [semua, setSemua] = useState(false); // true = semua bulan; label bulan (baru/lama) tidak berlaku
   const close = useCallback(() => setSelected(null), []);
   const [year, month] = monthKey.split("-").map(Number);
-  const start = `${monthKey}-01`;
-  const end = `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+  const start = semua ? "2000-01-01" : `${monthKey}-01`;
+  const end = semua ? "2999-12-31" : `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+  const periode = semua ? "semua bulan" : monthLabel;
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["leads", "repeat", start, end],
     queryFn: () => base44.entities.Lead.repeat(start, end),
@@ -141,13 +144,18 @@ export default function RepeatTab({ monthKey, monthLabel }) {
 
   const all = data?.repeat_customers || [];
   const lama = all.filter((c) => c.jenis === "lama").length;
-  const rows = filter === "semua" ? all : all.filter((c) => c.jenis === filter);
+  const rows = semua || filter === "semua" ? all : all.filter((c) => c.jenis === filter);
   const orders = all.reduce((sum, c) => sum + c.orders_in_range, 0);
   const value = all.reduce((sum, c) => sum + c.value_in_range, 0);
 
   return (
     <div className="rp-tab">
       <style>{CSS}</style>
+      <div className="rp-filter rp-periode">
+        {[[false, monthLabel], [true, "Semua bulan"]].map(([nilai, label]) => (
+          <button key={label} type="button" aria-pressed={semua === nilai} onClick={() => setSemua(nilai)}>{label}</button>
+        ))}
+      </div>
       {isLoading ? (
         <p className="rp-info">Memuat data repeat…</p>
       ) : isError ? (
@@ -158,26 +166,28 @@ export default function RepeatTab({ monthKey, monthLabel }) {
       ) : (
         <>
           <div className="rp-sum">
-            <div className="rp-kartu"><span>Order ulang</span><strong>{orders}</strong><small>pesanan di {monthLabel}</small></div>
-            <div className="rp-kartu"><span>Pelanggan</span><strong>{all.length}</strong><small>{all.length - lama} repeat bulan ini, {lama} pelanggan lama</small></div>
+            <div className="rp-kartu"><span>Order ulang</span><strong>{orders}</strong><small>pesanan, {periode}</small></div>
+            <div className="rp-kartu"><span>Pelanggan</span><strong>{all.length}</strong><small>{semua ? "pernah order lebih dari sekali" : `${all.length - lama} repeat bulan ini, ${lama} pelanggan lama`}</small></div>
             <div className="rp-kartu gelap"><span>Nilai order ulang</span><strong>{rupiah(value)}</strong><small>harga produk, tanpa ongkir</small></div>
           </div>
 
           <section className="rp-kartu">
+            {semua ? null : (
             <div className="rp-filter">
               {[["semua", `Semua ${all.length}`], ["baru", `Repeat bulan ini ${all.length - lama}`], ["lama", `Pelanggan lama ${lama}`]].map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>
               ))}
             </div>
+            )}
             {rows.length === 0 ? (
-              <p className="rp-info">Belum ada order ulang untuk pilihan ini di {monthLabel}.</p>
+              <p className="rp-info">Belum ada order ulang untuk pilihan ini ({periode}).</p>
             ) : (
               <ul className="rp-list">
                 {rows.map((c) => (
                   <li key={c.phone}>
                     <button type="button" className="rp-baris" onClick={() => setSelected(c)}>
                       <span className="rp-nama"><b>{c.nama}</b><span className="rp-sub">{c.telepon}</span></span>
-                      <span className="rp-badge" style={{ background: JENIS[c.jenis].bg, color: JENIS[c.jenis].warna }}>{JENIS[c.jenis].label}</span>
+                      <span className="rp-badge" style={{ background: JENIS[semua ? "lama" : c.jenis].bg, color: JENIS[semua ? "lama" : c.jenis].warna }}>{semua ? `${c.count}x order` : JENIS[c.jenis].label}</span>
                       <span className="rp-ke">Order ke-{c.nth}<span className="rp-sub">{formatTanggalSingkatID(c.date)}</span></span>
                       <span className="rp-nilai">{rupiah(c.value_in_range)}</span>
                       <ChevronRight size={18} className="rp-panah" aria-hidden="true" />
@@ -189,7 +199,7 @@ export default function RepeatTab({ monthKey, monthLabel }) {
           </section>
         </>
       )}
-      <Detail customer={selected} onClose={close} />
+      <Detail customer={selected} semua={semua} onClose={close} />
     </div>
   );
 }
