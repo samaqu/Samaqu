@@ -120,6 +120,16 @@ for (const r of JNT_AREAS) {
   if (!districtToSendSite.has(kjd)) districtToSendSite.set(kjd, r.jntCity);
 }
 
+// Nama kecamatan versi J&T + nama kabupaten lokal (mis. "Arga Makmur" + "Bengkulu Utara", padahal nama lokalnya
+// "Kota Arga Makmur"). `null` = menunjuk lebih dari satu kode area, jadi tidak ditebak.
+const byJntDistrictAndLocalCity = new Map<string, JntAreaRow | null>(); // "JNTKEC|KOTA-TANPA-PREFIX"
+for (const r of JNT_AREAS) {
+  const key = `${norm(r.jntDistrict)}|${stripCityPrefix(r.localCity)}`;
+  const prev = byJntDistrictAndLocalCity.get(key);
+  if (prev === undefined) byJntDistrictAndLocalCity.set(key, r);
+  else if (prev && prev.receiverArea !== r.receiverArea) byJntDistrictAndLocalCity.set(key, null);
+}
+
 /**
  * Banyak pesanan menyimpan kota sebagai "Kecamatan, Kota" (mis. "Caringin, Bogor"). Format itu tidak cocok dengan
  * dataset ("KAB. BOGOR"), dan untuk nama kecamatan yang ada di lebih dari satu kabupaten (Caringin: Bogor, Garut,
@@ -161,6 +171,9 @@ function findRow(city: string, district: string): JntAreaRow | null {
     const areas = new Set(rows.map((row) => norm(row.jntDistrict)));
     if (rows.length > 0 && areas.size === 1) return rows[0];
   }
+
+  // 4. Paling akhir supaya hasil langkah 1-3 yang sudah jalan tidak berubah.
+  if (d && c) return byJntDistrictAndLocalCity.get(`${d}|${stripCityPrefix(c)}`) ?? null;
 
   // Kota saja tidak cukup untuk menentukan kecamatan → jangan menebak.
   return null;
