@@ -1,5 +1,6 @@
 "use client";
 
+import { cocokKata } from "@/lib/cari-kata";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/lib/ops-api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -876,6 +877,7 @@ export default function MasterProduk() {
   //    bukan angka statis). Satuan = unit stok, bukan jumlah produk. ──
   const [stockFilter, setStockFilter] = useState("all"); // all | aman | menipis | habis
   const [reportSearch, setReportSearch] = useState("");
+  const [stockInSearch, setStockInSearch] = useState("");
   const [reportFilters, setReportFilters] = useState({ kategori: [], kain: [], series: [] });
 
   // Pakai stok efektif (sama dengan Daftar Produk) supaya produk series yang
@@ -2141,12 +2143,21 @@ export default function MasterProduk() {
             >
               {(() => {
                 const manualStockIns = stockIns.filter(si => !si.source || si.source === 'manual' || si.source === 'batal' || si.source === 'tukar_size' || si.source === 'return');
+                const tampil = manualStockIns.filter((si) => {
+                  if (!stockInSearch.trim()) return true;
+                  const product = products.find(p => p.id === si.product_id);
+                  const tanggal = new Date(si.date);
+                  return cocokKata([
+                    product?.name || si.product_name, product?.series || si.series, displayVariantColor(si.variant_color, product), si.variant_size,
+                    format(tanggal, 'dd MMM yyyy'), tanggal.toLocaleDateString('id-ID', { day: 'numeric', month: 'long' }),
+                  ].filter(Boolean).join(" "), stockInSearch);
+                });
                 return (
                   <>
                     {/* Action Button */}
-                    <div className="flex justify-between items-center mb-4">
+                    <div className="flex flex-wrap justify-between items-center gap-3 mb-3">
                       <p className="text-sm text-gray-600 dark:text-slate-400 font-inter">
-                        Menampilkan <span className="text-blue-600 dark:text-blue-400 font-bold">{manualStockIns.length}</span> data barang masuk
+                        Menampilkan <span className="text-blue-600 dark:text-blue-400 font-bold">{stockInSearch.trim() ? `${tampil.length} dari ${manualStockIns.length}` : manualStockIns.length}</span> data barang masuk
                       </p>
                       <motion.button
                         onClick={() => navigate(pageUrl('TambahBarangMasuk'))}
@@ -2159,17 +2170,39 @@ export default function MasterProduk() {
                       </motion.button>
                     </div>
 
+                    <div className="relative mb-4">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" size={17} />
+                      <input
+                        type="text"
+                        value={stockInSearch}
+                        onChange={(e) => setStockInSearch(e.target.value)}
+                        placeholder="Cari produk, series, warna, ukuran, tanggal..."
+                        aria-label="Cari data barang masuk"
+                        className="w-full pl-10 pr-12 py-3 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm text-base sm:text-sm font-medium text-gray-900 dark:text-slate-100 placeholder:text-gray-400 font-inter"
+                      />
+                      {stockInSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setStockInSearch("")}
+                          aria-label="Hapus pencarian"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 grid place-items-center rounded-full text-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+
                     {/* Table - Google Sheet Style */}
                     <div className="bg-white dark:bg-[#1a1d28] rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden transition-colors duration-300">
                       <div className="overflow-x-auto">
-                        <table className="w-full border-collapse table-fixed">
+                        <table className="w-full border-collapse table-fixed max-sm:block">
                           <colgroup>
                             <col style={{ width: "18%" }} />
                             <col style={{ width: "56%" }} />
                             <col style={{ width: "8%" }} />
                             <col style={{ width: "18%" }} />
                           </colgroup>
-                          <thead>
+                          <thead className="max-sm:hidden">
                             <tr className="bg-[#f8fafc] dark:bg-slate-800/60 border-b border-[#e2e8f0] dark:border-slate-700">
                               <th className="px-3.5 py-3 text-left font-inter text-[11px] font-bold text-slate-500 dark:text-slate-300 uppercase tracking-[.06em] whitespace-nowrap">
                                 Tanggal &amp; Jam
@@ -2185,15 +2218,15 @@ export default function MasterProduk() {
                               </th>
                             </tr>
                           </thead>
-                          <tbody>
-                            {manualStockIns.length === 0 ? (
+                          <tbody className="max-sm:block">
+                            {tampil.length === 0 ? (
                               <tr>
                                 <td colSpan={4} className="px-6 py-12 text-center font-inter text-sm text-gray-400 dark:text-slate-500">
-                                  Belum ada data barang masuk
+                                  {stockInSearch.trim() ? `Tidak ada data yang cocok dengan "${stockInSearch.trim()}"` : 'Belum ada data barang masuk'}
                                 </td>
                               </tr>
                             ) : (
-                              manualStockIns.map((si) => {
+                              tampil.map((si) => {
                                 const product = products.find(p => p.id === si.product_id);
                                 const source = si.source || "manual";
                                 const sourceText =
@@ -2204,15 +2237,15 @@ export default function MasterProduk() {
                                   <tr
                                     key={si.id}
                                     onClick={() => setStockInDetail({ item: si, product, sku, colorLabel })}
-                                    className="cursor-pointer hover:bg-[#eff6ff] dark:hover:bg-slate-800/70 transition-colors border-b border-[#e2e8f0] dark:border-slate-800/60"
+                                    className="max-sm:grid max-sm:grid-cols-[1fr_auto_auto] max-sm:items-center max-sm:py-2 cursor-pointer hover:bg-[#eff6ff] dark:hover:bg-slate-800/70 transition-colors border-b border-[#e2e8f0] dark:border-slate-800/60"
                                   >
-                                    <td className="px-3.5 py-2.5 pr-5 align-middle font-inter text-[13px] leading-snug text-gray-600 dark:text-slate-300 whitespace-nowrap border-r border-slate-100 dark:border-slate-800">
+                                    <td className="px-3.5 py-2.5 pr-5 align-middle font-inter text-[13px] leading-snug text-gray-600 dark:text-slate-300 whitespace-nowrap border-r border-slate-100 dark:border-slate-800 max-sm:col-span-3 max-sm:row-start-2 max-sm:border-r-0 max-sm:py-0 max-sm:text-xs">
                                       {format(new Date(si.date), 'dd MMM yyyy')}
                                       {formatJamWIB(si.created_at) ? ` · ${formatJamWIB(si.created_at)}` : ""}
                                     </td>
-                                    <td className="px-3.5 pl-4 py-2.5 align-middle font-inter text-[13px] leading-snug font-semibold text-gray-900 dark:text-white overflow-hidden">
-                                      <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
-                                        <span className="truncate">{product?.name || si.product_name || '-'}</span>
+                                    <td className="px-3.5 pl-4 py-2.5 align-middle font-inter text-[13px] leading-snug font-semibold text-gray-900 dark:text-white overflow-hidden max-sm:py-1">
+                                      <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap max-sm:flex-col max-sm:items-start max-sm:gap-0.5 max-sm:whitespace-normal">
+                                        <span className="truncate max-sm:whitespace-normal">{product?.name || si.product_name || '-'}</span>
                                         <span className="truncate text-[11px] font-medium text-gray-500 dark:text-slate-400">
                                           {[product?.series || si.series, colorLabel, si.variant_size].filter(Boolean).join(" · ")}
                                         </span>
