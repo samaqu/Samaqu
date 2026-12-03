@@ -20,6 +20,13 @@ const JENIS = {
   lama: { label: "Pelanggan lama", bg: "#EEF0F3", warna: "#374151" },
 };
 
+const URUTAN = {
+  terbaru: ["Terbaru", (a, b) => b.last_order_at.localeCompare(a.last_order_at)],
+  nilai: ["Nilai terbesar", (a, b) => b.value_in_range - a.value_in_range],
+  sering: ["Paling sering order", (a, b) => b.count - a.count || b.spend - a.spend],
+  nama: ["Nama A-Z", (a, b) => a.nama.localeCompare(b.nama, "id")],
+};
+
 const CSS = `
 .rp-tab { display: flex; flex-direction: column; gap: 16px; }
 .rp-sum { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -45,10 +52,21 @@ const CSS = `
 .rp-nilai { color: #111; grid-area: nilai; text-align: right; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .rp-panah { grid-area: panah; color: #9CA3AF; }
 .rp-info { margin: 0; font-size: 14px; color: #6B7280; }
+.rp-urut { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: #4B5563; }
+.rp-urut select { min-height: 40px; padding: 8px 12px; border-radius: 12px; border: 1px solid #E6E8EC; background: #fff; color: #111; font-size: 14px; font-weight: 700; }
 @media (max-width: 720px) {
-  .rp-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-tab { gap: 10px; }
+  .rp-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .rp-sum .gelap { grid-column: 1 / -1; }
-  .rp-baris { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nama nilai" "jenis ke"; }
+  .rp-sum .rp-kartu { padding: 12px 14px; border-radius: 16px; }
+  .rp-sum strong { font-size: 22px; margin-top: 2px; }
+  .rp-sum small { font-size: 12px; margin-top: 2px; }
+  .rp-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .rp-filter button { flex: none; }
+  section.rp-kartu { padding: 10px; border-radius: 16px; }
+  .rp-urut { justify-content: space-between; }
+  .rp-urut select { flex: 1; font-size: 16px; }
+  .rp-baris { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nama nilai" "jenis ke"; padding: 12px; }
   .rp-ke { justify-self: end; }
   .rp-panah { display: none; }
 }
@@ -129,6 +147,7 @@ function Detail({ customer, semua, onClose }) {
 export default function RepeatTab({ monthKey, monthLabel }) {
   const [filter, setFilter] = useState("semua");
   const [selected, setSelected] = useState(null);
+  const [urut, setUrut] = useState("terbaru");
   const [semua, setSemua] = useState(false); // true = semua bulan; label bulan (baru/lama) tidak berlaku
   const close = useCallback(() => setSelected(null), []);
   const [year, month] = monthKey.split("-").map(Number);
@@ -144,7 +163,7 @@ export default function RepeatTab({ monthKey, monthLabel }) {
 
   const all = data?.repeat_customers || [];
   const lama = all.filter((c) => c.jenis === "lama").length;
-  const rows = semua || filter === "semua" ? all : all.filter((c) => c.jenis === filter);
+  const rows = (semua || filter === "semua" ? all : all.filter((c) => c.jenis === filter)).slice().sort(URUTAN[urut][1]);
   const orders = all.reduce((sum, c) => sum + c.orders_in_range, 0);
   const value = all.reduce((sum, c) => sum + c.value_in_range, 0);
 
@@ -179,6 +198,12 @@ export default function RepeatTab({ monthKey, monthLabel }) {
               ))}
             </div>
             )}
+            <label className="rp-urut">
+              Urutkan
+              <select value={urut} onChange={(e) => setUrut(e.target.value)}>
+                {Object.entries(URUTAN).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
             {rows.length === 0 ? (
               <p className="rp-info">Belum ada order ulang untuk pilihan ini ({periode}).</p>
             ) : (
