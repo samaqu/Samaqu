@@ -4,7 +4,8 @@ import { isOpsAdmin, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { cancelOrderCompletely, type CancelableOrder } from "@/lib/cancel-order";
 import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, RESELLER_SOURCE_KEY, hasManualPrice, itemSummary, manualPrice, orderSourceKey, orderSourceLabel, sourceKey, statusLabel } from "@/lib/transaksi";
 import { localPhone } from "@/lib/whatsapp";
-import { notifyCustomerInvoice, notifyCustomerPreorderCreated } from "@/lib/fonnte";
+import { notifyCustomerInvoice, notifyCustomerOrderProcessing, notifyCustomerPreorderCreated } from "@/lib/fonnte";
+import { accountNote } from "@/lib/customer-activation";
 import { sendOnce } from "@/lib/order-notify";
 import {
   PREORDER_MUST_BE_PAID_MESSAGE,
@@ -1191,8 +1192,33 @@ export async function POST(req: NextRequest) {
     // Belum lunas → invoice otomatis ke WA pembeli. Nomor rekening diambil dari Pengaturan →
     // Payment Methods (`payment_methods`, method_type "bank" & aktif). Kalau pengiriman gagal,
     // transaksi tetap tersimpan (fungsi fonnte tidak pernah melempar error).
+    // Akun pelanggan disiapkan otomatis. Input bertanggal mundur lebih dari sehari: tanpa akun & tanpa pesan baru.
+    const baru = Date.now() - createdAt.getTime() < 24 * 60 * 60 * 1000;
+    const footer = baru ? await accountNote(customerName, customerWhatsapp) : "";
+    if (baru && paid && !wantsPreorder) {
+      await sendOnce(order.id, "created", "WA pesanan diproses", () =>
+        notifyCustomerOrderProcessing({
+          orderNumber: order!.order_number,
+          customerName,
+          customerWhatsapp,
+          items: items.map((item) => ({
+            name: item.product_name,
+            series: item.series,
+            kain: item.kain,
+            color: item.color,
+            size: item.size,
+            quantity: item.quantity,
+            price: item.price,
+          })),
+          total,
+          footer,
+        }),
+      );
+    }
+
     if (!paid) {
       await notifyCustomerInvoice({
+        footer,
         orderNumber: order.order_number,
         customerName,
         customerWhatsapp,
@@ -1218,6 +1244,7 @@ export async function POST(req: NextRequest) {
     if (wantsPreorder) {
       await sendOnce(order.id, "created", "WA pre-order dicatat", () =>
         notifyCustomerPreorderCreated({
+          footer,
           orderNumber: order!.order_number,
           customerName,
           customerWhatsapp,

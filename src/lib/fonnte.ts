@@ -445,6 +445,8 @@ export interface PreorderCreatedNotification {
   estimate: string;
   /** Terisi bila PO dicatat dengan DP: nominal DP yang diterima, sisa yang harus dibayar, dan total. */
   dp?: { amount: number; balance: number; total: number };
+  /** Paragraf tambahan di akhir pesan (mis. tautan akun). */
+  footer?: string;
 }
 
 export interface ShippedNotification {
@@ -929,7 +931,7 @@ export async function notifyCustomerPreorderCreated(order: PreorderCreatedNotifi
   if (order.dp && order.dp.amount > 0) {
     return sendToCustomer(
       order.customerWhatsapp,
-      await buildNotifikasi("pre-order-dp-dicatat", buildPreorderDpCreatedMessage(order), {
+      (await buildNotifikasi("pre-order-dp-dicatat", buildPreorderDpCreatedMessage(order), {
         nama: greetingName(order.customerName),
         nomor: order.orderNumber,
         daftar_produk: whatsAppItemLines(order.items),
@@ -937,18 +939,57 @@ export async function notifyCustomerPreorderCreated(order: PreorderCreatedNotifi
         total: rupiah(order.dp.total),
         dp: rupiah(order.dp.amount),
         sisa: rupiah(order.dp.balance),
-      }),
+      })) + withFooter(order.footer),
     );
   }
   return sendToCustomer(
     order.customerWhatsapp,
-    await buildNotifikasi("pre-order-dicatat", buildPreorderCreatedMessage(order), {
+    (await buildNotifikasi("pre-order-dicatat", buildPreorderCreatedMessage(order), {
       nama: greetingName(order.customerName),
       nomor: order.orderNumber,
       daftar_produk: whatsAppItemLines(order.items),
       estimasi: order.estimate,
-    }),
+    })) + withFooter(order.footer),
   );
+}
+
+const withFooter = (footer?: string) => (footer ? `\n\n${footer}` : "");
+
+/** Akun yang belum punya password: tautan ulasan diganti tautan buat password. Gagal = pesan apa adanya. */
+async function withActivationLink(whatsapp: string, message: string): Promise<string> {
+  try {
+    const { activationLinkIfPending } = await import("./customer-activation"); // dinamis: hindari impor melingkar
+    const url = await activationLinkIfPending(whatsapp);
+    return url ? message.replaceAll(`${SITE_URL}/id/akun/ulasan`, `${url}\n(Buat password dulu, lalu buka menu Ulasan Saya)`) : message;
+  } catch (error) {
+    console.error("[AKUN] link aktivasi untuk pesan ulasan gagal:", error);
+    return message;
+  }
+}
+
+/** WA "pesanan diproses" untuk transaksi yang diinput admin (sudah lunas). */
+export function buildOrderProcessingMessage(order: { orderNumber: string; customerName: string; items: NewOrderNotificationItem[]; total: number; footer?: string }): string {
+  return [
+    `Halo, ${greetingName(order.customerName)}.`,
+    "",
+    "Pesanan kamu sedang kami proses.",
+    "",
+    "*Detail Pesanan*",
+    `Nomor Pesanan: ${order.orderNumber}`,
+    "",
+    ...order.items.map((item) => `• ${formatWhatsAppProductLine(item)}`),
+    "",
+    `*Total Pembayaran: Rp${Math.round(order.total).toLocaleString("id-ID")}*`,
+    ...(order.footer ? ["", order.footer] : []),
+    "",
+    "Nomor resi akan kami kirim ke WhatsApp ini setelah pesanan diserahkan ke ekspedisi.",
+    "",
+    "Terima kasih sudah berbelanja di SAMAQU.",
+  ].join("\n");
+}
+
+export async function notifyCustomerOrderProcessing(order: Parameters<typeof buildOrderProcessingMessage>[0] & { customerWhatsapp: string }): Promise<boolean> {
+  return sendToCustomer(order.customerWhatsapp, buildOrderProcessingMessage(order));
 }
 
 export async function notifyCustomerOrderShipped(order: ShippedNotification): Promise<boolean> {
@@ -976,7 +1017,7 @@ export async function notifyCustomerOrderDelivered(order: DeliveredNotification)
   const finalMessage = message.includes(reviewLink)
     ? message
     : `${message}\n\nBantu kami dengan ulasan singkat:\n${reviewLink}`;
-  return sendToCustomer(order.customerWhatsapp, finalMessage);
+  return sendToCustomer(order.customerWhatsapp, await withActivationLink(order.customerWhatsapp, finalMessage));
 }
 
 /** WA "pesanan dikirim" untuk GoSend. Tidak ada nomor resi dan tidak ada link lacak J&T. */
@@ -1000,7 +1041,7 @@ export async function notifyCustomerOrderDeliveredGosend(order: DeliveredNotific
   const finalMessage = message.includes(reviewLink)
     ? message
     : `${message}\n\nBantu kami dengan ulasan singkat:\n${reviewLink}`;
-  return sendToCustomer(order.customerWhatsapp, finalMessage);
+  return sendToCustomer(order.customerWhatsapp, await withActivationLink(order.customerWhatsapp, finalMessage));
 }
 
 export async function notifyCustomerReviewReminder(
@@ -1016,7 +1057,7 @@ export async function notifyCustomerReviewReminder(
   const finalMessage = message.includes(reviewLink)
     ? message
     : `${message}\n\nTulis ulasan:\n${reviewLink}`;
-  return sendToCustomer(order.customerWhatsapp, finalMessage);
+  return sendToCustomer(order.customerWhatsapp, await withActivationLink(order.customerWhatsapp, finalMessage));
 }
 
 export async function notifyCustomerPaymentReminder(
@@ -1184,6 +1225,8 @@ export interface InvoiceNotification {
   /** false = belum lunas → invoice memuat nomor rekening + batas waktu pembayaran. */
   paid: boolean;
   hours?: number | null;
+  /** Paragraf tambahan di akhir pesan (mis. tautan akun). */
+  footer?: string;
 }
 
 /** Rupiah rapat tanpa spasi, mengikuti contoh invoice: "Rp389.000". */
@@ -1264,7 +1307,7 @@ export async function notifyCustomerInvoice(invoice: InvoiceNotification): Promi
   const bawaan = buildInvoiceMessage(invoice, banks);
   return sendToCustomer(
     invoice.customerWhatsapp,
-    await buildNotifikasi("invoice-belum-lunas", bawaan, {
+    (await buildNotifikasi("invoice-belum-lunas", bawaan, {
       nama: greetingName(invoice.customerName),
       nomor: invoice.orderNumber,
       daftar_produk: invoice.items.map(invoiceItemLine).join("\n"),
@@ -1285,7 +1328,7 @@ export async function notifyCustomerInvoice(invoice: InvoiceNotification): Promi
             .join("\n"),
         )
         .join("\n\n"),
-    }),
+    })) + withFooter(invoice.footer),
   );
 }
 

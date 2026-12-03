@@ -1,7 +1,7 @@
 /** Buat akun pelanggan dari nomor WhatsApp + tautan buat password. Server-only. */
 import { randomBytes } from "node:crypto";
 import { getSupabaseAdmin } from "./supabase-admin";
-import { loginEmail, phoneDigits } from "./customer-id";
+import { WA_DOMAIN, loginEmail, phoneDigits } from "./customer-id";
 import { issueActivationToken } from "./password-reset";
 
 export const ACTIVATION_DAYS = 7;
@@ -35,5 +35,45 @@ export async function createWaAccount(name: string, whatsapp: string): Promise<{
   }
 
   const token = await issueActivationToken(data.user.id, ACTIVATION_DAYS * 24 * 60 * 60 * 1000);
-  return { userId: data.user.id, link: `${SITE}/id/akun/aktivasi?t=${token}` };
+  return { userId: data.user.id, link: link(token) };
+}
+
+const link = (token: string) => `${SITE}/id/akun/aktivasi?t=${token}`;
+
+/** Akun nomor WA yang password-nya BELUM pernah dibuat → tautan baru. Selain itu null. */
+export async function activationLinkIfPending(whatsapp: string): Promise<string | null> {
+  const digits = phoneDigits(whatsapp);
+  if (!digits) return null;
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin.from("customers").select("id, whatsapp").ilike("whatsapp", `%${digits.slice(-4)}%`);
+  if (error) throw new Error(error.message);
+  const mine = (data || []).filter((c) => phoneDigits(c.whatsapp) === digits);
+  // Nomor yang juga punya akun email dianggap sudah punya cara masuk.
+  if (mine.length !== 1) return null;
+  const { data: auth } = await admin.auth.admin.getUserById(mine[0].id);
+  if (!auth.user?.email?.endsWith(`@${WA_DOMAIN}`) || auth.user.last_sign_in_at) return null;
+  const { count, error: usedError } = await admin
+    .from("password_reset_otp")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", mine[0].id)
+    .not("used_at", "is", null);
+  if (usedError) throw new Error(usedError.message);
+  return count ? null : link(await issueActivationToken(mine[0].id, ACTIVATION_DAYS * 24 * 60 * 60 * 1000));
+}
+
+/**
+ * Paragraf akun untuk WA "pesanan diproses": akun dibuat kalau belum ada. Tidak pernah melempar error
+ * ("" bila nomor tidak valid atau gagal), supaya transaksi tidak ikut gagal.
+ */
+export async function accountNote(name: string, whatsapp: string): Promise<string> {
+  if (!phoneDigits(whatsapp)) return "";
+  try {
+    const url = (await createWaAccount(name, whatsapp))?.link || (await activationLinkIfPending(whatsapp));
+    return url
+      ? `Akun SAMAQU sudah kami siapkan dengan nomor WhatsApp ini. Buat password di sini (berlaku ${ACTIVATION_DAYS} hari):\n${url}`
+      : `Cek detail pesanan di akun kamu:\n${SITE}/id/akun/pesanan`;
+  } catch (error) {
+    console.error("[AKUN] gagal menyiapkan akun pelanggan:", error);
+    return "";
+  }
 }
