@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CheckCircle2, Lock, Package, Star, Truck } from "lucide-react";
+import { CheckCircle, Lock, Package, Star, Truck } from "lucide-react";
 import AuthHeader from "@/components/akun/AuthHeader";
 
 const SERIF = "var(--font-cormorant), Georgia, serif";
@@ -104,7 +104,7 @@ export default function AktivasiPage() {
 
           {selesai ? (
             <div className="text-center">
-              <CheckCircle2 size={48} className="mx-auto mb-4 text-green-600" aria-hidden="true" />
+              <CheckCircle size={48} className="mx-auto mb-4 text-green-600" aria-hidden="true" />
               <h2 className="text-2xl font-medium mb-2" style={{ fontFamily: SERIF, color: "var(--espresso)" }}>Password sudah dibuat</h2>
               <p className="text-sm mb-6" style={{ color: "var(--text-muted)" }}>Masuk pakai nomor WhatsApp kamu dan password tadi.</p>
               <Link href={`/${locale}/akun/login`} className="block w-full py-3.5 rounded-xl text-sm font-semibold text-white" style={{ background: "var(--espresso)" }}>Masuk</Link>
