@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CheckCircle, Lock, Package, Star, Truck } from "lucide-react";
 import AuthHeader from "@/components/akun/AuthHeader";
+import AuthHero from "@/components/akun/AuthHero";
 
 const SERIF = "var(--font-cormorant), Georgia, serif";
 const MANFAAT = [
@@ -73,8 +74,9 @@ export default function AktivasiPage() {
   const sama = !!ulang && password === ulang;
 
   return (
-    <section className="relative min-h-screen flex" style={{ background: "#f0f2f5" }}>
-      <AuthHeader title="Buat Password" />
+    <section className="relative min-h-screen flex flex-col lg:flex-row" style={{ background: "#f0f2f5" }}>
+      <AuthHeader title="Buat Password" gelap />
+      <AuthHero title="Akun kamu sudah siap" text="Buat password sekali, lalu pantau pesanan dan resi dari akunmu." />
       <div className="hidden lg:flex lg:w-[55%] relative overflow-hidden" style={{ background: "var(--espresso)" }}>
         <div className="relative z-10 flex flex-col justify-between p-12 lg:p-16 w-full">
           <div>
@@ -95,13 +97,8 @@ export default function AktivasiPage() {
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center px-6 pt-16 pb-12 lg:px-16 lg:py-12">
+      <div className="relative z-10 flex-1 flex items-start lg:items-center justify-center -mt-8 lg:mt-0 rounded-t-[28px] lg:rounded-none bg-white lg:bg-transparent px-7 pt-9 pb-12 lg:px-16 lg:py-12">
         <div className="w-full max-w-sm">
-          <div className="lg:hidden text-center mb-8">
-            <span className="text-3xl tracking-[0.2em] font-medium" style={{ fontFamily: SERIF, color: "var(--espresso)" }}>SAMAQU</span>
-            <p className="text-[11px] tracking-[0.28em] uppercase mt-2" style={{ color: "var(--text-muted)" }}>Customer Account</p>
-          </div>
-
           {selesai ? (
             <div className="text-center">
               <CheckCircle size={48} className="mx-auto mb-4 text-green-600" aria-hidden="true" />

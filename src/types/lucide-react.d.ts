@@ -25,6 +25,7 @@ declare module "lucide-react" {
   export const DollarSign: FC<IconProps>;
   export const Edit: FC<IconProps>;
   export const Eye: FC<IconProps>;
+  export const EyeOff: FC<IconProps>;
   export const FileText: FC<IconProps>;
   export const GripVertical: FC<IconProps>;
   export const Home: FC<IconProps>;

@@ -12,7 +12,8 @@
 import { useRouter } from "next/navigation";
 import { useSafeLocale } from "@/lib/safe-i18n";
 
-export default function AuthHeader({ title }: { title: string }) {
+/** `gelap` = header menimpa kepala gelap (AuthHero), jadi judulnya putih. */
+export default function AuthHeader({ title, gelap = false }: { title: string; gelap?: boolean }) {
   const router = useRouter();
   const locale = useSafeLocale();
 
@@ -35,7 +36,7 @@ export default function AuthHeader({ title }: { title: string }) {
           <path d="m15 6-6 6 6 6" />
         </svg>
       </button>
-      <span className="text-[15px] font-semibold" style={{ color: "var(--espresso)" }}>{title}</span>
+      <span className="text-[15px] font-semibold" style={{ color: gelap ? "#fff" : "var(--espresso)" }}>{title}</span>
     </div>
   );
 }
