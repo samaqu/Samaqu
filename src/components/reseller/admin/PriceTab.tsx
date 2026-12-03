@@ -9,7 +9,6 @@ import {
   type CatalogUpdate,
 } from "./api";
 import type { CatalogGroup } from "./ProductGroupRow";
-import DefaultDiscountCard from "./DefaultDiscountCard";
 import BulkBar from "./BulkBar";
 import PriceTable from "./PriceTable";
 import { AdminToast } from "./Modal";
@@ -160,16 +159,6 @@ export default function PriceTab() {
 
   return (
     <div className="space-y-4">
-      <DefaultDiscountCard
-        key={defaultDiscount}
-        value={defaultDiscount}
-        onSaved={(message) => {
-          setToast({ message, tone: "ok" });
-          load();
-        }}
-        onError={(message) => setToast({ message, tone: "err" })}
-      />
-
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
