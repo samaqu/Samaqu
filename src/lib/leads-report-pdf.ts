@@ -405,8 +405,6 @@ export function sectionTitle(ctx: Ctx, title: string, sub?: string) {
   ctx.y -= 20;
 }
 
-/* ────────────────────────────── blok halaman 1 ────────────────────────────── */
-
 const BAND_H = 96;
 
 export function drawBand(page: PDFPage, regular: PDFFont, bold: PDFFont, o: { title: string; line: string; generatedAt: string; pill?: string }) {
@@ -433,280 +431,139 @@ export function drawBand(page: PDFPage, regular: PDFFont, bold: PDFFont, o: { ti
   }
 }
 
-function drawKpi(ctx: Ctx, summary: LeadsSummary) {
-  const page = ctx.page;
+/* ────────────────────────────── blok halaman 1: ringkasan untuk pimpinan ────────────────────────────── */
+
+export interface MonthFigures {
+  leads: number;
+  closing: number;
+  /** Omzet dari lead yang closing (jumlah `leads.nominal`). */
+  omzet: number;
+  conversion: number;
+}
+
+export interface SourceFigures extends MonthFigures {
+  name: string;
+}
+
+export function figuresOf(leads: LeadRow[]): MonthFigures {
+  const closed = leads.filter((l) => l.status === "closing");
+  return {
+    leads: leads.length,
+    closing: closed.length,
+    omzet: closed.reduce((t, l) => t + (Number(l.nominal) || 0), 0),
+    conversion: leads.length ? (closed.length / leads.length) * 100 : 0,
+  };
+}
+
+export function sourceFigures(leads: LeadRow[]): SourceFigures[] {
+  return REPORT_SOURCES.map((name) => ({ name, ...figuresOf(leads.filter((l) => l.sumber === name)) })).sort(
+    (a, b) => b.omzet - a.omzet || b.leads - a.leads
+  );
+}
+
+const juta = (n: number) => (n >= 1_000_000 ? `Rp${(n / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} juta` : `Rp${nfmt(Math.round(n))}`);
+const persen = (n: number) => `${n.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
+
+/** "naik 12% dari Oktober 2026"; konversi dibandingkan dalam poin. null = tidak ada pembanding. */
+export function deltaText(now: number, before: number, label: string, poin = false): { text: string; up: boolean } | null {
+  if (!before) return null;
+  const diff = poin ? now - before : ((now - before) / before) * 100;
+  const besar = Math.abs(diff).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+  return { text: `${diff >= 0 ? "naik" : "turun"} ${besar}${poin ? " poin" : "%"} dari ${label}`, up: diff >= 0 };
+}
+
+/** Tiga kalimat inti. Hanya fakta dari angka yang sama; tidak menebak penyebab. */
+export function keyPoints(now: MonthFigures, before: MonthFigures | null, beforeLabel: string, sources: SourceFigures[]): string[] {
+  if (!now.leads) return ["Belum ada leads pada periode ini."];
+  const out: string[] = [];
+  const d = before ? deltaText(now.omzet, before.omzet, beforeLabel) : null;
+  out.push(`Omzet dari leads ${juta(now.omzet)} dari ${nfmt(now.closing)} closing${d ? `, ${d.text}` : ""}.`);
+  const top = sources[0];
+  if (top && top.omzet > 0) out.push(`${SOURCE_LABEL[top.name]} penyumbang omzet terbesar: ${juta(top.omzet)} (${persen((top.omzet / now.omzet) * 100)} dari total).`);
+  const weak = sources.filter((x) => x.leads >= 20 && x.conversion < now.conversion).sort((a, b) => a.conversion - b.conversion)[0];
+  if (weak) out.push(`Perlu perhatian: ${SOURCE_LABEL[weak.name]} membawa ${nfmt(weak.leads)} leads tetapi hanya ${nfmt(weak.closing)} closing (${persen(weak.conversion)}).`);
+  return out;
+}
+
+function drawHeadline(ctx: Ctx, now: MonthFigures, before: MonthFigures | null, beforeLabel: string) {
+  const { page, regular, bold } = ctx;
+  // Omzet satu baris penuh (angka terpenting), tiga angka pendukung di bawahnya.
+  const heroH = 86;
+  rrect(page, { x: MARGIN, y: ctx.y - heroH, w: CW, h: heroH, r: 14, fill: NAVY });
+  text(page, regular, "Omzet dari leads", { x: MARGIN + 20, y: ctx.y - 24, size: 10, color: "#cbd5e1" });
+  text(page, bold, `Rp${nfmt(Math.round(now.omzet))}`, { x: MARGIN + 20, y: ctx.y - 56, size: 30, color: "#ffffff" });
+  const d = before ? deltaText(now.omzet, before.omzet, beforeLabel) : null;
+  if (d) text(page, bold, d.text, { x: MARGIN + 20, y: ctx.y - 74, size: 9, color: d.up ? "#86efac" : "#fca5a5" });
+  ctx.y -= heroH + 10;
+
   const cards = [
-    { label: "Total leads", value: nfmt(summary.totals.total), note: `${summary.dayCount} hari periode`, fill: SKY, ink: "#ffffff", sub: "#e0f2fe" },
-    { label: "Total closing", value: nfmt(summary.totals.closing), note: "status closing", fill: ORANGE, ink: "#ffffff", sub: "#ffedd5" },
-    { label: "Tingkat konversi", value: `${summary.conversion.toFixed(1)}%`, note: "closing ÷ leads", fill: SOFT, ink: INK, sub: SUB },
-    { label: "Closing Meta Ads", value: nfmt(summary.totals.closingMetaAds), note: "dari total closing", fill: SOFT, ink: INK, sub: SUB },
-    { label: "Rata-rata per hari", value: summary.averagePerDay.toFixed(1), note: "leads per hari", fill: SOFT, ink: INK, sub: SUB },
+    { label: "Closing", value: nfmt(now.closing), d: before && deltaText(now.closing, before.closing, beforeLabel) },
+    { label: "Leads masuk", value: nfmt(now.leads), d: before && deltaText(now.leads, before.leads, beforeLabel) },
+    { label: "Konversi", value: persen(now.conversion), d: before && deltaText(now.conversion, before.conversion, beforeLabel, true) },
   ];
-  const gap = 7;
-  const w = (CW - gap * (cards.length - 1)) / cards.length;
-  const h = 68;
+  const gap = 10;
+  const w = (CW - gap * 2) / 3;
+  const h = 70;
   cards.forEach((c, i) => {
     const x = MARGIN + i * (w + gap);
-    const y = ctx.y - h;
-    const hero = c.fill === SKY || c.fill === ORANGE;
-    rrect(page, { x, y, w, h, r: 10, fill: c.fill, border: hero ? undefined : LINE });
-    const labelSize = fitSize(ctx.regular, c.label, w - 22, 7.6);
-    text(page, ctx.regular, c.label, { x: x + 11, y: y + h - 18, size: labelSize, color: c.sub });
-    const valueSize = fitSize(ctx.bold, c.value, w - 22, 22, 12);
-    text(page, ctx.bold, c.value, { x: x + 11, y: y + h - 42, size: valueSize, color: c.ink });
-    text(page, ctx.regular, c.note, { x: x + 11, y: y + 10, size: 7, color: c.sub });
+    rrect(page, { x, y: ctx.y - h, w, h, r: 12, fill: SOFT, border: LINE });
+    text(page, regular, c.label, { x: x + 14, y: ctx.y - 19, size: 9, color: SUB });
+    text(page, bold, c.value, { x: x + 14, y: ctx.y - 45, size: 23, color: INK });
+    if (c.d) text(page, regular, c.d.text, { x: x + 14, y: ctx.y - 60, size: fitSize(regular, c.d.text, w - 28, 8, 6), color: c.d.up ? GREEN : "#dc2626" });
   });
   ctx.y -= h;
 }
 
-function drawSourceRows(ctx: Ctx, summary: LeadsSummary) {
-  const page = ctx.page;
-  const rowH = 22;
-  const max = Math.max(1, ...summary.sources.map((s) => s.count));
-  const barX = MARGIN + 130;
-  const barW = 200;
-  const numRight = MARGIN + CW - 64;
-  const pctRight = MARGIN + CW - 4;
+function drawKeyPoints(ctx: Ctx, points: string[]) {
+  const { page, regular, bold } = ctx;
+  points.forEach((p, i) => {
+    const lines = wrap(p, regular, 10.5, CW - 34);
+    page.drawCircle({ x: MARGIN + 9, y: ctx.y + 3.5, size: 8.5, color: hex(NAVY) });
+    textCenter(page, bold, String(i + 1), { center: MARGIN + 9, y: ctx.y + 0.5, size: 8.5, color: "#ffffff" });
+    lines.forEach((l) => {
+      text(page, regular, l, { x: MARGIN + 26, y: ctx.y, size: 10.5, color: INK });
+      ctx.y -= 14;
+    });
+    ctx.y -= 6;
+  });
+}
 
-  summary.sources.forEach((s) => {
-    const mid = ctx.y - rowH / 2;
-    const color = SOURCE_COLOR[s.name] || SKY;
-    page.drawCircle({ x: MARGIN + 6, y: mid, size: 3.2, color: hex(color) });
-    text(page, ctx.regular, SOURCE_LABEL[s.name] || s.name, { x: MARGIN + 18, y: mid - 3.5, size: 10, color: INK });
-    rrect(page, { x: barX, y: mid - 3.5, w: barW, h: 7, r: 3.5, fill: TRACK });
-    const fillW = (s.count / max) * barW;
-    if (fillW > 0) rrect(page, { x: barX, y: mid - 3.5, w: Math.max(fillW, 7), h: 7, r: 3.5, fill: color });
-    textRight(page, ctx.bold, nfmt(s.count), { right: numRight, y: mid - 3.5, size: 10, color: INK });
-    textRight(page, ctx.regular, `${s.pct.toFixed(1)}%`, { right: pctRight, y: mid - 3.5, size: 9.5, color: SUB });
-    ctx.y -= rowH;
+/** Tabel ringkas: kolom pertama rata kiri, angka rata kanan. */
+function drawSimpleTable(ctx: Ctx, head: string[], rows: string[][], totalRow?: string[]) {
+  const { page, regular, bold } = ctx;
+  const rights = [0, MARGIN + 210, MARGIN + 290, MARGIN + 380, MARGIN + CW - 8];
+  const cell = (font: PDFFont, v: string, i: number, y: number, size: number, color: string) =>
+    i === 0 ? text(page, font, v, { x: MARGIN + 8, y, size, color }) : textRight(page, font, v, { right: rights[i], y, size, color });
+  head.forEach((v, i) => cell(regular, v, i, ctx.y, 8.5, SUB));
+  ctx.y -= 8;
+  hline(page, ctx.y, MARGIN, MARGIN + CW, LINE, 0.8);
+  rows.forEach((r) => {
+    r.forEach((v, i) => cell(i === 0 || i === 4 ? bold : regular, v, i, ctx.y - 15, 10, INK));
+    ctx.y -= 22;
     hline(page, ctx.y, MARGIN, MARGIN + CW, "#f1f5f9", 0.6);
   });
-
-  const sum = summary.sources.reduce((t, s) => t + s.count, 0);
-  const mid = ctx.y - rowH / 2;
-  text(page, ctx.bold, "Total sumber", { x: MARGIN + 18, y: mid - 3.5, size: 10, color: INK });
-  textRight(page, ctx.bold, nfmt(sum), { right: numRight, y: mid - 3.5, size: 10, color: INK });
-  textRight(page, ctx.regular, "100,0%", { right: pctRight, y: mid - 3.5, size: 9.5, color: SUB });
-  ctx.y -= rowH;
+  if (totalRow) {
+    rrect(page, { x: MARGIN, y: ctx.y - 24, w: CW, h: 22, r: 6, fill: "#f1f5f9" });
+    totalRow.forEach((v, i) => cell(bold, v, i, ctx.y - 17, 10, INK));
+    ctx.y -= 24;
+  }
 }
 
 function weeklyBlocks(rows: DailyLeadRow[]) {
-  const out: { label: string; days: number; total: number; closing: number; rate: number; partial: boolean }[] = [];
+  const out: { label: string; total: number; closing: number; omzet: number }[] = [];
   for (let i = 0; i < rows.length; i += 7) {
     const chunk = rows.slice(i, i + 7);
-    if (chunk.length === 0) continue;
-    const total = chunk.reduce((s, r) => s + r.total, 0);
-    const closing = chunk.reduce((s, r) => s + r.closing, 0);
     const a = Number(chunk[0].tanggal.slice(8, 10));
     const b = Number(chunk[chunk.length - 1].tanggal.slice(8, 10));
     const month = MONTHS_ID_SHORT[Number(chunk[0].tanggal.slice(5, 7)) - 1];
     out.push({
-      label: a === b ? `${a} ${month}` : `${a}-${b} ${month}`,
-      days: chunk.length,
-      total,
-      closing,
-      rate: total > 0 ? (closing / total) * 100 : 0,
-      partial: chunk.length < 7,
+      label: `${a === b ? a : `${a}-${b}`} ${month}${chunk.length < 7 ? ` (${chunk.length} hari)` : ""}`,
+      total: chunk.reduce((s, r) => s + r.total, 0),
+      closing: chunk.reduce((s, r) => s + r.closing, 0),
+      omzet: chunk.reduce((s, r) => s + (r.nominal || 0), 0),
     });
   }
   return out;
-}
-
-function drawWeeklyTable(ctx: Ctx, rows: DailyLeadRow[]) {
-  const page = ctx.page;
-  const blocks = weeklyBlocks(rows);
-  const cols = {
-    periode: MARGIN + 4,
-    hari: MARGIN + 100,
-    leadsNum: MARGIN + 214,
-    barX: MARGIN + 226,
-    barW: 110,
-    closing: MARGIN + 398,
-    rateRight: MARGIN + CW - 4,
-  };
-
-  const headY = ctx.y;
-  const label = (v: string, x: number, right = false) => {
-    const o = { y: headY, size: 7.2, color: FAINT };
-    if (right) textRight(page, ctx.regular, v, { ...o, right: x });
-    else text(page, ctx.regular, v, { ...o, x });
-  };
-  label("PERIODE", cols.periode);
-  label("HARI", cols.hari);
-  label("LEADS", cols.leadsNum, true);
-  label("CLOSING", cols.closing, true);
-  label("KONVERSI", cols.rateRight, true);
-  ctx.y -= 7;
-  hline(page, ctx.y, MARGIN, MARGIN + CW, LINE, 0.8);
-
-  if (blocks.length === 0) {
-    text(page, ctx.regular, "Belum ada data pada periode ini.", { x: cols.periode, y: ctx.y - 16, size: 10, color: SUB });
-    ctx.y -= 24;
-    return;
-  }
-
-  const rowH = 21;
-  const maxLeads = Math.max(1, ...blocks.map((b) => b.total));
-  const fullBlocks = blocks.filter((b) => !b.partial);
-  const bestRate = fullBlocks.length > 1 ? Math.max(...fullBlocks.map((b) => b.rate)) : -1;
-
-  blocks.forEach((b) => {
-    const mid = ctx.y - rowH / 2;
-    const base = mid - 3.5;
-    text(page, ctx.regular, b.label, { x: cols.periode, y: base, size: 9.5, color: INK });
-    text(page, ctx.regular, b.partial ? `${b.days} (sebagian)` : String(b.days), { x: cols.hari, y: base, size: 9.5, color: SUB });
-    textRight(page, ctx.bold, nfmt(b.total), { right: cols.leadsNum, y: base, size: 9.5, color: INK });
-    rrect(page, { x: cols.barX, y: mid - 3, w: cols.barW, h: 6, r: 3, fill: TRACK });
-    const fw = (b.total / maxLeads) * cols.barW;
-    if (fw > 0) rrect(page, { x: cols.barX, y: mid - 3, w: Math.max(fw, 6), h: 6, r: 3, fill: SKY });
-    textRight(page, ctx.regular, nfmt(b.closing), { right: cols.closing, y: base, size: 9.5, color: INK });
-
-    const rateText = `${b.rate.toFixed(1)}%`;
-    const best = bestRate >= 0 && !b.partial && b.rate === bestRate;
-    const pw = Math.max(40, ctx.bold.widthOfTextAtSize(rateText, 8.5) + 14);
-    rrect(page, { x: cols.rateRight - pw, y: mid - 8, w: pw, h: 16, r: 8, fill: best ? GREEN_SOFT : "#f1f5f9" });
-    textCenter(page, ctx.bold, rateText, { center: cols.rateRight - pw / 2, y: base + 0.5, size: 8.5, color: best ? GREEN : TEXT });
-
-    ctx.y -= rowH;
-    hline(page, ctx.y, MARGIN, MARGIN + CW, "#f1f5f9", 0.6);
-  });
-}
-
-function highlightLines(summary: LeadsSummary, rows: DailyLeadRow[]): string[] {
-  const blocks = weeklyBlocks(rows);
-  const lines = [...summary.highlights];
-  if (blocks.length >= 2) {
-    const a = blocks[blocks.length - 2];
-    const b = blocks[blocks.length - 1];
-    const diff = b.total - a.total;
-    const pct = a.total > 0 ? (diff / a.total) * 100 : 0;
-    lines.push(
-      `Perbandingan dua blok terakhir: ${a.label} ${nfmt(a.total)} leads (konversi ${a.rate.toFixed(1)}%) dan ${b.label} ${nfmt(b.total)} leads (konversi ${b.rate.toFixed(1)}%). Selisih ${diff >= 0 ? "+" : "-"}${nfmt(Math.abs(diff))} leads (${pct >= 0 ? "+" : "-"}${Math.abs(pct).toFixed(1)}%).`
-    );
-  } else if (blocks.length === 1) {
-    lines.push(`Periode ini hanya mencakup satu blok mingguan (${blocks[0].label}) sehingga belum ada pembanding.`);
-  }
-  return lines;
-}
-
-function analysisNote(summary: LeadsSummary, rows: DailyLeadRow[]): string[] {
-  const blocks = weeklyBlocks(rows);
-  const out: string[] = [];
-  if (summary.totals.total === 0) {
-    out.push("Tidak ada leads tercatat pada periode ini, sehingga belum ada angka yang bisa dianalisis.");
-    return out;
-  }
-  out.push(
-    `Fakta: ${nfmt(summary.totals.total)} leads masuk dengan ${nfmt(summary.totals.closing)} closing (konversi ${summary.conversion.toFixed(1)}%), rata-rata ${summary.averagePerDay.toFixed(1)} leads per hari.`
-  );
-  if (blocks.length >= 2) {
-    const a = blocks[blocks.length - 2];
-    const b = blocks[blocks.length - 1];
-    const dLeads = b.total - a.total;
-    const dClose = b.closing - a.closing;
-    out.push(
-      `${b.label} dibanding ${a.label}: leads ${dLeads >= 0 ? "naik" : "turun"} ${nfmt(Math.abs(dLeads))}, closing ${dClose >= 0 ? "naik" : "turun"} ${nfmt(Math.abs(dClose))}.`
-    );
-  }
-  out.push(
-    "Catatan: bagian ini hanya memuat perbandingan angka dari data yang sama. Belum ada analisis penyebab karena tidak ada data pendukung lain di laporan ini."
-  );
-  return out;
-}
-
-/** Kartu "Sorotan periode": daftar poin di dalam kotak lembut. Mengembalikan tinggi yang dipakai. */
-const HL_SIZE = 9;
-const HL_LEAD = 12.5;
-function highlightsHeight(lines: string[], font: PDFFont): number {
-  const n = lines.reduce((t, l) => t + wrap(l, font, HL_SIZE, CW - 44).length, 0);
-  return n * HL_LEAD + (lines.length - 1) * 3 + 22;
-}
-
-function drawHighlights(ctx: Ctx, lines: string[]) {
-  const page = ctx.page;
-  const h = highlightsHeight(lines, ctx.regular);
-  rrect(page, { x: MARGIN, y: ctx.y - h, w: CW, h, r: 10, fill: SOFT, border: LINE });
-  let y = ctx.y - 14;
-  lines.forEach((line, idx) => {
-    page.drawCircle({ x: MARGIN + 16, y: y + 3.2, size: 2, color: hex(idx === 1 ? ORANGE : SKY) });
-    wrap(line, ctx.regular, HL_SIZE, CW - 44).forEach((l) => {
-      text(page, ctx.regular, l, { x: MARGIN + 26, y, size: HL_SIZE, color: TEXT });
-      y -= HL_LEAD;
-    });
-    y -= 3;
-  });
-  ctx.y -= h;
-}
-
-/* ────────────────────────────── grafik tren harian ────────────────────────────── */
-
-function niceStep(max: number): number {
-  const raw = Math.max(1, max) / 4;
-  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const norm = raw / mag;
-  const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
-  return Math.max(1, step * mag); // sumbu hitungan bulat: tidak ada tanda 0,5 leads
-}
-
-const CHART_H = 130;
-
-function drawTrendChart(ctx: Ctx, rows: DailyLeadRow[], chartH = CHART_H) {
-  const page = ctx.page;
-  const x0 = MARGIN;
-  const y0 = ctx.y - chartH;
-  rrect(page, { x: x0, y: y0, w: CW, h: chartH, r: 12, fill: "#ffffff", border: LINE });
-
-  text(page, ctx.bold, "Tren harian", { x: x0 + 16, y: ctx.y - 22, size: 10.5, color: INK });
-  text(page, ctx.regular, "Leads dan closing per hari", { x: x0 + 16 + ctx.bold.widthOfTextAtSize("Tren harian", 10.5) + 8, y: ctx.y - 21.5, size: 8, color: FAINT });
-
-  // legenda (kanan atas)
-  const lg = (label: string, color: string, right: number) => {
-    const wLabel = ctx.regular.widthOfTextAtSize(label, 8);
-    textRight(page, ctx.regular, label, { right, y: ctx.y - 21.5, size: 8, color: SUB });
-    rrect(page, { x: right - wLabel - 12, y: ctx.y - 22, w: 8, h: 8, r: 2.5, fill: color });
-    return right - wLabel - 12 - 12;
-  };
-  const next = lg("Closing", ORANGE, x0 + CW - 16);
-  lg("Leads", SKY, next);
-
-  const plotL = x0 + 16 + 20;
-  const plotR = x0 + CW - 16;
-  const plotT = ctx.y - 40;
-  const plotB = y0 + 24;
-  const plotH = plotT - plotB;
-  const plotW = plotR - plotL;
-
-  const maxVal = Math.max(1, ...rows.map((r) => Math.max(r.total, r.closing)));
-  const step = niceStep(maxVal);
-  const top = step * Math.ceil(maxVal / step);
-  const yOf = (v: number) => plotB + (v / top) * plotH;
-
-  for (let v = 0; v <= top + 0.001; v += step) {
-    const y = yOf(v);
-    hline(page, y, plotL, plotR, v === 0 ? "#cbd5e1" : "#eef2f6", v === 0 ? 0.8 : 0.5);
-    textRight(page, ctx.regular, String(v), { right: plotL - 6, y: y - 2.5, size: 6.5, color: FAINT });
-  }
-
-  const n = Math.max(1, rows.length);
-  const slot = plotW / n;
-  const barW = Math.min(8, slot * 0.34);
-  const labelEvery = slot >= 14 ? 1 : 2;
-  rows.forEach((r, i) => {
-    const cx = plotL + slot * i + slot / 2;
-    const draw = (v: number, color: string, x: number) => {
-      if (v <= 0) return;
-      const h = yOf(v) - plotB;
-      if (h >= 3) rrect(page, { x, y: plotB, w: barW, h, r: Math.min(2, barW / 2), fill: color });
-      else rrect(page, { x, y: plotB, w: barW, h: Math.max(h, 1), fill: color });
-    };
-    draw(r.total, SKY, cx - barW - 0.5);
-    draw(r.closing, ORANGE, cx + 0.5);
-    if (i % labelEvery === 0) {
-      textCenter(page, ctx.regular, String(Number(r.tanggal.slice(8, 10))), { center: cx, y: plotB - 11, size: 6.5, color: FAINT });
-    }
-  });
-
-  ctx.y = y0;
 }
 
 /* ────────────────────────────── halaman 2: tabel harian ────────────────────────────── */
@@ -1030,11 +887,9 @@ function drawGroupsPage(ctx: Ctx, groups: GroupStat[]) {
   // 3) cara membaca angka
   sectionTitle(ctx, "Cara membaca angka ini");
   const notes = [
-    `Persen di pojok kartu = porsi dari total closing (${nfmt(totalClosing)} closing, ${rp(totalNominal)}). "Share nominal" = porsi dari total nominal. Semua kartu menjumlah ke total halaman.`,
-    'Agent: sama dengan AI Performance Center. "Leads" = lead yang nomornya ada di percakapan WhatsApp bulan ini (termasuk chat yang diambil alih); closing dan nominal hanya yang dicatat bot sendiri.',
-    "Admin: dihitung dari kolom PIC lead. Admin baru muncul otomatis.",
-    `Dibantu ${HELPER_NAME}: sisa closing (total dikurangi Agent dan admin), bukan hasil ukur, jadi leads, konversi, dan rata-ratanya tidak ditampilkan.`,
-    "Konversi Agent dan admin memakai pembagi yang berbeda, jadi jangan dibandingkan langsung.",
+    "Persen di pojok kartu = porsi dari total closing. Share nominal = porsi dari total omzet.",
+    `Dibantu ${HELPER_NAME} adalah sisa closing (total dikurangi Agent dan admin), jadi leads dan konversinya tidak ditampilkan.`,
+    "Konversi Agent dan admin memakai pembagi berbeda, jadi jangan dibandingkan langsung.",
   ];
   const lines = notes.map((n) => wrap(n, ctx.regular, 8.5, CW - 40));
   const h = lines.reduce((t, l) => t + l.length * 11.5 + 3, 0) + 20;
@@ -1084,30 +939,11 @@ export interface BuiltLeadsReport {
   pageCount: number;
 }
 
-/** Halaman "Transaksi dari Leads": ringkasan saja (kartu angka + sebaran jeda). Rincian per lead ada di CSV panel. */
-function drawTransaksiPage(ctx: Ctx, t: LeadTransaksiReport) {
+/** Lama dari lead masuk sampai beli. Rincian per lead ada di CSV panel. */
+function drawJeda(ctx: Ctx, t: LeadTransaksiReport) {
   const { page, regular, bold } = ctx;
   const dec = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
-  const cards = [
-    { label: "Lead masuk", value: nfmt(t.leads), note: "di bulan ini", fill: SKY, ink: "#ffffff", sub: "#e0f2fe" },
-    { label: "Jadi transaksi", value: nfmt(t.closing), note: t.leads ? `${dec((t.closing / t.leads) * 100)}% dari lead` : "-", fill: ORANGE, ink: "#ffffff", sub: "#ffedd5" },
-    { label: "Rata-rata jeda", value: t.jedaRata === null ? "-" : `${dec(t.jedaRata)} hari`, note: t.jedaMedian === null ? "belum ada data" : t.jedaMedian <= 0 ? "separuhnya di hari yang sama" : `separuhnya ≤ ${dec(t.jedaMedian)} hari`, fill: SOFT, ink: INK, sub: SUB },
-    { label: "Nilai transaksi", value: `Rp${nfmt(t.nominal)}`, note: "harga produk, tanpa ongkir", fill: SOFT, ink: INK, sub: SUB },
-  ];
-  const gap = 7;
-  const w = (CW - gap * (cards.length - 1)) / cards.length;
-  const h = 68;
-  cards.forEach((c, i) => {
-    const x = MARGIN + i * (w + gap);
-    const y = ctx.y - h;
-    rrect(page, { x, y, w, h, r: 10, fill: c.fill, border: c.fill === SOFT ? LINE : undefined });
-    text(page, regular, c.label, { x: x + 11, y: y + h - 18, size: fitSize(regular, c.label, w - 22, 7.6), color: c.sub });
-    text(page, bold, c.value, { x: x + 11, y: y + h - 42, size: fitSize(bold, c.value, w - 22, 18, 9), color: c.ink });
-    text(page, regular, c.note, { x: x + 11, y: y + 10, size: fitSize(regular, c.note, w - 22, 7, 5.5), color: c.sub });
-  });
-  ctx.y -= h + 26;
-
-  sectionTitle(ctx, "Berapa lama dari lead masuk sampai transaksi?", `${nfmt(t.tertaut)} transaksi tertaut order`);
+  sectionTitle(ctx, "Berapa lama dari lead masuk sampai beli?", t.jedaRata === null ? undefined : `rata-rata ${dec(t.jedaRata)} hari`);
   const max = Math.max(1, ...t.sebaran.map((b) => b.count));
   const colors = [GREEN, SKY, ORANGE, "#dc2626"];
   t.sebaran.forEach((b, i) => {
@@ -1122,10 +958,8 @@ function drawTransaksiPage(ctx: Ctx, t: LeadTransaksiReport) {
 
   ctx.y -= 8;
   const notes = [
-    "Bulan dihitung dari tanggal lead masuk. Jeda = selisih hari dari tanggal lead masuk sampai tanggal order dibuat.",
-    t.tanpaTautan > 0 ? `${nfmt(t.tanpaTautan)} closing belum tertaut ke order, jadi jedanya belum bisa dihitung dan tidak ikut rata-rata.` : "",
-    t.batal > 0 ? `${nfmt(t.batal)} lead berstatus Batal tidak dihitung sebagai transaksi.` : "",
-    "Daftar per lead tersedia lewat tombol Export CSV di tab Transaksi dari Leads (dashboard).",
+    t.tanpaTautan > 0 ? `${nfmt(t.tanpaTautan)} closing belum tertaut ke order, jadi tidak ikut dihitung di sini.` : "",
+    t.batal > 0 ? `${nfmt(t.batal)} lead berstatus Batal tidak dihitung.` : "",
   ].filter(Boolean);
   notes.forEach((n) =>
     wrap(n, regular, 8, CW).forEach((l) => {
@@ -1136,7 +970,7 @@ function drawTransaksiPage(ctx: Ctx, t: LeadTransaksiReport) {
 }
 
 export async function buildLeadsReportPdf(
-  input: LeadsReportInput & { fonts?: ReportFonts; agent?: AgentStats | null; transaksi?: LeadTransaksiReport | null }
+  input: LeadsReportInput & { fonts?: ReportFonts; agent?: AgentStats | null; transaksi?: LeadTransaksiReport | null; prevLeads?: LeadRow[] | null }
 ): Promise<BuiltLeadsReport> {
   const now = input.now ?? new Date();
   const summary = summarizeLeadsReport({ month: input.month, leads: input.leads, now });
@@ -1156,47 +990,49 @@ export async function buildLeadsReportPdf(
   /* ═══ Halaman 1 — ringkasan eksekutif ═══ */
   const ctx: Ctx = { doc, regular, bold, page: doc.addPage([PAGE_W, PAGE_H]), y: PAGE_H };
   drawBand(ctx.page, regular, bold, {
-    title: "Laporan Leads dan Closing",
+    title: "Ringkasan Leads dan Closing",
     line: `Periode ${summary.periodLabel}  ·  ${summary.dayCount} hari`,
     generatedAt: generatedAtID(now),
     pill: summary.running ? "DATA BERJALAN" : undefined,
   });
   ctx.y = PAGE_H - BAND_H - 20;
 
-  const blocks = weeklyBlocks(allDaily);
-  const highlights = [...highlightLines(summary, allDaily), ...analysisNote(summary, allDaily)];
+  const periodLeads = (input.leads || []).filter((l) => l.tanggal >= summary.periodStart && l.tanggal <= summary.periodEnd);
+  const current = figuresOf(periodLeads);
+  const sources = sourceFigures(periodLeads);
+  // Pembanding: bulan sebelumnya; bila bulan ini masih berjalan, hanya sampai tanggal yang sama.
+  const [year, month] = summary.month.split("-").map(Number);
+  const prevMonth = new Date(Date.UTC(year, month - 2, 1));
+  const prevLeads = (input.prevLeads || []).filter((l) => !summary.running || Number(String(l.tanggal).slice(8, 10)) <= summary.dayCount);
+  // Closing di data leads Oktober 2026 ke belakang tidak lengkap, jadi tidak dipakai sebagai pembanding.
+  const prevOk = prevMonth.toISOString().slice(0, 7) >= "2026-11";
+  const before = prevOk && prevLeads.length ? figuresOf(prevLeads) : null;
+  const beforeLabel = `${summary.running ? `1-${summary.dayCount} ` : ""}${MONTHS_ID[prevMonth.getUTCMonth()]}`;
 
-  // Tinggi tiap bagian (dihitung di muka) supaya jarak antar bagian dibagi rata dan halaman 1 selalu seimbang.
-  const titleH = 20;
-  const kpiH = 68;
-  const sourcesH = (summary.sources.length + 1) * 22;
-  const weeklyH = 7 + 12 + Math.max(1, blocks.length) * 21;
-  const hlH = highlightsHeight(highlights, regular);
-  // Jarak tambahan tetap antar bagian (+10, -4, +6, +6) ikut dihitung; bila bulan punya banyak blok minggu / catatan panjang,
-  // tinggi grafik tren diperkecil (minimal 112) supaya kartu sorotan tidak menabrak footer.
-  const extras = 18;
-  const minGap = 12;
-  const fixed = kpiH + titleH + sourcesH + titleH + weeklyH + titleH + hlH + extras;
-  const available = ctx.y - FOOTER_TOP;
-  const chartH = Math.max(112, Math.min(CHART_H, available - fixed - minGap * 4));
-  const gap = Math.max(minGap, Math.min(22, (available - fixed - chartH) / 4));
+  drawHeadline(ctx, current, before, beforeLabel);
 
-  drawKpi(ctx, summary);
+  ctx.y -= 28;
+  sectionTitle(ctx, "Yang perlu diketahui");
+  drawKeyPoints(ctx, keyPoints(current, before, beforeLabel, sources));
 
-  ctx.y -= gap + 10;
-  sectionTitle(ctx, "Sumber leads", `${nfmt(summary.totals.total)} leads`);
-  drawSourceRows(ctx, summary);
+  ctx.y -= 14;
+  sectionTitle(ctx, "Hasil per sumber leads");
+  const known = sources.reduce((t, x) => t + x.leads, 0);
+  drawSimpleTable(
+    ctx,
+    ["Sumber", "Leads", "Closing", "Konversi", "Omzet"],
+    sources.map((x) => [SOURCE_LABEL[x.name] || x.name, nfmt(x.leads), nfmt(x.closing), persen(x.conversion), `Rp${nfmt(x.omzet)}`]),
+    // Total memakai semua lead (termasuk yang sumbernya kosong), sama dengan angka di atas.
+    [known === current.leads ? "Total" : "Total (termasuk tanpa sumber)", nfmt(current.leads), nfmt(current.closing), persen(current.conversion), `Rp${nfmt(current.omzet)}`]
+  );
 
-  ctx.y -= gap - 4;
-  drawTrendChart(ctx, rows, chartH);
-
-  ctx.y -= gap + 6;
-  sectionTitle(ctx, "Perbandingan mingguan");
-  drawWeeklyTable(ctx, allDaily);
-
-  ctx.y -= gap + 6;
-  sectionTitle(ctx, "Sorotan dan catatan analisis");
-  drawHighlights(ctx, highlights);
+  ctx.y -= 30;
+  sectionTitle(ctx, "Per minggu");
+  drawSimpleTable(
+    ctx,
+    ["Periode", "Leads", "Closing", "Konversi", "Omzet"],
+    weeklyBlocks(rows).map((b) => [b.label, nfmt(b.total), nfmt(b.closing), persen(b.total ? (b.closing / b.total) * 100 : 0), `Rp${nfmt(b.omzet)}`])
+  );
 
   const slimBand = (title: string, sub: string) => {
     rrect(ctx.page, { x: 0, y: PAGE_H - 56, w: PAGE_W, h: 56, fill: NAVY });
@@ -1207,21 +1043,16 @@ export async function buildLeadsReportPdf(
     textRight(ctx.page, bold, "SAMAQU", { right: MARGIN + CW, y: PAGE_H - 30, size: 10, color: "#ffffff" });
     ctx.y = PAGE_H - 56 - 18;
   };
-  /* ═══ Halaman 2 — Agent / Admin / dibantu Surya (hanya bila angka AI Performance tersedia) ═══ */
-  if (input.agent) {
-    const periodLeads = (input.leads || []).filter((l) => l.tanggal >= summary.periodStart && l.tanggal <= summary.periodEnd);
-    const nominalClosing = periodLeads.reduce((t, l) => (l.status === "closing" ? t + (Number(l.nominal) || 0) : t), 0);
-    const groups = buildGroupStats({ closing: summary.totals.closing, nominal: nominalClosing }, input.agent, periodLeads);
+  /* ═══ Halaman 2 — tim & kecepatan (bagian yang datanya gagal dimuat dilewati) ═══ */
+  if (input.agent || input.transaksi) {
     ctx.page = doc.addPage([PAGE_W, PAGE_H]);
-    slimBand("Agent, Admin, dan dibantu Surya", `${summary.periodLabel}${summary.running ? " · data berjalan" : ""} · satu sumber dengan AI Performance Center`);
-    drawGroupsPage(ctx, groups);
-  }
-
-  /* ═══ Halaman Transaksi dari Leads (hanya bila datanya berhasil dimuat) ═══ */
-  if (input.transaksi) {
-    ctx.page = doc.addPage([PAGE_W, PAGE_H]);
-    slimBand("Transaksi dari Leads", `${summary.periodLabel} · lead yang masuk bulan ini dan sudah jadi transaksi`);
-    drawTransaksiPage(ctx, input.transaksi);
+    slimBand("Tim dan Kecepatan Closing", `${summary.periodLabel}${summary.running ? " · data berjalan" : ""}`);
+    if (input.agent) {
+      const groups = buildGroupStats({ closing: summary.totals.closing, nominal: current.omzet }, input.agent, periodLeads);
+      drawGroupsPage(ctx, groups);
+      ctx.y -= 28;
+    }
+    if (input.transaksi) drawJeda(ctx, input.transaksi);
   }
 
   /* ═══ Halaman rekap data harian ═══ */

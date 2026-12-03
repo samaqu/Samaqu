@@ -44,21 +44,27 @@ export async function GET(req: NextRequest) {
 
   try {
     const admin = getSupabaseAdmin();
-    const rows: LeadRow[] = [];
-    for (let offset = 0; offset < MAX_ROWS; offset += PAGE_SIZE) {
-      const { data, error } = await admin
-        .from("leads")
-        .select("tanggal, sumber, status, nominal, pic")
-        .gte("tanggal", start)
-        .lte("tanggal", end)
-        .order("tanggal", { ascending: true })
-        .order("jam", { ascending: true })
-        .range(offset, offset + PAGE_SIZE - 1);
-      if (error) throw new Error(error.message);
-      const batch = (data as LeadRow[]) || [];
-      rows.push(...batch);
-      if (batch.length < PAGE_SIZE) break;
-    }
+    const loadMonth = async (from: string, to: string) => {
+      const rows: LeadRow[] = [];
+      for (let offset = 0; offset < MAX_ROWS; offset += PAGE_SIZE) {
+        const { data, error } = await admin
+          .from("leads")
+          .select("tanggal, sumber, status, nominal, pic")
+          .gte("tanggal", from)
+          .lte("tanggal", to)
+          .order("tanggal", { ascending: true })
+          .order("jam", { ascending: true })
+          .range(offset, offset + PAGE_SIZE - 1);
+        if (error) throw new Error(error.message);
+        const batch = (data as LeadRow[]) || [];
+        rows.push(...batch);
+        if (batch.length < PAGE_SIZE) break;
+      }
+      return rows;
+    };
+    const prev = shiftMonth(bulan, -1);
+    const prevEnd = `${prev}-${String(new Date(Date.UTC(Number(prev.slice(0, 4)), Number(prev.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
+    const [rows, prevLeads] = await Promise.all([loadMonth(start, end), loadMonth(`${prev}-01`, prevEnd)]);
 
     let fonts;
     try {
@@ -88,7 +94,7 @@ export async function GET(req: NextRequest) {
       console.error("[OPS] Transaksi dari leads untuk laporan tidak terbaca:", trxErr);
     }
 
-    const report = await buildLeadsReportPdf({ month: bulan, leads: rows, fonts, agent, transaksi });
+    const report = await buildLeadsReportPdf({ month: bulan, leads: rows, fonts, agent, transaksi, prevLeads });
 
     return new NextResponse(Buffer.from(report.bytes), {
       status: 200,
