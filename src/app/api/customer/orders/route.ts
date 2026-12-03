@@ -55,6 +55,9 @@ export async function GET(req: NextRequest) {
     const filters = [`customer_id.eq.${user.id}`];
     for (const value of emailVariants) filters.push(`customer_email.eq.${value}`);
     for (const value of phoneVariants) filters.push(`customer_whatsapp.eq.${value}`);
+    // Nomor tersimpan dengan "+", spasi, atau strip tetap terambil: angka berurutan dengan sisipan apa pun.
+    // Kecocokan persisnya disaring di bawah lewat `normalizeKontak`.
+    if (/^8\d{7,12}$/.test(phoneKey)) filters.push(`customer_whatsapp.ilike.*${phoneKey.split("").join("*")}*`);
 
     const rawLimit = Number(new URL(req.url).searchParams.get("limit"));
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 500) : 500;
