@@ -124,6 +124,7 @@ export const base44 = {
         return call<{
           histories: Record<string, any>;
           repeat_orders: Array<{ date: string; total: number; phone: string }>;
+          repeat_customers: Array<import("@/lib/leads-repeat").RepeatCustomer>;
         }>("GET", `${LEADS}/repeat?${params.toString()}`);
       },
       async create(data: any) {

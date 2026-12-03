@@ -41,6 +41,7 @@ import {
   Handshake,
   UserCog,
 } from "lucide-react";
+import RepeatTab from "@/components/ops/leads/RepeatTab";
 
 /* ───────────────────────── konstanta ───────────────────────── */
 
@@ -1872,7 +1873,7 @@ export default function LaporanLeads() {
         </header>
 
         <div role="tablist" style={{ display: "flex", gap: 6, background: "#E9EAED", borderRadius: 14, padding: 4, alignSelf: "flex-start", maxWidth: "100%" }}>
-          {[["ringkasan", "Ringkasan"], ["transaksi", "Transaksi dari Leads"]].map(([key, label]) => (
+          {[["ringkasan", "Ringkasan"], ["transaksi", "Transaksi dari Leads"], ["repeat", "Repeat"]].map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -1888,6 +1889,8 @@ export default function LaporanLeads() {
 
         {tab === "transaksi" ? (
           <TransaksiDariLeadsTab monthKey={monthKey} />
+        ) : tab === "repeat" ? (
+          <RepeatTab monthKey={monthKey} monthLabel={monthKeyLabel(monthKey)} />
         ) : isLoading ? (
           <div style={{ display: "grid", gap: 16 }}>
             <div style={{ height: 128, borderRadius: 20, background: "#FFFFFF", border: `1px solid ${COLORS.border}` }} />

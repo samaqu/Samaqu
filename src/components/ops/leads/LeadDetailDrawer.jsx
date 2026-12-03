@@ -53,7 +53,7 @@ function statusInfo(history) {
 }
 
 /** Satu pesanan: gaya "Informasi Produk" Transaksi + penanda urutan (pertama / repeat ke-N). */
-function KartuPesanan({ order, urutan }) {
+export function KartuPesanan({ order, urutan }) {
   return (
     <section className="dp-kartu">
       <div className="dp-kepala">

@@ -259,3 +259,60 @@ export function buildRepeatOrders(
   }
   return out;
 }
+
+/**
+ * Repeat di menu Leads (ukuran hasil iklan): order PERTAMA nomor itu dan order keduanya sama-sama di bulan lead masuk.
+ * Pelanggan lama (order pertama bulan sebelumnya) tidak dihitung; mereka tampil di tab Repeat Laporan Leads.
+ */
+export function repeatDiBulan(history: LeadHistory, tanggalLead: string): boolean {
+  const bulan = String(tanggalLead || "").slice(0, 7);
+  const [kedua, pertama] = history.orders.slice(-2); // terbaru di atas
+  return history.count >= 2 && !!bulan && [pertama, kedua].every((o) => wibDateOf(o.created_at).startsWith(bulan));
+}
+
+export interface RepeatCustomer extends LeadHistory {
+  phone: string;
+  nama: string;
+  telepon: string;
+  /** "lama" = order pertamanya sebelum rentang; "baru" = order pertama dan ulangnya di rentang ini. */
+  jenis: "lama" | "baru";
+  /** Order repeat di rentang ini. */
+  orders_in_range: number;
+  /** Harga produk order repeat di rentang ini (tanpa ongkir). */
+  value_in_range: number;
+  /** Tanggal WIB order repeat terakhir di rentang ini. */
+  date: string;
+  /** Order ke berapa pada tanggal itu. */
+  nth: number;
+}
+
+/** Semua pelanggan yang order ulang (bukan order pertama) di rentang tanggal WIB, terbaru di atas. */
+export function buildRepeatCustomers(
+  orders: HistoryOrderInput[],
+  start: string,
+  end: string,
+  saleStatuses: readonly string[]
+): RepeatCustomer[] {
+  const out: RepeatCustomer[] = [];
+  for (const [phone, list] of groupByPhone(orders, saleStatuses)) {
+    const inRange = list.filter((order, index) => {
+      const date = wibDateOf(order.created_at);
+      return index > 0 && date >= start && date <= end;
+    });
+    if (inRange.length === 0) continue;
+    const last = inRange[inRange.length - 1];
+    const history = buildLeadHistories([{ id: phone, kontak: phone, order_id: null }], list, saleStatuses)[phone];
+    out.push({
+      ...history,
+      phone,
+      nama: clean(last.customer_name) || phone,
+      telepon: clean(last.customer_whatsapp),
+      jenis: wibDateOf(list[0].created_at) < start ? "lama" : "baru",
+      orders_in_range: inRange.length,
+      value_in_range: inRange.reduce((sum, o) => sum + Math.max(0, money(o.total) - money(o.shipping_cost)), 0),
+      date: wibDateOf(last.created_at),
+      nth: list.indexOf(last) + 1,
+    });
+  }
+  return out.sort((a, b) => b.last_order_at.localeCompare(a.last_order_at));
+}

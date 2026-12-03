@@ -250,7 +250,7 @@ export default function Leads({ variant = "ops" }) {
       label: "Nominal Closing",
       value: `Rp ${formatRupiah(stats.nominal)}`,
       icon: Wallet,
-      sub: repeatSummary ? { main: `Pelanggan lama order lagi Rp ${formatRupiah(repeatSummary.omzet)}`, extra: `${repeatSummary.orders} order · tidak dihitung ke hasil iklan` } : null,
+      sub: repeatSummary ? { main: `Order lagi bulan ini Rp ${formatRupiah(repeatSummary.omzet)}`, extra: `${repeatSummary.orders} order · tidak dihitung ke hasil iklan` } : null,
     },
   ];
 
