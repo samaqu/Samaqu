@@ -6,7 +6,7 @@ import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, RESELLER_SOURCE
 import { localPhone } from "@/lib/whatsapp";
 import { notifyCustomerInvoice, notifyCustomerOrderProcessing, notifyCustomerPreorderCreated } from "@/lib/fonnte";
 import { accountNote } from "@/lib/customer-activation";
-import { sendOnce } from "@/lib/order-notify";
+import { recordCreatedNotifyStatus, sendOnce } from "@/lib/order-notify";
 import {
   PREORDER_MUST_BE_PAID_MESSAGE,
   isPreorder,
@@ -650,6 +650,10 @@ export async function GET(req: NextRequest) {
 
   // Kolom ini baru dibuat oleh migrasi 20261025_edit_order_items.sql. Dibaca terpisah
   // supaya halaman Transaksi tetap jalan walau migrasi belum dijalankan.
+  const waStatus = new Map<string, string>();
+  const { data: waRows } = await admin.from("orders").select("id, created_notify_status").in("id", orderIds);
+  for (const row of (waRows || []) as any[]) waStatus.set(String(row.id), String(row.created_notify_status || ""));
+
   const editedAfterResi = new Map<string, boolean>();
   let editReady = true;
   try {
@@ -829,6 +833,7 @@ export async function GET(req: NextRequest) {
       payment_status: order.payment_status || (status === "pending" ? "unpaid" : "paid"),
       paid_at: order.paid_at || null,
       notes: order.shipping_notes || "",
+      created_notify_status: waStatus.get(String(order.id)) || "",
       shipping_address: order.shipping_address || "",
       shipping_city: order.shipping_city || "",
       shipping_province: order.shipping_province || "",
@@ -1195,8 +1200,9 @@ export async function POST(req: NextRequest) {
     // Akun pelanggan disiapkan otomatis. Input bertanggal mundur lebih dari sehari: tanpa akun & tanpa pesan baru.
     const baru = Date.now() - createdAt.getTime() < 24 * 60 * 60 * 1000;
     const footer = baru ? await accountNote(customerName, customerWhatsapp) : "";
+    const waResults: boolean[] = []; // satu transaksi bisa kirim invoice + WA pre-order
     if (baru && paid && !wantsPreorder) {
-      await sendOnce(order.id, "created", "WA pesanan diproses", () =>
+      waResults.push(await sendOnce(order.id, "created", "WA pesanan diproses", () =>
         notifyCustomerOrderProcessing({
           orderNumber: order!.order_number,
           customerName,
@@ -1213,11 +1219,11 @@ export async function POST(req: NextRequest) {
           total,
           footer,
         }),
-      );
+      ));
     }
 
     if (!paid) {
-      await notifyCustomerInvoice({
+      waResults.push(await notifyCustomerInvoice({
         footer,
         orderNumber: order.order_number,
         customerName,
@@ -1236,13 +1242,13 @@ export async function POST(req: NextRequest) {
         shippingCost,
         total,
         paid: false,
-      });
+      }));
     }
 
     // Pre-order dicatat → SATU WA ke pembeli (estimasi + "tidak dapat dibatalkan"). Klaim
     // `notify_created_at` membuatnya tidak pernah dobel; kegagalan kirim tidak membatalkan PO.
     if (wantsPreorder) {
-      await sendOnce(order.id, "created", "WA pre-order dicatat", () =>
+      waResults.push(await sendOnce(order.id, "created", "WA pre-order dicatat", () =>
         notifyCustomerPreorderCreated({
           footer,
           orderNumber: order!.order_number,
@@ -1261,8 +1267,10 @@ export async function POST(req: NextRequest) {
           // DP: teks WA menyebut DP yang diterima dan sisa yang harus dibayar.
           ...(dpAmount > 0 ? { dp: { amount: dpAmount, balance: Math.max(0, total - dpAmount), total } } : {}),
         }),
-      );
+      ));
     }
+
+    if (waResults.length) await recordCreatedNotifyStatus(order.id, waResults.every(Boolean));
 
     return NextResponse.json({
       order_number: order.order_number,

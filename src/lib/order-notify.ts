@@ -90,6 +90,19 @@ export async function recordShippedNotifyStatus(orderId: string, sent: boolean):
   }
 }
 
+/** Hasil kirim WA saat transaksi dicatat admin (`supabase/order-created-notify-status.sql`). */
+export async function recordCreatedNotifyStatus(orderId: string, sent: boolean): Promise<void> {
+  try {
+    const { error } = await getSupabaseAdmin()
+      .from("orders")
+      .update({ created_notify_status: sent ? "sent" : "failed" })
+      .eq("id", orderId);
+    if (error) console.error("[NOTIFY] Gagal menyimpan status WA pesanan baru:", error.message);
+  } catch (e) {
+    console.error("[NOTIFY] Gagal menyimpan status WA pesanan baru:", e);
+  }
+}
+
 /**
  * Klaim lalu kirim. Klaim TIDAK dilepas kalau pengiriman gagal — itu disengaja agar pesan
  * tidak pernah dobel; kegagalannya dicatat di log supaya bisa ditindaklanjuti admin.

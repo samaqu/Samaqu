@@ -684,6 +684,12 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 <Row label="Pelanggan" value={order.customer_name} />
                 <Row label="Nomor HP" value={order.customer_whatsapp || "-"} />
+                {order.created_notify_status ? (
+                  <Row
+                    label="WA ke pembeli"
+                    value={order.created_notify_status === "sent" ? "Terkirim" : "Gagal terkirim"}
+                  />
+                ) : null}
                 <Row label="Waktu dicatat" value={formatTanggalJamID(order.created_at)} />
                 <Row label="No. Order" value={order.order_number} mono />
                 <Row label="Berat kirim" value={totalWeight > 0 ? formatWeightExact(totalWeight) : "-"} />

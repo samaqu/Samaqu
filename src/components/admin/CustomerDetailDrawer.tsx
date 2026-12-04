@@ -10,10 +10,12 @@
  * tabel `customers` tidak menyimpan alamat.
  */
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Cake, MapPin, Phone, ShoppingBag, X } from "lucide-react";
+import { Cake, MapPin, Phone, Send, ShoppingBag, X } from "lucide-react";
 import { useBodyScrollLock } from "@/lib/use-scroll-lock";
+import { supabase } from "@/lib/supabase";
+import { AKUN_LABEL, type StatusAkun } from "@/lib/customer-directory";
 
 export type CustomerOrder = {
   order_number: string;
@@ -33,6 +35,7 @@ export type AdminCustomer = {
   whatsapp: string;
   birthDate: string | null;
   registered: boolean;
+  akun?: StatusAkun;
   orders: CustomerOrder[];
   ordersCount: number;
   /** Pesanan yang benar-benar jadi transaksi (aturan menu Transaksi). */
@@ -70,6 +73,44 @@ const STATUS_STYLES: Record<string, { bg: string; color: string; border: string 
 function StatusPill({ status }: { status: string }) {
   const s = STATUS_STYLES[(status || "").toLowerCase()] || STATUS_STYLES.pending;
   return <span className="cd-pill" style={{ background: s.bg, color: s.color, border: `1px solid ${s.border}` }}>{status}</span>;
+}
+
+/** Status akun + kirim ulang link buat password (hanya terkirim kalau admin klik). */
+function AkunCard({ id, akun, whatsapp }: { id: string; akun: StatusAkun; whatsapp: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
+  const [error, setError] = useState("");
+
+  async function kirim() {
+    if (!window.confirm(`Kirim link buat password ke WhatsApp ${whatsapp}?`)) return;
+    setState("busy");
+    setError("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch("/api/ops/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Gagal mengirim");
+      setState("sent");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal mengirim");
+      setState("idle");
+    }
+  }
+
+  return (
+    <div className="cd-card cd-block">
+      <p className="cd-section-title">Akun Website</p>
+      <p className="cd-empty">{AKUN_LABEL[akun]}</p>
+      {akun !== "aktif" && (
+        <button type="button" className="cd-send" onClick={kirim} disabled={state !== "idle"}>
+          <Send size={13} /> {state === "busy" ? "Mengirim…" : state === "sent" ? "Link terkirim" : "Kirim ulang link"}
+        </button>
+      )}
+      {error && <p className="cd-order-reason">{error}</p>}
+    </div>
+  );
 }
 
 export default function CustomerDetailDrawer({
@@ -177,6 +218,10 @@ export default function CustomerDetailDrawer({
                 </div>
               </div>
 
+              {customer.id && customer.akun && (
+                <AkunCard key={customer.id} id={customer.id} akun={customer.akun} whatsapp={customer.whatsapp} />
+              )}
+
               {/* Alamat pengiriman */}
               <div className="cd-card cd-block">
                 <p className="cd-section-title">
@@ -272,6 +317,8 @@ const CD_CSS = `
 .cd-block{padding:14px}
 .cd-section-title{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#1c1c1c}
 .cd-section-title svg{color:#9a9a98}
+.cd-send{margin-top:10px;display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:800;padding:.5rem .8rem;border-radius:8px;border:1px solid #1c1c1c;background:#1c1c1c;color:#fff;cursor:pointer}
+.cd-send:disabled{opacity:.55;cursor:default}
 .cd-empty{margin:0;font-size:.74rem;font-weight:600;color:#5f5f5d}
 
 .cd-addr-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}

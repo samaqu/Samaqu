@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SALE_STATUSES } from "@/lib/transaksi";
+import { WA_DOMAIN } from "@/lib/customer-id";
 
 /**
  * "Pusat data pelanggan" — satu sumber untuk agregasi + filter + sort, dipakai
@@ -24,7 +25,51 @@ export type DirectoryOrder = {
   cancelReason: string | null;
 };
 
+/** Status akun nomor WhatsApp. Akun email tidak diberi status (undefined). */
+export type StatusAkun = "aktif" | "belum_password" | "link_kedaluwarsa";
+
+export const AKUN_LABEL: Record<StatusAkun, string> = {
+  aktif: "Akun aktif",
+  belum_password: "Belum buat password",
+  link_kedaluwarsa: "Link kedaluwarsa",
+};
+
+type TokenRow = { user_id: string; used_at: string | null; reset_token_expires_at: string | null };
+
+export function statusAkun(lastSignInAt: string | null | undefined, tokens: TokenRow[], now = Date.now()): StatusAkun {
+  if (lastSignInAt || tokens.some((t) => t.used_at)) return "aktif";
+  return tokens.some((t) => t.reset_token_expires_at && Date.parse(t.reset_token_expires_at) > now) ? "belum_password" : "link_kedaluwarsa";
+}
+
+/** Gagal membaca = tanpa label (daftar pelanggan tetap tampil). */
+async function loadStatusAkun(admin: SupabaseClient): Promise<Map<string, StatusAkun>> {
+  const result = new Map<string, StatusAkun>();
+  try {
+    const waUsers: { id: string; last_sign_in_at?: string | null }[] = [];
+    for (let page = 1; ; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) throw new Error(error.message);
+      waUsers.push(...data.users.filter((u) => u.email?.endsWith(`@${WA_DOMAIN}`)));
+      if (data.users.length < 1000) break;
+    }
+    const tokens: TokenRow[] = [];
+    for (let i = 0; i < waUsers.length; i += 100) {
+      const { data, error } = await admin
+        .from("password_reset_otp")
+        .select("user_id, used_at, reset_token_expires_at")
+        .in("user_id", waUsers.slice(i, i + 100).map((u) => u.id));
+      if (error) throw new Error(error.message);
+      tokens.push(...((data || []) as TokenRow[]));
+    }
+    for (const u of waUsers) result.set(u.id, statusAkun(u.last_sign_in_at, tokens.filter((t) => t.user_id === u.id)));
+  } catch (error) {
+    console.warn("[CUSTOMERS] status akun tidak terbaca:", error);
+  }
+  return result;
+}
+
 export type DirectoryCustomer = {
+  akun?: StatusAkun;
   key: string;
   id: string | null;
   name: string;
@@ -228,8 +273,10 @@ export async function buildCustomerDirectory(admin: SupabaseClient): Promise<Dir
     }
   }
 
+  const akun = await loadStatusAkun(admin);
   const result = Array.from(byKey.values());
   for (const c of result) {
+    c.akun = c.id ? akun.get(c.id) : undefined;
     c.orders.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     c.cities = Array.from(citySets.get(c.key) || []).sort((a, b) => a.localeCompare(b, "id-ID"));
     // Ada alamat tapi kecamatan tidak tersimpan di pesanan mana pun → perlu dilengkapi manual.
@@ -288,7 +335,7 @@ export function countByTab(list: DirectoryCustomer[]): Record<CustomerTab, numbe
   };
 }
 
-export type AccountFilter = "all" | "registered" | "guest";
+export type AccountFilter = "all" | "registered" | "guest" | StatusAkun;
 export type PeriodFilter = "all" | "30" | "90" | "365";
 export type CustomerSort = "newest" | "spend" | "name";
 
@@ -296,6 +343,7 @@ export const ACCOUNT_FILTERS: { key: AccountFilter; label: string }[] = [
   { key: "all", label: "Semua akun" },
   { key: "registered", label: "Punya akun" },
   { key: "guest", label: "Belum daftar" },
+  ...(["belum_password", "link_kedaluwarsa", "aktif"] as const).map((key) => ({ key, label: AKUN_LABEL[key] })),
 ];
 
 export const PERIOD_FILTERS: { key: PeriodFilter; label: string }[] = [
@@ -340,6 +388,7 @@ export function filterCustomers(
   return list.filter((c) => {
     if (opts.account === "registered" && !c.registered) return false;
     if (opts.account === "guest" && c.registered) return false;
+    if (opts.account && !["all", "registered", "guest"].includes(opts.account) && c.akun !== opts.account) return false;
     if (opts.birthdayThisMonth) {
       const b = c.birthDate ? parseBirth(c.birthDate) : null;
       if (!b || b.m !== now.getMonth() + 1) return false;

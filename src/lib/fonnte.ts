@@ -992,6 +992,13 @@ export async function notifyCustomerOrderProcessing(order: Parameters<typeof bui
   return sendToCustomer(order.customerWhatsapp, buildOrderProcessingMessage(order));
 }
 
+export async function notifyCustomerActivationLink(name: string, whatsapp: string, url: string): Promise<boolean> {
+  return sendToCustomer(
+    whatsapp,
+    `Halo, ${greetingName(name)}.\n\nAkun SAMAQU kamu sudah siap. Buat password di sini (berlaku 7 hari):\n${url}`,
+  );
+}
+
 export async function notifyCustomerOrderShipped(order: ShippedNotification): Promise<boolean> {
   const link = trackingUrl(order.awbNo);
   const message = await buildNotifikasi("pesanan-dikirim", buildOrderShippedMessage(order), {

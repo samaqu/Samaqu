@@ -6,6 +6,7 @@ import CustomerDetailDrawer from "@/components/admin/CustomerDetailDrawer";
 import { customersToCsv } from "@/lib/customer-csv";
 import {
   ACCOUNT_FILTERS,
+  AKUN_LABEL,
   CUSTOMER_SORTS,
   CUSTOMER_TABS,
   PERIOD_FILTERS,
@@ -48,6 +49,17 @@ function CustomerBadges({ c }: { c: DirectoryCustomer }) {
       {!c.registered && (
         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
           Belum daftar
+        </span>
+      )}
+      {c.akun && (
+        <span
+          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+            c.akun === "aktif"
+              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+              : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+          }`}
+        >
+          {AKUN_LABEL[c.akun]}
         </span>
       )}
       {hanyaPesananBatal(c) && (
