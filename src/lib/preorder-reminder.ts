@@ -24,7 +24,7 @@ export function buildReminderMessage(orders: ReminderOrder[], now = new Date()):
       return [
         `*${deadlineText(daysToDeadline(order.preorder_deadline, now))}* · ${date}`,
         `${order.order_number} · ${order.customer_name || "-"}`,
-        ...order.items.map((i) => `• ${[i.product_name, i.series, i.kain, i.color, i.size].filter(Boolean).join(" · ")} x${i.quantity || 1}`),
+        ...order.items.map((i) => `• ${[i.product_name, i.series, i.kain, i.color, i.size].filter((v) => v && v.toLowerCase() !== "default").join(" · ")} x${i.quantity || 1}`),
         ...(order.shipping_notes ? [`Catatan: ${order.shipping_notes}`] : []),
       ].join("\n");
     });
