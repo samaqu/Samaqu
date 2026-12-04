@@ -40,6 +40,13 @@ export async function GET(req: NextRequest) {
       : { data: [] as any[] };
     const nameOf = new Map((products || []).map((p: any) => [String(p.id), { name: String(p.name || ""), series: p.series ?? null }]));
 
+    // Kolam stok tiap varian: series tertentu meminjam stok series dasar.
+    const { data: poolRows, error: poolError } = productIds.length
+      ? await admin.from("product_variant_stock").select("product_id, color, size, base_product_id, base_size").in("product_id", productIds)
+      : { data: [] as any[], error: null };
+    if (poolError) throw new Error(poolError.message);
+    const poolOf = new Map((poolRows || []).map((v: any) => [variantKey(v), v]));
+
     return NextResponse.json({
       waiting_count: waiting.length,
       ready_now_count: plan.ready.length,
@@ -57,6 +64,12 @@ export async function GET(req: NextRequest) {
         product_name: nameOf.get(row.product_id)?.name || row.product_id,
         series: nameOf.get(row.product_id)?.series ?? null,
         stock: stock.get(variantKey(row)) ?? 0,
+        poolProduct: poolOf.get(variantKey(row))?.base_product_id || row.product_id,
+        pool: variantKey({
+          product_id: poolOf.get(variantKey(row))?.base_product_id || row.product_id,
+          color: row.color,
+          size: poolOf.get(variantKey(row))?.base_size || row.size,
+        }),
       })),
     });
   } catch (e) {

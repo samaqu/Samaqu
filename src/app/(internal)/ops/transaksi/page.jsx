@@ -21,6 +21,7 @@ import { SALE_BASIS_NOTE, SALE_STATUSES, orderRevenue, saleCount } from "@/lib/t
 import { matchesStage } from "@/lib/order-flow";
 import { isGosend } from "@/lib/gosend";
 import { daysToDeadline, deadlineText } from "@/lib/preorder";
+import PreorderDemandTable from "@/components/ops/transaksi/PreorderDemandTable";
 import PreorderReminderCard from "@/components/ops/transaksi/PreorderReminderCard";
 import { countByStage, stageCounts, stageTabsWithCounts } from "@/lib/order-shared";
 import DateFilter from "@/components/ops/leads/DateFilter";
@@ -609,46 +610,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             <PreorderReminderCard />
 
             {/* Ringkasan kebutuhan barang: apa yang harus datang supaya PO bisa diproses. Baca-saja. */}
-            {(poSummary?.demand || []).length > 0 ? (
-              <div className="card tw" data-testid="preorder-demand" style={{ marginBottom: 12 }}>
-                <table>
-                  <colgroup>
-                    <col style={{ width: "58%" }} />
-                    <col style={{ width: "14%" }} />
-                    <col style={{ width: "14%" }} />
-                    <col style={{ width: "14%" }} />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>Kebutuhan barang (PO menunggu)</th>
-                      <th style={{ textAlign: "right" }}>Dibutuhkan</th>
-                      <th style={{ textAlign: "right" }}>Stok</th>
-                      <th style={{ textAlign: "right" }}>Kurang</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {poSummary.demand.map((row) => {
-                      const kurang = Math.max(0, row.needed - row.stock);
-                      return (
-                        <tr key={row.key} style={{ cursor: "default" }}>
-                          <td>
-                            <b>{row.product_name}</b>
-                            <small>
-                              {[row.series, row.color && row.color !== "default" ? row.color : "", row.size].filter(Boolean).join(" · ")} · {row.orders} pesanan
-                            </small>
-                          </td>
-                          <td className="mono" style={{ textAlign: "right" }}>{row.needed}</td>
-                          <td className="mono" style={{ textAlign: "right" }}>{row.stock}</td>
-                          <td className="mono" style={{ textAlign: "right", color: kurang > 0 ? "#b45309" : "#047857", fontWeight: 700 }}>
-                            {kurang > 0 ? kurang : "cukup"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
+            {(poSummary?.demand || []).length > 0 ? <PreorderDemandTable demand={poSummary.demand} /> : null}
           </>
         ) : (
         <section className="ks">

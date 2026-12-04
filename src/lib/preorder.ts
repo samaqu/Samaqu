@@ -361,3 +361,41 @@ export function deadlineText(days: number): string {
 
 /** Hari pengingat tim produksi: H-3, H-1, hari H, lalu tiap hari selama terlambat. */
 export const isReminderDay = (days: number) => days === 3 || days === 1 || days <= 0;
+
+export type DemandLine = {
+  product_name: string;
+  series?: string | null;
+  color: string;
+  size: string;
+  needed: number;
+  /** Stok efektif kolam stok baris ini. */
+  stock: number;
+  /** Kunci kolam stok: series yang berbagi stok punya kunci yang sama. */
+  pool: string;
+  poolProduct: string;
+};
+
+const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
+const sizeRank = (s: string) => (SIZE_ORDER.indexOf(s) + 1 || SIZE_ORDER.length + 1);
+
+/** Satu baris per produk+warna; series yang berbagi stok digabung dan stoknya dihitung sekali. */
+export function groupDemand(lines: DemandLine[]) {
+  const rows = new Map<string, { key: string; name: string; series: string[]; color: string; pools: Map<string, { size: string; need: number; stock: number }> }>();
+  for (const line of lines) {
+    const key = `${line.poolProduct}||${line.color}`;
+    const row = rows.get(key) || { key, name: line.product_name, series: [] as string[], color: line.color, pools: new Map<string, { size: string; need: number; stock: number }>() };
+    rows.set(key, row);
+    if (line.series && !row.series.includes(line.series)) row.series.push(line.series);
+    const cell = row.pools.get(line.pool) || { size: line.size, need: 0, stock: line.stock };
+    cell.need += line.needed;
+    row.pools.set(line.pool, cell);
+  }
+  const list = [...rows.values()].map(({ pools, ...row }) => {
+    const cells = [...pools.values()]
+      .map((c) => ({ ...c, short: Math.max(0, c.need - c.stock) }))
+      .sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
+    return { ...row, cells, total: cells.reduce((n, c) => n + c.need, 0), short: cells.reduce((n, c) => n + c.short, 0) };
+  });
+  const sizes = [...new Set(list.flatMap((r) => r.cells.map((c) => c.size)))].sort((a, b) => sizeRank(a) - sizeRank(b));
+  return { sizes, rows: list.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)) };
+}
