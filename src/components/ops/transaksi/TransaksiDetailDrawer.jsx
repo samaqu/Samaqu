@@ -32,7 +32,7 @@ import PanelDetailPesanan, { PanelDetailShell, PanelLacakModal, jamWIB } from "@
 import ResellerOrderBlock from "@/components/reseller/admin/ResellerOrderBlock";
 import { describePayment } from "@/lib/order-shared";
 import { lenganModelLabel } from "@/lib/lengan-pendek";
-import { PREORDER_DP_PERCENT } from "@/lib/preorder";
+import { PREORDER_DP_PERCENT, daysToDeadline, deadlineText } from "@/lib/preorder";
 
 /** "2026-12-10" → "10 Des 2026". Deadline tersimpan sebagai tanggal (date) saja, tanpa jam. */
 function formatDeadlineID(value) {
@@ -40,6 +40,27 @@ function formatDeadlineID(value) {
   const d = new Date(`${text}T00:00:00`);
   if (Number.isNaN(d.getTime())) return text;
   return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function DeadlineBox({ order }) {
+  if (!order.is_preorder || !order.preorder_deadline) return null;
+  const waiting = order.preorder_waiting;
+  const days = daysToDeadline(order.preorder_deadline);
+  const tone = !waiting ? "#475569" : days < 0 ? "#b91c1c" : days <= 1 ? "#c2410c" : "#6d28d9";
+  return (
+    <div
+      data-testid="preorder-deadline"
+      style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "12px 14px", margin: "0 0 10px", borderRadius: 14, border: `2px solid ${tone}`, background: "#fff", color: "#0f172a" }}
+    >
+      <div>
+        <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".06em", color: "#64748b" }}>DEADLINE PRODUKSI</div>
+        <div style={{ fontSize: 17, fontWeight: 800 }}>{formatDeadlineID(order.preorder_deadline)}</div>
+      </div>
+      <span style={{ padding: "4px 12px", borderRadius: 999, background: tone, color: "#fff", fontSize: 12, fontWeight: 800 }}>
+        {waiting ? deadlineText(days) : "Stok sudah ready"}
+      </span>
+    </div>
+  );
 }
 
 export default function TransaksiDetailDrawer({ open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined }) {
@@ -565,6 +586,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
             ) : null
           }
         >
+          <DeadlineBox order={order} />
           {/* Blok reseller — hanya untuk pesanan ber-reseller_id (EP-/RSL-). */}
           {order.reseller_id ? <ResellerOrderBlock order={order} resellerHref={resellerHref} /> : null}
           {/* Panel resi asli: buat resi, resi HBO, tandai dikirim, cetak (logic lama, tidak diubah).
@@ -645,6 +667,8 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
 
               {/* Blok reseller — hanya untuk pesanan ber-reseller_id (EP-/RSL-). */}
               {order.reseller_id ? <ResellerOrderBlock order={order} resellerHref={resellerHref} /> : null}
+
+              <DeadlineBox order={order} />
 
               {/* Pre-order yang menunggu stok: status diatur lewat menu Pre-Order, bukan chip di sini. */}
               {order.status !== "dibatalkan" && !order.preorder_waiting ? (

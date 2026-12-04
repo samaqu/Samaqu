@@ -4,6 +4,7 @@ import { trackShipment } from "@/lib/jnt/track";
 import { applyTrackingToOrder } from "@/lib/jnt/tracking-sync";
 import { applyTrackingToReturn } from "@/lib/jnt/return-tracking";
 import { isCustomCourier } from "@/lib/custom-courier";
+import { runPreorderReminder } from "@/lib/preorder-reminder";
 
 /**
  * Sinkronkan status pengiriman & pesanan dengan tracking J&T.
@@ -115,7 +116,14 @@ export async function GET(request: NextRequest) {
     console.error("[SYNC-TRACKING] Blok retur gagal:", e);
   }
 
+  // Menumpang jadwal tiap jam ini; fungsi sendiri membatasi satu pesan per hari.
+  const preorderReminder = await runPreorderReminder().catch((e) => {
+    console.error("[SYNC-TRACKING] Pengingat pre-order gagal:", e);
+    return "error";
+  });
+
   return NextResponse.json({
+    preorderReminder,
     checked,
     shipped,
     completed,

@@ -20,6 +20,7 @@ import { base44 } from "@/lib/ops-api";
 import { SALE_BASIS_NOTE, SALE_STATUSES, orderRevenue, saleCount } from "@/lib/transaksi";
 import { matchesStage } from "@/lib/order-flow";
 import { isGosend } from "@/lib/gosend";
+import PreorderReminderCard from "@/components/ops/transaksi/PreorderReminderCard";
 import { countByStage, stageCounts, stageTabsWithCounts } from "@/lib/order-shared";
 import DateFilter from "@/components/ops/leads/DateFilter";
 import ConfirmDeleteModal from "@/components/ops/ConfirmDeleteModal";
@@ -586,6 +587,8 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                 <i>Termasuk yang dibatalkan</i>
               </div>
             </section>
+
+            <PreorderReminderCard />
 
             {/* Ringkasan kebutuhan barang: apa yang harus datang supaya PO bisa diproses. Baca-saja. */}
             {(poSummary?.demand || []).length > 0 ? (

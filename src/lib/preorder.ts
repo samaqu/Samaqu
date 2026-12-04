@@ -339,3 +339,16 @@ export function preorderReadyLinesUnchanged(oldLines: ReadyLineKey[], newLines: 
   if (a.length !== b.length) return false;
   return a.every((value, index) => value === b[index]);
 }
+
+/** Selisih hari (tanggal WIB) menuju deadline: 0 = hari ini, negatif = terlambat. */
+export function daysToDeadline(deadline: string, now: Date = new Date()): number {
+  const today = new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+  return Math.round((Date.parse(`${deadline.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+}
+
+export function deadlineText(days: number): string {
+  return days > 0 ? `Sisa ${days} hari` : days === 0 ? "Hari ini" : `Terlambat ${-days} hari`;
+}
+
+/** Hari pengingat tim produksi: H-3, H-1, hari H, lalu tiap hari selama terlambat. */
+export const isReminderDay = (days: number) => days === 3 || days === 1 || days <= 0;
