@@ -42,6 +42,43 @@ function formatDeadlineID(value) {
   return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+function KurangBayarBox({ order, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const due = Number(order.extra_balance_due) || 0;
+  if (due <= 0) return null;
+
+  async function lunas() {
+    if (!window.confirm(`Kekurangan Rp ${formatRupiah(due)} sudah diterima?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch("/api/ops/transaksi", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` },
+        body: JSON.stringify({ order_number: order.order_number, action: "settle_extra" }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Gagal menyimpan");
+      onDone?.({ extra_balance_due: 0 });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "12px 14px", margin: "0 0 10px", borderRadius: 14, border: "2px solid #b91c1c", background: "#fff", color: "#0f172a" }}>
+      <b style={{ fontSize: 15, color: "#b91c1c" }}>Kurang bayar Rp {formatRupiah(due)}</b>
+      <button type="button" disabled={busy} onClick={lunas} style={{ padding: "7px 14px", borderRadius: 999, background: "#0f172a", color: "#fff", fontSize: 12, fontWeight: 800 }}>
+        {busy ? "Menyimpan…" : "Tandai lunas"}
+      </button>
+      {error ? <span style={{ width: "100%", fontSize: 12, color: "#b91c1c" }}>{error}</span> : null}
+    </div>
+  );
+}
+
 function DeadlineBox({ order }) {
   if (!order.is_preorder || !order.preorder_deadline) return null;
   const waiting = order.preorder_waiting;
@@ -590,6 +627,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
             ) : null
           }
         >
+          <KurangBayarBox key={order.order_number} order={order} onDone={onResiCreated} />
           <DeadlineBox order={order} />
           {/* Blok reseller — hanya untuk pesanan ber-reseller_id (EP-/RSL-). */}
           {order.reseller_id ? <ResellerOrderBlock order={order} resellerHref={resellerHref} /> : null}
@@ -672,6 +710,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
               {/* Blok reseller — hanya untuk pesanan ber-reseller_id (EP-/RSL-). */}
               {order.reseller_id ? <ResellerOrderBlock order={order} resellerHref={resellerHref} /> : null}
 
+              <KurangBayarBox key={order.order_number} order={order} onDone={onResiCreated} />
               <DeadlineBox order={order} />
 
               {/* Pre-order yang menunggu stok: status diatur lewat menu Pre-Order, bukan chip di sini. */}

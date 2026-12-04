@@ -962,6 +962,11 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                       </td>
                       <td data-label="Status">
                         <span className={`bd s-${PANEL_STATUS_COLOR[order.status] || "batal"}`}>{order.status_label}</span>
+                        {order.extra_balance_due > 0 ? (
+                          <small className="pack-todo" style={{ display: "block", marginTop: 2, color: "#b91c1c", fontWeight: 800 }}>
+                            Kurang bayar Rp {formatRupiah(order.extra_balance_due)}
+                          </small>
+                        ) : null}
                         {/* PO ber-DP: sisa tagihan terlihat langsung di baris (tanpa buka detail). */}
                         {order.dp_pending ? (
                           <small data-testid="po-balance" className="pack-todo" style={{ display: "block", marginTop: 2 }}>

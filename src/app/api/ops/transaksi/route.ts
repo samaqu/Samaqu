@@ -654,6 +654,11 @@ export async function GET(req: NextRequest) {
   const { data: waRows } = await admin.from("orders").select("id, created_notify_status").in("id", orderIds);
   for (const row of (waRows || []) as any[]) waStatus.set(String(row.id), String(row.created_notify_status || ""));
 
+  // Kurang bayar sesudah ubah item pesanan website; null = kolomnya belum ada.
+  const extraDue = new Map<string, number>();
+  const { data: dueRows } = await admin.from("orders").select("id, extra_balance_due").in("id", orderIds);
+  for (const row of (dueRows || []) as any[]) extraDue.set(String(row.id), Number(row.extra_balance_due) || 0);
+
   const editedAfterResi = new Map<string, boolean>();
   let editReady = true;
   try {
@@ -833,6 +838,7 @@ export async function GET(req: NextRequest) {
       payment_status: order.payment_status || (status === "pending" ? "unpaid" : "paid"),
       paid_at: order.paid_at || null,
       notes: order.shipping_notes || "",
+      extra_balance_due: extraDue.get(String(order.id)) ?? null,
       created_notify_status: waStatus.get(String(order.id)) || "",
       shipping_address: order.shipping_address || "",
       shipping_city: order.shipping_city || "",
@@ -1367,6 +1373,14 @@ export async function PATCH(req: NextRequest) {
       });
     }
 
+    // Customer sudah mentransfer kekurangan hasil ubah item.
+    if (action === "settle_extra") {
+      const { error: settleError } = await admin.from("orders").update({ extra_balance_due: 0 }).eq("id", order.id);
+      if (settleError) return NextResponse.json({ error: settleError.message }, { status: 500 });
+      console.log("[OPS] kurang bayar dilunasi:", order.order_number, (await opsIdentity(req))?.email);
+      return NextResponse.json({ order_number: order.order_number, extra_balance_due: 0 });
+    }
+
     if (action !== "update") return bad("Aksi tidak dikenal");
 
     const guard = orderEditGuard(order);
@@ -1619,8 +1633,13 @@ export async function PATCH(req: NextRequest) {
     }
     total = Math.round(total);
 
-    // Website & Open Order: total tidak boleh berubah, supaya invoice/payment tidak perlu disentuh.
-    if (group !== "manual" && total !== Math.round(Number(order.total) || 0)) {
+    // Website: boleh lebih mahal (selisih dicatat fungsi DB sebagai kurang bayar), tidak boleh di bawah
+    // yang sudah dibayar. Open Order: total tidak boleh berubah, supaya invoice/payment tidak disentuh.
+    const { data: dueRow } = group === "website"
+      ? await admin.from("orders").select("extra_balance_due").eq("id", order.id).maybeSingle()
+      : { data: null };
+    const websiteOk = dueRow != null && total >= Math.round(Number(order.total) || 0) - (Number(dueRow.extra_balance_due) || 0);
+    if (group !== "manual" && !websiteOk && total !== Math.round(Number(order.total) || 0)) {
       return bad(
         `Total berubah (Rp ${Math.round(Number(order.total) || 0).toLocaleString("id-ID")} → Rp ${total.toLocaleString("id-ID")}). ` +
           "Untuk pesanan website/Open Order, gunakan batal lalu buat order baru.",

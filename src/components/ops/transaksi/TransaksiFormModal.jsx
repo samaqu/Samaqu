@@ -1192,7 +1192,11 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
       initialData?.source_key === "promo_fch");
   const lockedSourceLabel = managedSource ? initialData?.source_label || "Website" : "";
   const oldWeight = Number(initialData?.weight) || 0;
-  const totalChanged = managedSource && Math.round(total) !== Math.round(originalTotal);
+  // Website: boleh lebih mahal (jadi kurang bayar), asal tidak di bawah yang sudah dibayar.
+  const websiteDue = initialData?.source_key === "website" ? initialData?.extra_balance_due : null;
+  const totalDiff = Math.round(total) - Math.round(originalTotal);
+  const kurangBayar = managedSource && websiteDue != null && totalDiff + websiteDue > 0 ? totalDiff + websiteDue : 0;
+  const totalChanged = managedSource && (websiteDue != null ? totalDiff + websiteDue < 0 : totalDiff !== 0);
   // PO yang menunggu stok belum punya resi, jadi server TIDAK membatasi berat (PATCH: `isPoEdit`).
   // Form harus sama dengan server; flag-nya dari GET (`isPreorderWaiting`), sama seperti dataset stok.
   const poWaiting = isEdit && initialData?.preorder_waiting === true;
@@ -4744,7 +4748,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                         </span>
                       ) : (
                         <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#e9f7ef", color: "#1f6f45" }}>
-                          Total pas
+                          {kurangBayar ? `Kurang bayar Rp ${formatRupiah(kurangBayar)}` : "Total pas"}
                         </span>
                       )}
                     </div>
@@ -4777,6 +4781,11 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                   </div>
                 </div>
 
+                {kurangBayar && !editBlockedReason ? (
+                  <p className="mt-3 text-[11.5px] font-semibold leading-relaxed" style={{ color: "#b02a5b" }}>
+                    Customer perlu transfer Rp {formatRupiah(kurangBayar)}. Pesanan ditandai sampai dilunasi.
+                  </p>
+                ) : null}
                 {editBlockedReason ? (
                   <div
                     className="mt-3 rounded-[14px] px-3.5 py-2.5"
