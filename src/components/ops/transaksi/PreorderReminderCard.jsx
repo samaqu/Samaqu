@@ -21,6 +21,7 @@ export default function PreorderReminderCard() {
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     api("GET")
@@ -43,6 +44,7 @@ export default function PreorderReminderCard() {
         const s = await api("POST", { action: "save", enabled: form.enabled, numbers: form.numbers });
         setForm(s);
         setSaved(s.numbers);
+        setEditing(false);
         setMsg("Tersimpan.");
       }
     } catch (e) {
@@ -52,7 +54,8 @@ export default function PreorderReminderCard() {
     }
   }
 
-  const btn = "rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50";
+  const btn = "rounded-xl px-5 py-2.5 text-sm font-bold transition hover:opacity-90 active:scale-95 disabled:opacity-50";
+  const terkunci = Boolean(saved) && !editing; // sudah tersimpan: tampil ringkas, ubah lewat tombol Edit
   return (
     <details className="mb-3 rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 dark:border-slate-800 dark:bg-[#1a1d28] dark:text-white">
       <summary className="cursor-pointer text-sm font-black">
@@ -71,24 +74,55 @@ export default function PreorderReminderCard() {
       ) : null}
       {form ? (
         <>
-          <label className="mt-3 block text-xs font-bold">
-            Nomor WA tim produksi (pisahkan dengan koma)
-            <input
-              value={form.numbers}
-              inputMode="tel"
-              onChange={(e) => setForm({ ...form, numbers: e.target.value })}
-              placeholder="0812xxxx, 0857xxxx"
-              className="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"
-            />
-          </label>
-          <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
-            Nyalakan pengingat
-          </label>
+          {terkunci ? (
+            <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Nomor tim produksi</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {saved.split(",").map((n) => (
+                  <span key={n} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold tabular-nums dark:border-slate-700 dark:bg-slate-800">
+                    +{n}
+                  </span>
+                ))}
+              </div>
+              <p className={`mt-2 text-xs font-bold ${form.enabled ? "text-emerald-600" : "text-slate-500"}`}>
+                {form.enabled ? "● Pengingat menyala" : "○ Pengingat mati"}
+              </p>
+            </div>
+          ) : (
+            <>
+              <label className="mt-3 block text-xs font-bold">
+                Nomor WA tim produksi (pisahkan dengan koma)
+                <input
+                  value={form.numbers}
+                  inputMode="tel"
+                  onChange={(e) => setForm({ ...form, numbers: e.target.value })}
+                  placeholder="0812xxxx, 0857xxxx"
+                  className="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"
+                />
+              </label>
+              <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+                Nyalakan pengingat
+              </label>
+            </>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={busy || !form.ready} onClick={() => run("save")} className={`${btn} bg-slate-900 text-white dark:bg-white dark:text-slate-900`}>
-              Simpan
-            </button>
+            {terkunci ? (
+              <button type="button" onClick={() => { setEditing(true); setMsg(""); }} className={`${btn} bg-slate-900 text-white dark:bg-white dark:text-slate-900`}>
+                ✎ Edit
+              </button>
+            ) : (
+              <>
+                <button type="button" disabled={busy || !form.ready} onClick={() => run("save")} className={`${btn} bg-slate-900 text-white dark:bg-white dark:text-slate-900`}>
+                  {busy ? "Menyimpan…" : "Simpan"}
+                </button>
+                {editing ? (
+                  <button type="button" disabled={busy} onClick={() => { setEditing(false); setForm({ ...form, numbers: saved }); api("GET").then(setForm).catch((e) => setMsg(e.message)); }} className={`${btn} border border-slate-200 dark:border-slate-700`}>
+                    Batal
+                  </button>
+                ) : null}
+              </>
+            )}
             <button type="button" disabled={busy || !saved} onClick={() => run("test")} className={`${btn} border border-slate-200 dark:border-slate-700`}>
               Tes kirim
             </button>
