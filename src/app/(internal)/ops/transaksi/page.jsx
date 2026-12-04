@@ -20,6 +20,7 @@ import { base44 } from "@/lib/ops-api";
 import { SALE_BASIS_NOTE, SALE_STATUSES, orderRevenue, saleCount } from "@/lib/transaksi";
 import { matchesStage } from "@/lib/order-flow";
 import { isGosend } from "@/lib/gosend";
+import { daysToDeadline, deadlineText } from "@/lib/preorder";
 import PreorderReminderCard from "@/components/ops/transaksi/PreorderReminderCard";
 import { countByStage, stageCounts, stageTabsWithCounts } from "@/lib/order-shared";
 import DateFilter from "@/components/ops/leads/DateFilter";
@@ -40,6 +41,23 @@ import "@/app/(internal)/ops/ops-transaksi.css";
 const digits = (value) => String(value ?? "").replace(/\D/g, "");
 /** Bandingkan nomor HP tanpa peduli 08… / 628… / 8…. */
 const phoneKey = (value) => digits(value).replace(/^0+/, "").replace(/^62/, "");
+
+/** Menu Pre-Order: deadline produksi + sisa hari; merah = terlambat, oranye = hari ini/besok. */
+function DeadlineCell({ value }) {
+  if (!value) return <span className="resi-empty">Belum diisi</span>;
+  const days = daysToDeadline(value);
+  const [bg, fg] = days < 0 ? ["#fee2e2", "#b91c1c"] : days <= 1 ? ["#ffedd5", "#c2410c"] : ["#f3e8ff", "#6d28d9"];
+  return (
+    <>
+      <span style={{ display: "block", fontWeight: 700 }}>
+        {new Date(`${value}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
+      </span>
+      <span style={{ display: "inline-block", marginTop: 4, padding: "2px 9px", borderRadius: 999, background: bg, color: fg, fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}>
+        {deadlineText(days)}
+      </span>
+    </>
+  );
+}
 
 export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   // `variant="panel"` merender tampilan ala mockup (panel admin). Default "ops" = tak berubah.
@@ -856,7 +874,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                   <th>Pelanggan</th>
                   <th>Produk</th>
                   <th style={{ textAlign: "right" }}>Total</th>
-                  <th>No. Resi</th>
+                  <th>{!isPoPage ? "No. Resi" : poFilter === "menunggu" ? "Deadline" : "Deadline / Resi"}</th>
                   <th>Status</th>
                   <th className="chev" />
                 </tr>
@@ -872,7 +890,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                         <span className="id">{order.order_number}</span>
                         {/* Lencana di BARISNYA SENDIRI: kolom ini dipaksa satu baris, jadi lencana di samping
                             nomor pesanan melebarkan kolom dan memunculkan scroll mendatar. */}
-                        {order.is_preorder ? (
+                        {order.is_preorder && !isPoPage ? (
                           <em
                             data-testid="po-badge"
                             style={{ display: "block", width: "fit-content", marginTop: 2, fontStyle: "normal", fontSize: 10, fontWeight: 800, color: "#7e22ce", background: "#f3e8ff", borderRadius: 6, padding: "1px 6px" }}
@@ -901,7 +919,11 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                           {SOURCE_STYLES[order.source_key]?.label || order.source_label}
                         </small>
                       </td>
-                      <td data-label="No. Resi">
+                      <td data-label={isPoPage && order.preorder_waiting ? "Deadline" : "No. Resi"}>
+                        {isPoPage && order.preorder_waiting ? (
+                          <DeadlineCell value={order.preorder_deadline} />
+                        ) : (
+                          <>
                         {order.awb_no ? (
                           <span
                             className={`resi-no${order.status === "dibatalkan" ? " resi-void" : ""}`}
@@ -935,6 +957,8 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             </small>
                           )
                         ) : null}
+                          </>
+                        )}
                       </td>
                       <td data-label="Status">
                         <span className={`bd s-${PANEL_STATUS_COLOR[order.status] || "batal"}`}>{order.status_label}</span>
@@ -979,7 +1003,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                               readyMutation.mutate(order);
                             }}
                           >
-                            Stok ready
+                            ✓ Stok ready
                           </button>
                         ) : null}
                       </td>
