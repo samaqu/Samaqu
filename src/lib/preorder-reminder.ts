@@ -57,9 +57,9 @@ async function waitingOrders(): Promise<ReminderOrder[]> {
 }
 
 async function send(numbers: string, message: string): Promise<boolean> {
-  const { admin, customer } = await getFonnteConfigs();
+  const { customer } = await getFonnteConfigs(); // device customer: token admin = nomor yang bisa jadi penerima
   const targets = parseNumbers(numbers).join(",");
-  return Boolean(targets) && sendFonnteMessage(admin.token || customer.token, targets, message);
+  return Boolean(targets) && customer.enabled && sendFonnteMessage(customer.token, targets, message);
 }
 
 /** Tombol "Tes kirim": semua PO yang menunggu stok, tanpa melihat jadwal. */
