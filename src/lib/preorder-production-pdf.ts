@@ -148,24 +148,24 @@ function drawDeadlineHero(ctx: Ctx, order: ProductionPdfOrder, now: Date) {
 
   // — kiri: tanggal pesanan masuk —
   rrect(page, { x: MARGIN, y, w: wL, h, r: 12, fill: SOFT, border: LINE });
-  text(page, ctx.regular, "TGL PESANAN MASUK", { x: MARGIN + 14, y: y + h - 22, size: 7.4, color: SUB });
+  text(page, ctx.regular, "TGL PESANAN MASUK", { x: MARGIN + 14, y: y + h - 22, size: 9, color: SUB });
   text(page, ctx.bold, tanggalID(wibDateOf(order.created_at)), {
     x: MARGIN + 14,
     y: y + h - 44,
     size: fitSize(ctx.bold, tanggalID(wibDateOf(order.created_at)), wL - 28, 17, 11),
     color: INK,
   });
-  text(page, ctx.regular, "Saat PO dicatat admin", { x: MARGIN + 14, y: y + 12, size: 7.2, color: FAINT });
+  text(page, ctx.regular, "Saat PO dicatat admin", { x: MARGIN + 14, y: y + 12, size: 8.5, color: FAINT });
 
   // — kanan: deadline, menonjol (orange) + badge H- —
   const xR = MARGIN + wL + gap;
   rrect(page, { x: xR, y, w: wR, h, r: 12, fill: ORANGE });
-  text(page, ctx.bold, "DEADLINE PRODUKSI", { x: xR + 14, y: y + h - 22, size: 7.4, color: "#ffedd5" });
+  text(page, ctx.bold, "DEADLINE PRODUKSI", { x: xR + 14, y: y + h - 22, size: 9, color: "#ffedd5" });
   const deadlineLabel = tanggalID(order.preorder_deadline);
   text(page, ctx.bold, deadlineLabel, {
     x: xR + 14,
-    y: y + h - 46,
-    size: fitSize(ctx.bold, deadlineLabel, wR - 28 - 90, 19, 12),
+    y: y + h - 49,
+    size: fitSize(ctx.bold, deadlineLabel, wR - 28, 19, 12),
     color: "#ffffff",
   });
 
@@ -173,32 +173,14 @@ function drawDeadlineHero(ctx: Ctx, order: ProductionPdfOrder, now: Date) {
   const badgeFill = badge.tone === "late" ? "#7f1d1d" : badge.tone === "today" ? "#ffffff" : "#ffffff";
   const badgeInk = badge.tone === "late" ? "#ffffff" : badge.tone === "today" ? "#c2410c" : ORANGE;
   const bw = ctx.bold.widthOfTextAtSize(badge.label, 9) + 18;
-  rrect(page, { x: xR + wR - 14 - bw, y: y + h - 34, w: bw, h: 20, r: 10, fill: badgeFill });
-  textCenter(page, ctx.bold, badge.label, { center: xR + wR - 14 - bw / 2, y: y + h - 27.5, size: 9, color: badgeInk });
-  text(page, ctx.regular, "Barang harus siap sebelum tanggal ini", { x: xR + 14, y: y + 12, size: 7.2, color: "#ffedd5" });
+  rrect(page, { x: xR + wR - 14 - bw, y: y + h - 28, w: bw, h: 20, r: 10, fill: badgeFill });
+  textCenter(page, ctx.bold, badge.label, { center: xR + wR - 14 - bw / 2, y: y + h - 21.5, size: 9, color: badgeInk });
+  text(page, ctx.regular, "Barang harus siap sebelum tanggal ini", { x: xR + 14, y: y + 12, size: 8.5, color: "#ffedd5" });
 
   ctx.y = y;
 }
 
-/** Kotak catatan pesanan di bawah kartu tanggal; tidak digambar kalau catatan kosong. */
-function drawOrderNotes(ctx: Ctx, notes: string | null | undefined) {
-  const value = clean(notes);
-  if (!value) return;
-  const size = 9.5;
-  const lineH = 13;
-  const maxLines = 8; // shortcut: catatan lebih panjang dipotong di PDF, selengkapnya ada di detail pesanan
-  const innerW = CW - 28;
-  let lines = wrap(value, ctx.regular, size, innerW);
-  if (lines.length > maxLines) lines = [...lines.slice(0, maxLines - 1), ellipsize(ctx.regular, `${lines[maxLines - 1]} …`, size, innerW)];
-  const h = 34 + lines.length * lineH;
-  ctx.y -= 14;
-  const y = ctx.y - h;
-  rrect(ctx.page, { x: MARGIN, y, w: CW, h, r: 10, fill: "#fff7ed", border: "#fdba74" });
-  text(ctx.page, ctx.bold, "CATATAN PESANAN", { x: MARGIN + 14, y: y + h - 19, size: 7.6, color: "#c2410c" });
-  lines.forEach((line, i) => text(ctx.page, ctx.regular, line, { x: MARGIN + 14, y: y + h - 36 - i * lineH, size, color: INK }));
-  ctx.y = y;
-}
-
+const ROW_H = 30;
 const NAME_W = 150;
 const KAIN_W = 86;
 const SERIES_W = 110;
@@ -215,11 +197,11 @@ function tableCols() {
 function drawTableHeader(ctx: Ctx) {
   const page = ctx.page;
   const cols = tableCols();
-  const h = 24;
+  const h = 26;
   const y = ctx.y - h;
   rrect(page, { x: MARGIN, y, w: CW, h, r: 8, fill: NAVY });
   const base = y + h / 2 - 3;
-  const o = { size: 8, color: "#e2e8f0" };
+  const o = { size: 9.5, color: "#e2e8f0" };
   text(page, ctx.bold, "KAIN", { x: cols.kain + 10, y: base, ...o });
   text(page, ctx.bold, "PRODUK", { x: cols.produk + 10, y: base, ...o });
   text(page, ctx.bold, "SERIES", { x: cols.series + 10, y: base, ...o });
@@ -239,24 +221,24 @@ function ellipsize(font: { widthOfTextAtSize: (v: string, s: number) => number }
 function drawTableRow(ctx: Ctx, row: ProductionRow, index: number) {
   const page = ctx.page;
   const cols = tableCols();
-  const rowH = 24;
+  const rowH = ROW_H;
   const y = ctx.y - rowH;
   if (index % 2 === 1) rrect(page, { x: MARGIN, y, w: CW, h: rowH, fill: "#fafbfc" });
   const base = y + rowH / 2 - 3.4;
-  text(page, ctx.regular, ellipsize(ctx.regular, row.kain, 9.5, KAIN_W - 18), { x: cols.kain + 10, y: base, size: 9.5, color: TEXT });
-  text(page, ctx.bold, ellipsize(ctx.bold, row.produk, 9.5, NAME_W - 18), { x: cols.produk + 10, y: base, size: 9.5, color: INK });
-  text(page, ctx.regular, ellipsize(ctx.regular, row.series, 9.5, SERIES_W - 18), { x: cols.series + 10, y: base, size: 9.5, color: TEXT });
+  text(page, ctx.regular, ellipsize(ctx.regular, row.kain, 11.5, KAIN_W - 18), { x: cols.kain + 10, y: base, size: 11.5, color: TEXT });
+  text(page, ctx.bold, ellipsize(ctx.bold, row.produk, 11.5, NAME_W - 18), { x: cols.produk + 10, y: base, size: 11.5, color: INK });
+  text(page, ctx.regular, ellipsize(ctx.regular, row.series, 11.5, SERIES_W - 18), { x: cols.series + 10, y: base, size: 11.5, color: TEXT });
 
-  const sizePillW = Math.max(36, ctx.bold.widthOfTextAtSize(row.ukuran, 8.5) + 16);
+  const sizePillW = Math.max(40, ctx.bold.widthOfTextAtSize(row.ukuran, 10) + 18);
   rrect(page, { x: cols.ukuran + 10, y: y + rowH / 2 - 9, w: sizePillW, h: 18, r: 9, fill: "#e0f2fe" });
-  textCenter(page, ctx.bold, row.ukuran, { center: cols.ukuran + 10 + sizePillW / 2, y: base + 0.3, size: 8.5, color: "#0369a1" });
+  textCenter(page, ctx.bold, row.ukuran, { center: cols.ukuran + 10 + sizePillW / 2, y: base + 0.3, size: 10, color: "#0369a1" });
 
-  textRight(page, ctx.bold, nfmt(row.qty), { right: cols.qtyRight, y: base, size: 10.5, color: INK });
+  textRight(page, ctx.bold, nfmt(row.qty), { right: cols.qtyRight, y: base, size: 12.5, color: INK });
   ctx.y = y;
   hline(page, ctx.y, MARGIN, MARGIN + CW, "#f1f5f9", 0.6);
 }
 
-function newPage(ctx: Ctx, order: ProductionPdfOrder, generatedAt: string) {
+function newPage(ctx: Ctx, order: ProductionPdfOrder, generatedAt: string, withTable = true) {
   ctx.page = ctx.doc.addPage([PAGE_W, PAGE_H]);
   drawBand(ctx.page, ctx.regular, ctx.bold, {
     title: "PO Produksi (lanjutan)",
@@ -264,7 +246,27 @@ function newPage(ctx: Ctx, order: ProductionPdfOrder, generatedAt: string) {
     generatedAt,
   });
   ctx.y = PAGE_H - 96 - 22;
-  drawTableHeader(ctx);
+  if (withTable) drawTableHeader(ctx);
+}
+
+/** Kotak catatan pesanan, besar, di bawah tabel; tidak digambar kalau catatan kosong. */
+function drawOrderNotes(ctx: Ctx, order: ProductionPdfOrder, generatedAt: string) {
+  const value = clean(order.notes);
+  if (!value) return;
+  const size = 14;
+  const lineH = 20;
+  const maxLines = 15; // shortcut: catatan lebih panjang dipotong di PDF, selengkapnya ada di detail pesanan
+  const innerW = CW - 32;
+  let lines = wrap(value, ctx.bold, size, innerW);
+  if (lines.length > maxLines) lines = [...lines.slice(0, maxLines - 1), ellipsize(ctx.bold, `${lines[maxLines - 1]} …`, size, innerW)];
+  const h = 46 + lines.length * lineH;
+  ctx.y -= 18;
+  if (ctx.y - h < FOOTER_TOP) newPage(ctx, order, generatedAt, false);
+  const y = ctx.y - h;
+  rrect(ctx.page, { x: MARGIN, y, w: CW, h, r: 10, fill: "#fff7ed", border: "#fdba74" });
+  text(ctx.page, ctx.bold, "CATATAN PESANAN", { x: MARGIN + 16, y: y + h - 24, size: 11, color: "#c2410c" });
+  lines.forEach((line, i) => text(ctx.page, ctx.bold, line, { x: MARGIN + 16, y: y + h - 48 - i * lineH, size, color: INK }));
+  ctx.y = y;
 }
 
 /* ────────────────────────────── perakit ────────────────────────────── */
@@ -299,7 +301,6 @@ export async function buildPreorderProductionPdf(input: ProductionPdfInput): Pro
 
   drawOrderMeta(ctx, input);
   drawDeadlineHero(ctx, input, now);
-  drawOrderNotes(ctx, input.notes);
 
   ctx.y -= 22;
   sectionTitle(ctx, "Daftar produksi", `${nfmt(rows.length)} item · ${nfmt(totalQty)} pcs`);
@@ -310,7 +311,7 @@ export async function buildPreorderProductionPdf(input: ProductionPdfInput): Pro
   } else {
     drawTableHeader(ctx);
     rows.forEach((row, index) => {
-      if (ctx.y - 24 < FOOTER_TOP) newPage(ctx, input, generatedAt);
+      if (ctx.y - ROW_H < FOOTER_TOP) newPage(ctx, input, generatedAt);
       drawTableRow(ctx, row, index);
     });
 
@@ -320,18 +321,20 @@ export async function buildPreorderProductionPdf(input: ProductionPdfInput): Pro
     const ty = ctx.y - totalH;
     rrect(ctx.page, { x: MARGIN, y: ty, w: CW, h: totalH, r: 8, fill: GREEN_SOFT });
     const tbase = ty + totalH / 2 - 3.4;
-    text(ctx.page, ctx.bold, "Total yang harus diproduksi", { x: MARGIN + 10, y: tbase, size: 9.5, color: GREEN });
-    textRight(ctx.page, ctx.bold, `${nfmt(totalQty)} pcs`, { right: MARGIN + CW - 6, y: tbase, size: 11, color: GREEN });
+    text(ctx.page, ctx.bold, "Total yang harus diproduksi", { x: MARGIN + 10, y: tbase, size: 11.5, color: GREEN });
+    textRight(ctx.page, ctx.bold, `${nfmt(totalQty)} pcs`, { right: MARGIN + CW - 6, y: tbase, size: 13, color: GREEN });
     ctx.y = ty;
   }
 
-  ctx.y -= 14;
-  if (ctx.y - 30 > FOOTER_TOP) {
+  drawOrderNotes(ctx, input, generatedAt);
+
+  ctx.y -= 16;
+  if (ctx.y > FOOTER_TOP) {
     text(ctx.page, regular, "Cocokkan kain, series, dan ukuran sebelum mulai produksi. Hubungi admin kalau ada yang tidak sesuai.", {
       x: MARGIN,
       y: ctx.y,
-      size: 7.8,
-      color: FAINT,
+      size: 9,
+      color: SUB,
     });
   }
 
