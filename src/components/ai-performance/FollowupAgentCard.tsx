@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, Copy, Loader2, MessageCircle, Save, Send, Sparkles, Users } from "lucide-react";
+import ConfirmDialog from "@/components/ops/ConfirmDialog";
 import { authToken, opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { LOST_REASONS, OUTCOMES, defaultFirstFollowup, fmtWibDateTime, waLink } from "@/lib/ops-followup";
 
@@ -47,6 +48,7 @@ async function call(path: string, body: unknown, method = "POST") {
 function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const [draft, setDraft] = useState(item.draft?.text || "");
   const [busy, setBusy] = useState("");
+  const [confirmSend, setConfirmSend] = useState(false);
   const [msg, setMsg] = useState("");
   const [outcome, setOutcome] = useState("");
   const [lost, setLost] = useState<string>(LOST_REASONS[0]);
@@ -74,7 +76,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
     });
 
   const send = () => {
-    if (!window.confirm(`Kirim dari nomor toko ke ${item.kontak}?\n\n${draft}`)) return;
+    setConfirmSend(false);
     void run("kirim", async () => {
       await call("/api/ops/ai-performance/followup", { leadId: item.id, action: "send", message: draft });
       onChanged();
@@ -142,8 +144,19 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
           </p>
         ) : null}
 
+        <ConfirmDialog
+          open={confirmSend}
+          title={`Kirim ke ${item.kontak}?`}
+          message={`Dikirim dari nomor toko:
+
+${draft}`}
+          confirmLabel="Kirim sekarang"
+          onConfirm={send}
+          onCancel={() => setConfirmSend(false)}
+        />
+
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={!wa || !draft.trim() || !!busy || !!item.sent} onClick={send} className={`${btn} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
+          <button type="button" disabled={!wa || !draft.trim() || !!busy || !!item.sent} onClick={() => setConfirmSend(true)} className={`${btn} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
             {busy === "kirim" ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Kirim
           </button>
           <button type="button" onClick={makeDraft} disabled={!!busy} className={`${btn} text-white hover:brightness-110`} style={{ background: "#25506b" }}>

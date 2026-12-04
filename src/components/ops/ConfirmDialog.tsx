@@ -66,7 +66,7 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, canc
             {title}
           </b>
         </div>
-        <p id="confirm-dialog-message" style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#4b5563" }}>
+        <p id="confirm-dialog-message" style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#4b5563", whiteSpace: "pre-line", maxHeight: "50vh", overflowY: "auto" }}>
           {message}
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
