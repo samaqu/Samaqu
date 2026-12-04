@@ -19,6 +19,7 @@ import { supabase } from "@/lib/supabase";
 import { base44 } from "@/lib/ops-api";
 import { SALE_BASIS_NOTE, SALE_STATUSES, orderRevenue, saleCount } from "@/lib/transaksi";
 import { matchesStage } from "@/lib/order-flow";
+import { isGosend } from "@/lib/gosend";
 import { countByStage, stageCounts, stageTabsWithCounts } from "@/lib/order-shared";
 import DateFilter from "@/components/ops/leads/DateFilter";
 import ConfirmDeleteModal from "@/components/ops/ConfirmDeleteModal";
@@ -908,6 +909,12 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             }
                           >
                             {order.awb_no}
+                          </span>
+                        ) : isGosend(order.shipping_method) ? (
+                          <span
+                            style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, background: "#00880f", color: "#fff", fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}
+                          >
+                            {order.shipping_method}
                           </span>
                         ) : (
                           <span className="resi-empty">–</span>
