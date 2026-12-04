@@ -5,9 +5,10 @@ const tone = (short) => (short > 0 ? "bg-red-100 text-red-700" : "bg-emerald-50 
 /** Kebutuhan barang PO: satu baris per produk, ukuran jadi kolom. HP: kartu (tanpa geser samping). */
 export default function PreorderDemandTable({ demand }) {
   const { sizes, rows } = groupDemand(demand);
-  const grid = { gridTemplateColumns: `minmax(0,2.4fr) repeat(${sizes.length}, minmax(0,1fr)) minmax(0,.9fr) minmax(0,.9fr)` };
+  const grid = { gridTemplateColumns: `minmax(0,2.4fr) repeat(${sizes.length}, minmax(0,1fr)) minmax(0,1fr) minmax(0,1fr)` };
   const totalNeed = rows.reduce((n, r) => n + r.total, 0);
   const totalShort = rows.reduce((n, r) => n + r.short, 0);
+  const center = "flex flex-col items-center justify-center py-2 leading-tight";
   const label = (row) => [row.series.join(", "), row.color === "default" ? "" : row.color].filter(Boolean).join(" · ");
 
   return (
@@ -20,32 +21,38 @@ export default function PreorderDemandTable({ demand }) {
       </div>
 
       <div className="hidden md:block">
-        <div className="grid gap-1 px-4 py-2 text-center text-[11px] font-black uppercase text-slate-500" style={grid}>
-          <span className="text-left">Produk</span>
-          {sizes.map((s) => <span key={s}>{s}</span>)}
-          <span>Total</span>
-          <span>Kurang</span>
+        <div className="grid divide-x divide-slate-200 bg-slate-50 text-center text-[11px] font-black uppercase tracking-wider text-slate-500 dark:divide-slate-800 dark:bg-slate-900" style={grid}>
+          <span className="px-4 py-2.5 text-left">Produk</span>
+          {sizes.map((s) => <span key={s} className="py-2.5">{s}</span>)}
+          <span className="py-2.5">Total</span>
+          <span className="py-2.5">Kurang</span>
         </div>
         {rows.map((row) => (
-          <div key={row.key} className="grid items-center gap-1 border-t border-slate-100 px-4 py-2 text-center dark:border-slate-800" style={grid}>
-            <span className="min-w-0 text-left">
-              <b className="block text-sm">{row.name}</b>
-              <span className="block text-[11px] text-slate-500">{label(row)}</span>
+          <div key={row.key} className="grid items-stretch divide-x divide-slate-200 border-t border-slate-200 text-center dark:divide-slate-800 dark:border-slate-800" style={grid}>
+            <span className="min-w-0 px-4 py-2 text-left">
+              <b className="block truncate text-[13px]">{row.name}</b>
+              <span className="block truncate text-[11px] text-slate-500">{label(row)}</span>
             </span>
             {sizes.map((s) => {
               const cell = row.cells.find((c) => c.size === s);
-              if (!cell) return <span key={s} className="text-slate-300">–</span>;
+              if (!cell) return <span key={s} />;
               return (
-                <span key={s} className={`rounded-lg py-1 text-sm font-black tabular-nums ${tone(cell.short)}`} title={`Butuh ${cell.need}, stok ${cell.stock}`}>
-                  {cell.need}
-                  <small className="block text-[10px] font-semibold">{cell.short ? `kurang ${cell.short}` : "cukup"}</small>
+                <span key={s} className={`${center} ${cell.short ? "bg-red-50 text-red-700 dark:bg-red-950/40" : ""}`} title={`Butuh ${cell.need}, stok ${cell.stock}`}>
+                  <b className="text-[15px] tabular-nums">{cell.need}</b>
+                  {cell.short ? <small className="text-[10px] font-bold">kurang {cell.short}</small> : null}
                 </span>
               );
             })}
-            <span className="text-base font-black tabular-nums">{row.total}</span>
-            <span className={`text-base font-black tabular-nums ${row.short ? "text-red-600" : "text-emerald-600"}`}>{row.short || "✓"}</span>
+            <span className={`${center} bg-slate-50 text-[15px] font-black tabular-nums dark:bg-slate-900`}>{row.total}</span>
+            <span className={`${center} text-[15px] font-black tabular-nums ${row.short ? "text-red-600" : "text-emerald-600"}`}>{row.short || "✓"}</span>
           </div>
         ))}
+        <div className="grid divide-x divide-slate-200 border-t-2 border-slate-300 bg-slate-50 text-center text-[13px] font-black tabular-nums dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900" style={grid}>
+          <span className="px-4 py-2.5 text-left">Total</span>
+          {sizes.map((s) => <span key={s} className="py-2.5">{rows.reduce((n, r) => n + (r.cells.find((c) => c.size === s)?.need || 0), 0)}</span>)}
+          <span className="py-2.5">{totalNeed}</span>
+          <span className={`py-2.5 ${totalShort ? "text-red-600" : "text-emerald-600"}`}>{totalShort || "✓"}</span>
+        </div>
       </div>
 
       <div className="md:hidden">
@@ -72,7 +79,7 @@ export default function PreorderDemandTable({ demand }) {
         ))}
       </div>
       <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500 dark:border-slate-800">
-        Angka = jumlah dibutuhkan. Series yang berbagi stok digabung. Barang yang sudah diambil dari stok tidak dihitung.
+        Angka = jumlah dibutuhkan, kotak merah = stok kurang. Series yang berbagi stok digabung. Barang yang sudah diambil dari stok tidak dihitung.
       </p>
     </div>
   );
