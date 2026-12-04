@@ -502,8 +502,13 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
           ekstra={
             /* Hanya dikirim kalau memang ada isinya — fragment kosong membuat kartu putih
                kosong menggantung di atas footer. */
-            order.items_edited_after_resi || order.notes || statusError || order.is_preorder || (editLockedReason && order.status !== "dibatalkan") ? (
+            order.created_notify_status || order.items_edited_after_resi || order.notes || statusError || order.is_preorder || (editLockedReason && order.status !== "dibatalkan") ? (
               <>
+                {order.created_notify_status ? (
+                  <p className={order.created_notify_status === "sent" ? "dp-catatan" : "dp-error"}>
+                    WA ke pembeli: <b>{order.created_notify_status === "sent" ? "Terkirim" : "Gagal terkirim"}</b>
+                  </p>
+                ) : null}
                 {order.is_preorder && order.preorder_dp_amount ? (
                   order.dp_pending ? (
                     <div className="dp-warning" role="status" data-testid="preorder-dp-info">
