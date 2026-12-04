@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail } from "@/lib/ops-auth";
 import { buildFollowupDraft } from "@/lib/followup-draft";
+import { getFonnteConfigs, normalizeWhatsappTarget, sendFonnteMessage } from "@/lib/fonnte";
 import { defaultFirstFollowup, isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
 
 /**
  * Follow-up jalur Agent (lead ber-PIC "Agent") — tampil di AI Performance, TIDAK di Follow-up admin.
  *
  * GET  → daftar lead Agent yang masih aktif + draf terakhir dari Agent.
+ * POST { leadId, action: "send", message } → kirim dari nomor toko dan catat siapa pengirimnya.
  * POST { leadId } → Agent menyusun DRAF pesan follow-up (tidak dikirim). Draf disimpan sebagai
  *                   baris `lead_activities` dengan action "agent_draft". Hasil follow-up dicatat
  *                   lewat /api/ops/followups (aksi "record") seperti biasa.
@@ -15,6 +17,9 @@ import { defaultFirstFollowup, isActiveTask, normalizeKontak, taskState } from "
 
 const AGENT_PIC = "Agent";
 const DRAFT_ACTION = "agent_draft";
+// Kiriman dari panel dicatat sebagai "open_wa" (hasil otomatis tetap jalan) dengan catatan berawalan ini.
+const SENT_PREFIX = "Terkirim lewat panel";
+const wibDate = (ms = Date.now()) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
 
 const NO_REPLY_AFTER_MS = 2 * 86400000;
 
@@ -82,6 +87,43 @@ async function syncAutoResults(admin: ReturnType<typeof getSupabaseAdmin>, leads
   }
 }
 
+/** Kiriman hari ini (WIB): per lead untuk kartu, per admin untuk ringkasan kepala staff. */
+async function sentToday(admin: ReturnType<typeof getSupabaseAdmin>) {
+  const since = new Date(`${wibDate()}T00:00:00+07:00`).toISOString();
+  const { data: acts } = await admin
+    .from("lead_activities")
+    .select("lead_id, actor, note, created_at")
+    .eq("action", "open_wa")
+    .like("note", `${SENT_PREFIX}%`)
+    .gte("created_at", since)
+    .limit(500);
+  const byLead = new Map<string, { by: string; at: string; edited: boolean }>();
+  if (!acts?.length) return { byLead, summary: [] };
+
+  const [{ data: staff }, { data: leads }] = await Promise.all([
+    admin.from("admins").select("email, display_name"),
+    admin.from("leads").select("id, kontak, status").in("id", acts.map((a) => a.lead_id)),
+  ]);
+  const names = new Map((staff || []).map((x: any) => [String(x.email || "").toLowerCase(), String(x.display_name || "")]));
+  const leadById = new Map((leads || []).map((l: any) => [l.id, l]));
+  const rows = new Map<string, { name: string; sent: number; replied: number; closing: number }>();
+  for (const a of acts) {
+    const name = names.get(String(a.actor).toLowerCase()) || String(a.actor).split("@")[0];
+    byLead.set(a.lead_id, { by: name, at: a.created_at, edited: String(a.note).startsWith(`${SENT_PREFIX} (diedit)`) });
+    const row = rows.get(name) || { name, sent: 0, replied: 0, closing: 0 };
+    row.sent += 1;
+    const lead: any = leadById.get(a.lead_id);
+    if (lead?.status === "closing") row.closing += 1;
+    const tail = normalizeKontak(lead?.kontak);
+    if (tail) {
+      const { count } = await admin.from("wa_inbox").select("id", { count: "exact", head: true }).eq("is_group", false).ilike("sender", `%${tail}`).gt("created_at", a.created_at);
+      if (count) row.replied += 1;
+    }
+    rows.set(name, row);
+  }
+  return { byLead, summary: [...rows.values()] };
+}
+
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
   const admin = getSupabaseAdmin();
@@ -123,7 +165,9 @@ export async function GET(req: NextRequest) {
       new Date(a.next_followup_at || 0).getTime() - new Date(b.next_followup_at || 0).getTime(),
   );
 
+  const sent = await sentToday(admin);
   const items = sorted.map((l) => ({
+    sent: sent.byLead.get(l.id) || null,
     id: l.id,
     kontak: l.kontak,
     produk: l.produk,
@@ -138,7 +182,7 @@ export async function GET(req: NextRequest) {
     hariIni: items.filter((i) => i.state === "hari_ini").length,
     adaDraf: items.filter((i) => i.draft).length,
   };
-  return NextResponse.json({ items, stats });
+  return NextResponse.json({ items, stats, sentSummary: sent.summary });
 }
 
 export async function POST(req: NextRequest) {
@@ -153,6 +197,40 @@ export async function POST(req: NextRequest) {
   const { data: lead } = await admin.from("leads").select("*").eq("id", leadId).maybeSingle();
   if (!lead || lead.pic !== AGENT_PIC) return NextResponse.json({ error: "Lead jalur Agent tidak ditemukan" }, { status: 404 });
   if (!isActiveTask(lead)) return NextResponse.json({ error: "Lead ini sudah tidak aktif di follow-up" }, { status: 400 });
+
+  // Kirim satu pesan ke satu lead dari nomor toko; maksimal sekali per hari per lead.
+  if (body?.action === "send") {
+    const message = String(body?.message || "").trim();
+    const digits = String(lead.kontak || "").replace(/\D/g, "");
+    if (!message || message.length > 2000) return NextResponse.json({ error: "Isi pesan kosong atau terlalu panjang" }, { status: 400 });
+    if (digits.length < 9 || /[a-z]/i.test(String(lead.kontak))) return NextResponse.json({ error: "Kontak lead ini bukan nomor WhatsApp" }, { status: 400 });
+    if (lead.do_not_contact) return NextResponse.json({ error: "Customer ini minta tidak dihubungi" }, { status: 400 });
+    const { customer } = await getFonnteConfigs();
+    if (!customer.enabled || !customer.token) return NextResponse.json({ error: "Fonnte customer belum aktif atau token kosong" }, { status: 503 });
+
+    const { data: last } = await admin.from("lead_activities").select("note").eq("lead_id", leadId).eq("action", DRAFT_ACTION).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const edited = Boolean(last?.note) && String(last?.note).trim() !== message;
+    // Dicatat SEBELUM kirim: request_id unik per lead per hari mencegah dua orang mengirim bersamaan.
+    const requestId = `kirim-${leadId}-${wibDate()}`;
+    const { error: logError } = await admin.from("lead_activities").insert({
+      lead_id: leadId,
+      actor,
+      action: "open_wa",
+      note: `${SENT_PREFIX}${edited ? " (diedit)" : ""}: ${message}`,
+      source: "office",
+      request_id: requestId,
+    });
+    if (logError) {
+      const dobel = logError.code === "23505";
+      return NextResponse.json({ error: dobel ? "Lead ini sudah dikirimi hari ini" : logError.message }, { status: dobel ? 409 : 500 });
+    }
+    if (!(await sendFonnteMessage(customer.token, normalizeWhatsappTarget(lead.kontak), message))) {
+      await admin.from("lead_activities").delete().eq("request_id", requestId);
+      return NextResponse.json({ error: "Gagal terkirim lewat Fonnte. Tidak dicatat." }, { status: 502 });
+    }
+    await admin.from("leads").update({ last_contact_at: new Date().toISOString() }).eq("id", leadId);
+    return NextResponse.json({ ok: true, edited });
+  }
 
   const draft = await buildFollowupDraft(admin, lead, { withReasons: false });
   if (!draft.ok) return NextResponse.json({ error: draft.error }, { status: draft.status });

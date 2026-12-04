@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock, Copy, Loader2, MessageCircle, Save, Sparkles, Users } from "lucide-react";
+import { Clock, Copy, Loader2, MessageCircle, Save, Send, Sparkles, Users } from "lucide-react";
 import { authToken, opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { LOST_REASONS, OUTCOMES, defaultFirstFollowup, fmtWibDateTime, waLink } from "@/lib/ops-followup";
 
@@ -13,8 +13,9 @@ type Item = {
   nextFollowupAt: string | null;
   state: "terlambat" | "hari_ini" | "mendatang" | "nonaktif";
   draft: { text: string; at: string } | null;
+  sent: { by: string; at: string; edited: boolean } | null;
 };
-type Resp = { items: Item[]; stats: { total: number; terlambat: number; hariIni: number; adaDraf: number } };
+type Resp = { sentSummary?: Array<{ name: string; sent: number; replied: number; closing: number }>; items: Item[]; stats: { total: number; terlambat: number; hariIni: number; adaDraf: number } };
 
 const STATE: Record<Item["state"], { text: string; stripe: string; bg: string; fg: string }> = {
   terlambat: { text: "Terlambat", stripe: "#c0392b", bg: "#fdecea", fg: "#a52a1f" },
@@ -72,6 +73,14 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
       setDraft(r.draft.text);
     });
 
+  const send = () => {
+    if (!window.confirm(`Kirim dari nomor toko ke ${item.kontak}?\n\n${draft}`)) return;
+    void run("kirim", async () => {
+      await call("/api/ops/ai-performance/followup", { leadId: item.id, action: "send", message: draft });
+      onChanged();
+    });
+  };
+
   const openWa = () =>
     run("wa", async () => {
       await call("/api/ops/followups", { action: "open_wa", leadId: item.id, requestId: crypto.randomUUID() });
@@ -127,7 +136,16 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
           style={{ borderColor: draft ? "#9db8cb" : "#d5e3ee", color: "#16293a" }}
         />
 
+        {item.sent ? (
+          <p className="text-sm font-bold" style={{ color: "#13683f" }}>
+            Terkirim oleh {item.sent.by} · {fmtWibDateTime(item.sent.at)}{item.sent.edited ? " · diedit" : ""}
+          </p>
+        ) : null}
+
         <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!wa || !draft.trim() || !!busy || !!item.sent} onClick={send} className={`${btn} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
+            {busy === "kirim" ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Kirim
+          </button>
           <button type="button" onClick={makeDraft} disabled={!!busy} className={`${btn} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
             {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
           </button>
@@ -252,6 +270,17 @@ export default function FollowupAgentCard() {
             </button>
           ))}
         </div>
+
+        {data?.sentSummary?.length ? (
+          <div className="mb-4 rounded-xl p-3 text-sm" style={{ background: "#eef4f9", color: "#16293a" }}>
+            <p className="font-black">Follow-up terkirim hari ini</p>
+            {data.sentSummary.map((r) => (
+              <p key={r.name}>
+                <b>{r.name}</b>: {r.sent} terkirim · {r.replied} dibalas · {r.closing} closing
+              </p>
+            ))}
+          </div>
+        ) : null}
 
         {error ? <p className="text-sm font-semibold" style={{ color: "#a52a1f" }}>{error}</p> : null}
         {!data && !error ? <p className="flex items-center gap-2 text-sm" style={{ color: "#3d5566" }}><Loader2 size={15} className="animate-spin" /> Memuat…</p> : null}
