@@ -11,7 +11,16 @@
  *    dengan alasan wajib (tercatat di `orders.cancel_reason`).
  */
 
-export const PREORDER_DEFAULT_ESTIMATE = "7-10 hari kerja";
+/** Hari kalender sejak pesanan dicatat. */
+export const PREORDER_PRODUCTION_DAYS = 14;
+export const PREORDER_CUSTOMER_DAYS = 21;
+export const PREORDER_DEFAULT_ESTIMATE = "21 hari";
+
+/** "YYYY-MM-DD" + n hari; "" kalau tanggalnya tidak sah. */
+export function addDaysToDate(date: string, days: number): string {
+  const ms = Date.parse(`${String(date).slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(ms) ? "" : new Date(ms + days * 86400000).toISOString().slice(0, 10);
+}
 const ESTIMATE_MAX_LENGTH = 60;
 
 /** Kolom minimum untuk mengenali PO dari baris `orders`. */
@@ -94,7 +103,7 @@ export function preorderDpLabel(order?: PreorderDpFlags | null): string | null {
   return isPreorderDpPending(order) ? `DP ${PREORDER_DP_PERCENT}%` : null;
 }
 
-/** Estimasi untuk customer: teks bebas pendek; kosong → bawaan "7-10 hari kerja". */
+/** Estimasi untuk customer: teks bebas pendek; kosong → bawaan "21 hari". */
 export function normalizePreorderEstimate(value: unknown): string {
   const text = String(value ?? "").replace(/\s+/g, " ").trim().slice(0, ESTIMATE_MAX_LENGTH);
   return text || PREORDER_DEFAULT_ESTIMATE;

@@ -32,7 +32,7 @@ import PanelDetailPesanan, { PanelDetailShell, PanelLacakModal, jamWIB } from "@
 import ResellerOrderBlock from "@/components/reseller/admin/ResellerOrderBlock";
 import { describePayment } from "@/lib/order-shared";
 import { lenganModelLabel } from "@/lib/lengan-pendek";
-import { PREORDER_DP_PERCENT, daysToDeadline, deadlineText } from "@/lib/preorder";
+import { PREORDER_CUSTOMER_DAYS, PREORDER_DP_PERCENT, addDaysToDate, daysToDeadline, deadlineText } from "@/lib/preorder";
 
 /** "2026-12-10" → "10 Des 2026". Deadline tersimpan sebagai tanggal (date) saja, tanpa jam. */
 function formatDeadlineID(value) {
@@ -46,6 +46,9 @@ function DeadlineBox({ order }) {
   if (!order.is_preorder || !order.preorder_deadline) return null;
   const waiting = order.preorder_waiting;
   const days = daysToDeadline(order.preorder_deadline);
+  // Janji ke customer = tanggal catat (WIB) + 21 hari.
+  const dicatat = order.created_at ? new Date(Date.parse(order.created_at) + 7 * 3600_000).toISOString() : "";
+  const janji = addDaysToDate(dicatat, PREORDER_CUSTOMER_DAYS);
   const tone = !waiting ? "#475569" : days < 0 ? "#b91c1c" : days <= 1 ? "#c2410c" : "#6d28d9";
   return (
     <div
@@ -55,6 +58,7 @@ function DeadlineBox({ order }) {
       <div>
         <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".06em", color: "#64748b" }}>DEADLINE PRODUKSI</div>
         <div style={{ fontSize: 17, fontWeight: 800 }}>{formatDeadlineID(order.preorder_deadline)}</div>
+        {janji ? <div style={{ fontSize: 12, color: "#64748b" }}>Janji ke customer: {formatDeadlineID(janji)}</div> : null}
       </div>
       <span style={{ padding: "4px 12px", borderRadius: 999, background: tone, color: "#fff", fontSize: 12, fontWeight: 800 }}>
         {waiting ? deadlineText(days) : "Stok sudah ready"}
@@ -545,7 +549,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
                 ) : null}
                 {order.is_preorder ? (
                   <p className="dp-catatan" data-testid="preorder-info">
-                    Pre-order · estimasi barang siap: {order.preorder_estimate || "7-10 hari kerja"}
+                    Pre-order · estimasi barang siap: {order.preorder_estimate || "21 hari"}
                     {order.preorder_deadline ? (
                       <>
                         {" "}

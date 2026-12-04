@@ -52,7 +52,7 @@ import { OPS_STOCK_SIZES } from "@/lib/ops-stock";
 import { categoryRank, seriesRank, variantSortKey } from "@/lib/ops-order";
 import { formatWeightExact } from "@/lib/shipping-weight";
 import { LENGAN_PANJANG, LENGAN_PENDEK, isLenganPendekRow } from "@/lib/lengan-pendek";
-import { PREORDER_DP_PERCENT, preorderDpFor } from "@/lib/preorder";
+import { PREORDER_CUSTOMER_DAYS, PREORDER_PRODUCTION_DAYS, addDaysToDate, PREORDER_DP_PERCENT, preorderDpFor } from "@/lib/preorder";
 import { formatRupiah, isoToWibInput, itemSummaryLabel, itemSummaryParts, wibNow, wibToIso } from "@/components/ops/transaksi/transaksi-format";
 import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
 import DuplicateOrderWarning from "@/components/ops/transaksi/DuplicateOrderWarning";
@@ -494,6 +494,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
    * warna `default`, jadi warnanya diambil dari nama produk).
    */
   const isPo = Boolean(form?.is_preorder);
+  // Kosong = otomatis dari tanggal transaksi; admin tetap boleh menggantinya.
+  const poDeadline = form?.preorder_deadline || addDaysToDate(form?.date, PREORDER_PRODUCTION_DAYS);
   const dataset = useMemo(() => {
     const rows = (variants || []).map((variant) => ({
       product_id: variant.product_id,
@@ -1923,7 +1925,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
     const createdAt = wibToIso(form.date, form.time);
     if (!createdAt) return setSaveError("Tanggal/jam transaksi tidak valid.");
     // Deadline PO wajib diisi (dipakai PDF ke bagian produksi).
-    if (isPo && !String(form.preorder_deadline || "").trim()) {
+    if (isPo && !String(poDeadline).trim()) {
       if (isEdit) setStep(0);
       setScrollKick((count) => count + 1);
       return setSaveError("Tanggal Deadline wajib diisi untuk pre-order.");
@@ -1959,12 +1961,12 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
       // "Belum Lunas" → server menyimpan status `pending` (di luar SALE_STATUSES, jadi tidak
       // ikut omset) dan otomatis mengirim invoice berisi nomor rekening ke WA pembeli.
       payment_status: !isPo && form.payment_status === "unpaid" ? "unpaid" : "paid",
-      // Pre-order: stok tidak dipotong, wajib Lunas, estimasi kosong = bawaan server ("7-10 hari kerja").
+      // Pre-order: stok tidak dipotong, wajib Lunas, estimasi kosong = bawaan server ("21 hari").
       ...(isPo
         ? {
             is_preorder: true,
             preorder_estimate: String(form.preorder_estimate || "").trim(),
-            preorder_deadline: String(form.preorder_deadline || "").trim(),
+            preorder_deadline: String(poDeadline).trim(),
             // Hanya penanda "pilih DP": server menghitung sendiri 50% dari total, bukan dari angka di sini.
             ...(form.preorder_dp ? { preorder_dp: true } : {}),
             // Bawaan (tanpa flag): semua baris tetap PO, stok TIDAK dipotong. Baru dipecah/dipotong
@@ -3006,25 +3008,25 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                             data-testid="preorder-estimate"
                             value={form.preorder_estimate || ""}
                             onChange={(event) => updateForm({ preorder_estimate: event.target.value })}
-                            placeholder="7-10 hari kerja"
+                            placeholder="21 hari"
                             maxLength={60}
                             className={`${inputClass} mt-1`}
                           />
                         </label>
                         <label className="block">
                           <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            Tanggal Deadline <span className="text-red-500">*</span>
+                            Deadline produksi <span className="text-red-500">*</span>
                           </span>
                           <input
                             type="date"
                             required
                             data-testid="preorder-deadline"
-                            value={form.preorder_deadline || ""}
+                            value={poDeadline}
                             onChange={(event) => updateForm({ preorder_deadline: event.target.value })}
                             className={`${inputClass} mt-1`}
                           />
                           <span className="mt-1 block text-[10px] font-semibold text-slate-400 dark:text-slate-500">
-                            Batas barang harus siap, untuk PDF ke bagian produksi.
+                            Otomatis {PREORDER_PRODUCTION_DAYS} hari. Janji ke customer {PREORDER_CUSTOMER_DAYS} hari: {addDaysToDate(form.date, PREORDER_CUSTOMER_DAYS).split("-").reverse().join("/")}.
                           </span>
                         </label>
                       </div>

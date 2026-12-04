@@ -441,7 +441,7 @@ export interface PreorderCreatedNotification {
   customerName: string;
   customerWhatsapp: string;
   items: NewOrderNotificationItem[];
-  /** Teks estimasi, mis. "7-10 hari kerja" (bisa diedit per pesanan). */
+  /** Teks estimasi, mis. "21 hari" (bisa diedit per pesanan). */
   estimate: string;
   /** Terisi bila PO dicatat dengan DP: nominal DP yang diterima, sisa yang harus dibayar, dan total. */
   dp?: { amount: number; balance: number; total: number };
@@ -1698,7 +1698,7 @@ export function katalogNotifikasi(): NotifikasiInfo[] {
       ke: "Pembeli",
       aktif: true,
       kapan: "Admin mencatat pre-order (sudah Lunas) di menu Transaksi atau Pre-Order; dikirim sekali",
-      isi: buildPreorderCreatedMessage({ ...pembeli, items: SAMPEL_ITEM, estimate: "7-10 hari kerja" }),
+      isi: buildPreorderCreatedMessage({ ...pembeli, items: SAMPEL_ITEM, estimate: "21 hari" }),
     },
     {
       key: "pre-order-dp-dicatat",
@@ -1709,7 +1709,7 @@ export function katalogNotifikasi(): NotifikasiInfo[] {
       isi: buildPreorderDpCreatedMessage({
         ...pembeli,
         items: SAMPEL_ITEM,
-        estimate: "7-10 hari kerja",
+        estimate: "21 hari",
         dp: { total: 607000, amount: 303500, balance: 303500 },
       }),
     },
