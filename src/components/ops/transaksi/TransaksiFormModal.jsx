@@ -500,6 +500,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
     const rows = (variants || []).map((variant) => ({
       product_id: variant.product_id,
       product_name: variant.product_name,
+      image: variant.image || "", // sudah dipilihkan API: foto pertama, bukan video
       category: variant.category || "",
       // Baris layanan (Jasa Potong Panjang): tidak punya stok, tetap bisa dipilih.
       service: variant.service === true || String(variant.category || "") === "Jasa",
@@ -1044,7 +1045,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
     if (!row) return "";
     const sourceItem = row.source_item_id ? recordedItemsById[row.source_item_id] : null;
     const fromOrder = String(sourceItem?.product_image || "").trim();
-    if (fromOrder) return fromOrder;
+    if (fromOrder && !/\.(mp4|mov|webm)(\?|$)/i.test(fromOrder)) return fromOrder;
     const entry = resolveProduct(row);
     return String(entry?.image || entry?.images?.[0] || "").trim();
   };
