@@ -209,6 +209,7 @@ const NAV: NavGroup[] = [
     section: "Pelanggan",
     icon: "users",
     items: [
+      { label: "Data Pelanggan", href: "/panel-admin/pelanggan", icon: "users" },
       { label: "Leads", href: "/panel-admin/leads", icon: "users" },
       { label: "Follow-up", href: "/panel-admin/follow-up", icon: "clock" },
       { label: "Reseller", href: "/panel-admin/reseller", icon: "reseller", badge: "reseller" },

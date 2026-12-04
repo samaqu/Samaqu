@@ -31,15 +31,15 @@ export default function OpsPelangganPage() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-gradient-to-br from-[#18181b] to-[#27272a] rounded-3xl relative overflow-hidden p-6 md:p-8 text-white">
+      <div className="bg-[linear-gradient(120deg,#1f3a4d_0%,#2d5368_60%,#3b687d_100%)] rounded-3xl relative overflow-hidden p-5 md:p-7 text-white">
         <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -mr-16 -mt-16" />
         <div className="relative z-10 flex items-center gap-4">
           <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/10 shrink-0">
             <Users size={26} className="text-white" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Pelanggan</h1>
-            <p className="text-blue-100 font-medium mt-1">Pusat data pelanggan — akun terdaftar &amp; pembeli dari pesanan</p>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Pelanggan</h1>
+            <p className="text-blue-100 font-medium mt-1">Data pelanggan dan status aktivasi akunnya</p>
           </div>
         </div>
       </div>

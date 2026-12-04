@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Cake, ChevronRight, Download, Loader2, Phone, Search, ShoppingBag, X } from "lucide-react";
+import {
+  AlertTriangle, Cake, CheckCircle, ChevronRight, Clock, Download, Loader2, Phone, Search, ShoppingBag,
+  ShoppingCart, User, UserPlus, Users, X, XCircle,
+} from "lucide-react";
 import CustomerDetailDrawer from "@/components/admin/CustomerDetailDrawer";
 import { customersToCsv } from "@/lib/customer-csv";
 import {
@@ -11,6 +14,8 @@ import {
   CUSTOMER_TABS,
   PERIOD_FILTERS,
   countByTab,
+  customerMonths,
+  filterByMonth,
   distinctCities,
   filterByTab,
   filterCustomers,
@@ -21,6 +26,7 @@ import {
   type CustomerSort,
   type CustomerTab,
   type DirectoryCustomer,
+  type StatusAkun,
   type PeriodFilter,
 } from "@/lib/customer-directory";
 
@@ -80,6 +86,32 @@ function CustomerBadges({ c }: { c: DirectoryCustomer }) {
           Belum ada alamat
         </span>
       )}
+    </>
+  );
+}
+
+const monthLabel = (ym: string) =>
+  new Date(`${ym}-15T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
+
+const AKUN_CARDS: { key: StatusAkun; label: string; caption: string; tone: string; icon: typeof Users }[] = [
+  { key: "aktif", label: "Sudah aktivasi", caption: "password sudah dibuat", tone: "#059669", icon: CheckCircle },
+  { key: "belum_password", label: "Belum aktivasi", caption: "link masih berlaku", tone: "#d97706", icon: Clock },
+  { key: "link_kedaluwarsa", label: "Link kedaluwarsa", caption: "perlu dikirim ulang", tone: "#dc2626", icon: AlertTriangle },
+];
+
+const CARD = "rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm dark:border-slate-800 dark:bg-[#1a1d28]";
+
+function Kpi({ label, value, caption, tone, icon: Icon }: { label: string; value: number; caption: string; tone: string; icon: typeof Users }) {
+  return (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${tone}18`, color: tone }}>
+          <Icon size={16} />
+        </span>
+      </div>
+      <p className="mt-1 text-2xl font-black tabular-nums text-slate-900 dark:text-white">{value.toLocaleString("id-ID")}</p>
+      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{caption}</p>
     </>
   );
 }
@@ -184,12 +216,15 @@ export default function CustomerDirectoryView({
   const [birthday, setBirthday] = useState(false);
   const [sort, setSort] = useState<CustomerSort>("newest");
   const [tab, setTab] = useState<CustomerTab>("all");
+  const [month, setMonth] = useState("all");
   const [selected, setSelected] = useState<DirectoryCustomer | null>(null);
 
   const currentMonth = new Date().getMonth() + 1;
 
   // Tab memisahkan pelanggan; hitungannya diambil dari data yang sama dengan yang ditampilkan.
-  const tabCounts = useMemo(() => countByTab(customers), [customers]);
+  const months = useMemo(() => customerMonths(customers), [customers]);
+  const inMonth = useMemo(() => filterByMonth(customers, month), [customers, month]);
+  const tabCounts = useMemo(() => countByTab(inMonth), [inMonth]);
 
   /**
    * Ringkasan cepat SEBELUM difilter: berapa total, berapa yang punya akun, berapa yang
@@ -197,12 +232,12 @@ export default function CustomerDirectoryView({
    * dengan tab & tabel, jadi tidak mungkin berbeda.
    */
   const summary = useMemo(() => {
-    const total = customers.length;
-    const registered = customers.filter((c) => c.registered).length;
-    const buyers = customers.filter(pernahBelanja).length;
+    const total = inMonth.length;
+    const registered = inMonth.filter((c) => c.registered).length;
+    const buyers = inMonth.filter(pernahBelanja).length;
     // Pelanggan yang SELURUH pesanannya dibatalkan — bukan pembeli, tapi juga bukan
     // "belum pernah transaksi". Dipisah supaya angka batal tidak menumpuk di satu kolom.
-    const cancelled = customers.filter(hanyaPesananBatal).length;
+    const cancelled = inMonth.filter(hanyaPesananBatal).length;
     return {
       total,
       registered,
@@ -211,17 +246,22 @@ export default function CustomerDirectoryView({
       cancelled,
       nonBuyers: total - buyers - cancelled,
     };
-  }, [customers]);
+  }, [inMonth]);
+
+  const akunCount = (key: StatusAkun) => inMonth.filter((c) => c.akun === key).length;
+  const akunTotal = tabCounts.activation;
+  const aktifPersen = akunTotal > 0 ? Math.round((akunCount("aktif") / akunTotal) * 100) : 0;
 
   const shareOf = (value: number) => (summary.total > 0 ? Math.round((value / summary.total) * 100) : 0);
 
-  const inTab = useMemo(() => filterByTab(customers, tab), [customers, tab]);
+  const inTab = useMemo(() => filterByTab(inMonth, tab), [inMonth, tab]);
   const cities = useMemo(() => distinctCities(inTab), [inTab]);
 
-  const visible = useMemo(
-    () => sortCustomers(filterCustomers(inTab, { query, account, period, city, birthdayThisMonth: birthday }), sort),
-    [inTab, query, account, period, city, birthday, sort]
-  );
+  const visible = useMemo(() => {
+    const rows = sortCustomers(filterCustomers(inTab, { query, account, period, city, birthdayThisMonth: birthday }), sort);
+    // Tab aktivasi: yang masih perlu ditindaklanjuti di atas (sort stabil, urutan pilihan tetap).
+    return tab === "activation" ? rows.sort((a, b) => Number(a.akun === "aktif") - Number(b.akun === "aktif")) : rows;
+  }, [inTab, query, account, period, city, birthday, sort, tab]);
 
   const activeFilters = account !== "all" || period !== "all" || city !== "all" || birthday || Boolean(query);
 
@@ -235,47 +275,83 @@ export default function CustomerDirectoryView({
 
   return (
     <div className="space-y-4">
-      {/* Ringkasan cepat: total, akun, dan status belanja — dihitung dari data yang sama. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+      {/* Filter bulan — angka kartu, tab, dan daftar di bawah mengikuti pilihan ini. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-black text-slate-900 dark:text-white">
+          {month === "all" ? "Semua waktu" : monthLabel(month)}
+          <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            {month === "all" ? "Semua pelanggan yang tercatat" : "Pelanggan yang belanja atau daftar di bulan ini"}
+          </span>
+        </p>
+        <select value={month} onChange={(e) => setMonth(e.target.value)} className={`${SELECT_CLASS} w-full font-bold sm:w-56`} aria-label="Filter bulan">
+          <option value="all">Semua bulan</option>
+          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        </select>
+      </div>
+
+      {/* Aktivasi akun: klik kartu untuk melihat daftarnya. */}
+      <div className={CARD}>
+        <div className="flex flex-wrap items-baseline justify-between gap-1">
+          <p className="text-sm font-black text-slate-900 dark:text-white">Aktivasi akun WhatsApp</p>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            {akunCount("aktif")} dari {akunTotal} akun sudah aktivasi ({aktifPersen}%)
+          </p>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${aktifPersen}%` }} />
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {AKUN_CARDS.map((item) => {
+            const active = tab === "activation" && account === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setTab("activation");
+                  setAccount(active ? "all" : item.key);
+                }}
+                className={`${CARD} transition hover:border-slate-400 ${active ? "ring-2 ring-slate-900 dark:ring-white" : ""}`}
+              >
+                <Kpi label={item.label} caption={item.caption} tone={item.tone} icon={item.icon} value={akunCount(item.key)} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6">
         {[
-          { label: "Total pelanggan", value: summary.total, caption: "tercatat" },
-          { label: "Punya akun", value: summary.registered, caption: `${shareOf(summary.registered)}% dari total` },
-          { label: "Belum daftar", value: summary.guest, caption: "dari pesanan" },
-          { label: "Pernah belanja", value: summary.buyers, caption: `${shareOf(summary.buyers)}% dari total` },
-          { label: "Hanya batal", value: summary.cancelled, caption: "tidak dihitung belanja" },
-          { label: "Belum belanja", value: summary.nonBuyers, caption: "belum pernah transaksi" },
+          { label: "Total pelanggan", value: summary.total, caption: "tercatat", tone: "#2563eb", icon: Users },
+          { label: "Punya akun", value: summary.registered, caption: `${shareOf(summary.registered)}% dari total`, tone: "#4f46e5", icon: User },
+          { label: "Belum daftar", value: summary.guest, caption: "dari pesanan", tone: "#64748b", icon: UserPlus },
+          { label: "Pernah belanja", value: summary.buyers, caption: `${shareOf(summary.buyers)}% dari total`, tone: "#059669", icon: ShoppingBag },
+          { label: "Hanya batal", value: summary.cancelled, caption: "tidak dihitung belanja", tone: "#dc2626", icon: XCircle },
+          { label: "Belum belanja", value: summary.nonBuyers, caption: "belum pernah transaksi", tone: "#d97706", icon: ShoppingCart },
         ].map((item) => (
-          <div
-            key={item.label}
-            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-[#1a1d28]"
-          >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {item.label}
-            </p>
-            <p className="mt-1 text-xl font-black tabular-nums text-slate-900 dark:text-white">
-              {item.value.toLocaleString("id-ID")}
-            </p>
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{item.caption}</p>
+          <div key={item.label} className={CARD}>
+            <Kpi {...item} />
           </div>
         ))}
       </div>
-      <p className="px-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-        Ringkasan seluruh pelanggan — tidak mengikuti tab &amp; filter di bawah.
-      </p>
 
       {/* Tab: memisahkan pelanggan supaya daftarnya mudah dibaca */}
       <div className="rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-[#1a1d28]">
-        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
+        <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-4">
           {CUSTOMER_TABS.map((item) => {
             const active = item.key === tab;
             return (
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setTab(item.key)}
+                onClick={() => {
+                  setTab(item.key);
+                  setAccount("all");
+                }}
                 aria-pressed={active}
                 title={item.hint}
-                className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-bold transition-all ${
+                className={`flex min-w-0 items-center justify-center gap-2 px-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                   active
                     ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900"
                     : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -314,7 +390,7 @@ export default function CustomerDirectoryView({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mt-3">
+        <div className="grid grid-cols-2 gap-2 mt-3 sm:flex sm:flex-wrap sm:items-center [&>*]:min-w-0">
           <select value={account} onChange={(e) => setAccount(e.target.value as AccountFilter)} className={SELECT_CLASS} aria-label="Filter akun">
             {ACCOUNT_FILTERS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
@@ -336,7 +412,7 @@ export default function CustomerDirectoryView({
           >
             🎂 Ulang tahun bulan ini
           </button>
-          <select value={sort} onChange={(e) => setSort(e.target.value as CustomerSort)} className={`${SELECT_CLASS} ml-auto`} aria-label="Urutkan">
+          <select value={sort} onChange={(e) => setSort(e.target.value as CustomerSort)} className={`${SELECT_CLASS} sm:ml-auto`} aria-label="Urutkan">
             {CUSTOMER_SORTS.map((s) => <option key={s.key} value={s.key}>Urut: {s.label}</option>)}
           </select>
           {showExport && (

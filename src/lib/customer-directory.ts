@@ -297,12 +297,13 @@ export function withAddress(list: DirectoryCustomer[]): DirectoryCustomer[] {
 
 /* ── Tab daftar pelanggan ── */
 
-export type CustomerTab = "all" | "buyers" | "cancelled";
+export type CustomerTab = "all" | "buyers" | "cancelled" | "activation";
 
 export const CUSTOMER_TABS: { key: CustomerTab; label: string; hint: string }[] = [
   { key: "all", label: "Semua Pelanggan", hint: "Semua pelanggan yang tercatat di sistem" },
   { key: "buyers", label: "Pernah Belanja", hint: "Pelanggan dengan minimal satu transaksi belanja" },
   { key: "cancelled", label: "Hanya Pesanan Batal", hint: "Seluruh pesanannya dibatalkan & belum ada transaksi belanja" },
+  { key: "activation", label: "Aktivasi Akun", hint: "Akun nomor WhatsApp: sudah atau belum buat password" },
 ];
 
 const isCancelled = (status: unknown) => String(status || "").toLowerCase().includes("batal");
@@ -318,10 +319,31 @@ export function hanyaPesananBatal(customer?: DirectoryCustomer | null): boolean 
   return orders.length > 0 && !pernahBelanja(customer) && orders.every((order) => isCancelled(order.status));
 }
 
+const wibMonth = (iso: string) => new Date(Date.parse(iso) + 7 * 3600_000).toISOString().slice(0, 7);
+
+/** Bulan (WIB) tempat pelanggan punya pesanan atau akunnya dibuat, terbaru dulu. */
+export function customerMonths(list: DirectoryCustomer[]): string[] {
+  const set = new Set<string>();
+  for (const c of list) {
+    if (c.createdAt) set.add(wibMonth(c.createdAt));
+    for (const o of c.orders) set.add(wibMonth(o.created_at));
+  }
+  return Array.from(set).sort().reverse();
+}
+
+/** "all" = semua. Riwayat & total belanja pelanggan tetap utuh; hanya daftarnya yang disaring. */
+export function filterByMonth(list: DirectoryCustomer[], month: string): DirectoryCustomer[] {
+  if (month === "all") return list;
+  return list.filter(
+    (c) => (c.createdAt && wibMonth(c.createdAt) === month) || c.orders.some((o) => wibMonth(o.created_at) === month),
+  );
+}
+
 /** Saring daftar sesuai tab yang aktif. */
 export function filterByTab(list: DirectoryCustomer[], tab: CustomerTab): DirectoryCustomer[] {
   if (tab === "buyers") return (list || []).filter(pernahBelanja);
   if (tab === "cancelled") return (list || []).filter(hanyaPesananBatal);
+  if (tab === "activation") return (list || []).filter((c) => c.akun);
   return list || [];
 }
 
@@ -332,6 +354,7 @@ export function countByTab(list: DirectoryCustomer[]): Record<CustomerTab, numbe
     all: items.length,
     buyers: items.filter(pernahBelanja).length,
     cancelled: items.filter(hanyaPesananBatal).length,
+    activation: filterByTab(items, "activation").length,
   };
 }
 
