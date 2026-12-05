@@ -18,6 +18,7 @@ import { Toaster } from "@/components/ops/ui/toaster";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
 import { OpsPageMapProvider } from "@/lib/ops-router";
 import { useWibLongDate } from "./wib-date";
+import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
 import styles from "./panel.module.css";
 import { useAdminPresenceTracker, useOnlineAdmins } from "@/lib/use-admin-presence";
 import { STATUS_CHANGED_EVENT, STATUS_REQUEST_EVENT, STATUS_STYLE, asWorkStatus, needsCheckIn, optionsFor, shownStatus, type WorkStatus } from "@/lib/admin-status";
@@ -275,6 +276,7 @@ export default function PanelShell({ children }: { children: ReactNode }) {
   const pendingDrafts = usePendingDraftCount(authorized);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState<PanelTheme>("berry");
@@ -573,6 +575,7 @@ export default function PanelShell({ children }: { children: ReactNode }) {
     await supabase.auth.signOut({ scope: "local" });
     queryClient.clear();
     setPassword("");
+    setShowPass(false);
     setAuthorized(false);
   }
 
@@ -601,43 +604,75 @@ export default function PanelShell({ children }: { children: ReactNode }) {
     return (
       <div className={appClass}>
         <div className={styles.gate}>
-          <form className={styles.gateCard} onSubmit={handleLogin}>
-            <div className={styles.gateBrand}>
-              <div className={styles.logo}>S</div>
-              <div>
-                <b>SAMAQU</b>
-                <small>Panel Admin</small>
+          <div className={styles.gateSplit}>
+            <aside className={styles.gateAside}>
+              <div className={styles.gateAsideBrand}>
+                <div className={styles.logo}>S</div>
+                <div>
+                  <b>SAMAQU</b>
+                  <small>Panel Admin</small>
+                </div>
               </div>
-            </div>
-            <label className={styles.gateLabel} htmlFor="pa-email">
-              Email
-            </label>
-            <input
-              id="pa-email"
-              className={styles.gateInput}
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <label className={styles.gateLabel} htmlFor="pa-pass">
-              Password
-            </label>
-            <input
-              id="pa-pass"
-              className={styles.gateInput}
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            {error ? <p className={styles.gateError}>{error}</p> : null}
-            <button className={styles.gateBtn} type="submit" disabled={busy}>
-              {busy ? "Memproses…" : "Masuk"}
-            </button>
-          </form>
+              <h2>Urusan toko hari ini, di satu tempat.</h2>
+              <ul>
+                <li><ShieldCheck size={16} /> Transaksi, pre-order, dan stok</li>
+                <li><ShieldCheck size={16} /> Chat, leads, dan follow-up</li>
+                <li><ShieldCheck size={16} /> Absensi dan laporan tim</li>
+              </ul>
+              <p>Engineered by <b>Surya</b></p>
+            </aside>
+
+            <form className={styles.gateForm} onSubmit={handleLogin}>
+              <h1>Masuk</h1>
+              <p className={styles.gateHint}>Pakai akun admin kamu sendiri.</p>
+
+              <label className={styles.gateLabel} htmlFor="pa-email">
+                Email
+              </label>
+              <div className={styles.gateField}>
+                <Mail size={18} aria-hidden="true" />
+                <input
+                  id="pa-email"
+                  type="email"
+                  autoComplete="username"
+                  placeholder="nama@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+
+              <label className={styles.gateLabel} htmlFor="pa-pass">
+                Password
+              </label>
+              <div className={styles.gateField}>
+                <Lock size={18} aria-hidden="true" />
+                <input
+                  id="pa-pass"
+                  type={showPass ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className={styles.gateEye}
+                  aria-label={showPass ? "Sembunyikan password" : "Lihat password"}
+                  aria-pressed={showPass}
+                  onClick={() => setShowPass((v) => !v)}
+                >
+                  {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+
+              {error ? <p className={styles.gateError} role="alert">{error}</p> : null}
+              <button className={styles.gateBtn} type="submit" disabled={busy}>
+                {busy ? "Memproses…" : "Masuk"}
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     );

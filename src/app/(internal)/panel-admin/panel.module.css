@@ -563,6 +563,66 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .gateError { color: #c2255c; font-size: 12.5px; margin: 0 0 12px; }
 .gateHint { color: var(--mut); font-size: 13px; margin: 0; }
 
+/* Login dua kolom; di HP panel gelap mengecil jadi kepala kartu. */
+.gateSplit {
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  background: #fff;
+  border: 1px solid var(--card-line);
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 30px 70px -30px rgba(42, 26, 34, 0.35);
+}
+.gateAside {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 40px;
+  color: #fff;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 201, 60, 0.35), transparent 60%), var(--plum);
+}
+.gateAsideBrand { display: flex; gap: 12px; align-items: center; }
+.gateAsideBrand b { display: block; font-size: 17px; letter-spacing: 0.04em; }
+.gateAsideBrand small { font-size: 12px; opacity: 0.7; }
+.gateAside h2 { margin: auto 0 0; font-size: 28px; line-height: 1.25; font-weight: 800; }
+.gateAside ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 13.5px; }
+.gateAside li { display: flex; gap: 10px; align-items: center; opacity: 0.88; }
+.gateAside li svg { color: #ffc93c; flex: none; }
+.gateAside p { margin: auto 0 0; font-size: 12px; opacity: 0.65; }
+.gateForm { display: flex; flex-direction: column; justify-content: center; padding: 48px 40px; }
+.gateForm h1 { margin: 0 0 4px; font-size: 26px; font-weight: 800; color: var(--plum); }
+.gateForm .gateHint { margin-bottom: 26px; }
+.gateField {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 6px 0 14px;
+  margin-bottom: 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--mut);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.gateField:focus-within { border-color: var(--pink); box-shadow: 0 0 0 4px rgba(201, 138, 0, 0.14); }
+.gateField > svg { flex: none; }
+/* 16px supaya HP tidak memperbesar halaman saat kolom diketuk. */
+.gateField input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: var(--plum); font-size: 16px; }
+.gateEye { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--mut); cursor: pointer; }
+.gateEye:hover { color: var(--plum); background: rgba(0, 0, 0, 0.05); }
+.gateEye:focus-visible { outline: 2px solid var(--pink); }
+.gateForm .gateBtn { height: 50px; margin-top: 6px; border-radius: 14px; font-size: 15px; }
+
+@media (max-width: 760px) {
+  .gateSplit { grid-template-columns: minmax(0, 1fr); max-width: 420px; border-radius: 22px; }
+  .gateAside { padding: 22px 24px; gap: 0; }
+  .gateAside h2, .gateAside ul, .gateAside p { display: none; }
+  .gateForm { padding: 28px 24px 32px; }
+}
+
 /* ---------- asisten AI (halaman /panel-admin/assistant) ---------- */
 /* Layout mengikuti wireframe "coding workspace split": header tipis satu baris, area chat
    menyerap seluruh sisa tinggi (scrollable), chip + input dipin di bawah.
