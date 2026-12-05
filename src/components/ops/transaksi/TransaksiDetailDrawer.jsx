@@ -24,7 +24,7 @@ import { waNumber } from "@/lib/whatsapp";
 import { formatTrackingTime, sortHistoryDesc, trackingRow, trackingSummary } from "@/lib/jnt/track-status";
 import { jntServiceTag } from "@/lib/jnt/layanan";
 import { gosendCaption, isGosend } from "@/lib/gosend";
-import { isCustomCourier } from "@/lib/custom-courier";
+import { isCustomCourier, parseCustomCourier } from "@/lib/custom-courier";
 import JntBadge from "@/components/JntBadge";
 import { SOURCE_STYLES, STATUS_STYLES, formatRupiah, formatTanggalJamID } from "@/components/ops/transaksi/transaksi-format";
 import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
@@ -444,7 +444,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
         onClick: () => onSettle?.(order),
       });
     } else if (canPrint) {
-      aksi.push({ key: "cetak", label: orderGosend ? "Cetak Label" : "Cetak Resi", jenis: "utama", onClick: () => resiPanelRef.current?.print() });
+      aksi.push({ key: "cetak", label: orderGosend || isCustomCourier(order.shipping_method) ? "Cetak Label" : "Cetak Resi", jenis: "utama", onClick: () => resiPanelRef.current?.print() });
     } else if (order.status !== "dibatalkan") {
       // Resi belum ada: tombol tetap ditampilkan (mati) supaya admin tidak mengira fiturnya
       // hilang — alasannya muncul sebagai tooltip.
@@ -515,11 +515,11 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
           nama={order.customer_name}
           telepon={order.customer_whatsapp || ""}
           alamat={[order.shipping_address, region].filter(Boolean).join(", ")}
-          kurir={orderGosend ? "GoSend" : "J&T Express"}
+          kurir={orderGosend ? "GoSend" : parseCustomCourier(order.shipping_method)?.name || "J&T Express"}
           layanan={
             orderGosend
               ? gosendCaption(order.shipping_method)
-              : jntServiceTag(track.serviceCode || order.shipping_method).replace(/^Service\s+/i, "")
+              : parseCustomCourier(order.shipping_method) ? parseCustomCourier(order.shipping_method).service || "Kurir lain" : jntServiceTag(track.serviceCode || order.shipping_method).replace(/^Service\s+/i, "")
           }
           resi={awb}
           resiKosong={orderGosend && stage !== "belum_bayar" && stage !== "dibatalkan" ? "Tanpa resi (GoSend)" : resiKosong}

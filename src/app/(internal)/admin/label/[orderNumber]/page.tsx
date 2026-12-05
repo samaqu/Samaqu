@@ -14,6 +14,7 @@ import {
 import { jntServiceCodeFromShippingMethod } from "@/lib/jnt/layanan";
 import { labelItemName } from "@/lib/item-label";
 import { gosendCaption, isGosend } from "@/lib/gosend";
+import { isCustomCourier, parseCustomCourier } from "@/lib/custom-courier";
 
 interface OrderData {
   order_number: string;
@@ -239,7 +240,7 @@ export default function LabelPage() {
 
   // Layanan J&T sebenarnya: tracking menang (EZ/ECO), lalu teks shipping_method, lalu fallback EZ.
   useEffect(() => {
-    if (!order?.awb_no) {
+    if (!order?.awb_no || isCustomCourier(order.shipping_method)) {
       setTrackedService("");
       return;
     }
@@ -253,7 +254,7 @@ export default function LabelPage() {
         if (!cancelled) setTrackedService("");
       });
     return () => { cancelled = true; };
-  }, [order?.awb_no]);
+  }, [order?.awb_no, order?.shipping_method]);
 
   if (loading) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", fontFamily: "sans-serif" }}>Memuat label...</div>;
   if (error || !order) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", fontFamily: "sans-serif", color: "red" }}>{error || "Pesanan tidak ditemukan"}</div>;
@@ -267,7 +268,10 @@ export default function LabelPage() {
   const isGo = isGosend(order.shipping_method);
   const goCaption = gosendCaption(order.shipping_method);
   const phoneText = isGo ? String(order.customer_whatsapp || "") : maskPhoneLast4(order.customer_whatsapp);
-  const layananText = isGo ? `GoSend · ${goCaption}` : serviceLabel;
+  // Kurir lain (Paxel dsb.): label memakai nama kurirnya, bukan J&T.
+  const lain = parseCustomCourier(order.shipping_method);
+  const luar = isGo ? { title: "GOSEND", sub: goCaption } : lain ? { title: lain.name.toUpperCase(), sub: lain.service || "Kurir lain" } : null;
+  const layananText = isGo ? `GoSend · ${goCaption}` : lain ? [lain.name, lain.service].filter(Boolean).join(" · ") : serviceLabel;
   const ongkirText = isGo ? "-" : `Rp ${order.shipping_cost.toLocaleString("id-ID")}`;
   // Label reseller: pengirim = nama toko + WA reseller (resi tetap atas nama SAMAQU).
   const resellerSender =
@@ -342,11 +346,11 @@ export default function LabelPage() {
               </>
             )}
           </div>
-          {isGo ? (
+          {luar ? (
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: "14px", fontWeight: "900", letterSpacing: "1px" }}>GOSEND</div>
+              <div style={{ fontSize: "14px", fontWeight: "900", letterSpacing: "1px" }}>{luar.title}</div>
               <div style={{ marginTop: "1px" }}>
-                <span style={{ fontSize: "7.5px", fontWeight: "700", background: "#000", color: "#fff", padding: "0.4mm 2mm", borderRadius: "1.2mm" }}>{goCaption}</span>
+                <span style={{ fontSize: "7.5px", fontWeight: "700", background: "#000", color: "#fff", padding: "0.4mm 2mm", borderRadius: "1.2mm" }}>{luar.sub}</span>
               </div>
             </div>
           ) : (
@@ -481,10 +485,10 @@ export default function LabelPage() {
           ) : (
             <div style={{ fontSize: "12px", fontWeight: "900", letterSpacing: "1px" }}>SAMAQU</div>
           )}
-          {isGo ? (
+          {luar ? (
             <div style={{ textAlign: "right", lineHeight: "1.12" }}>
-              <div style={{ fontSize: "8px", fontWeight: "900", letterSpacing: "0.5px" }}>GOSEND</div>
-              <div style={{ fontSize: "6px", fontWeight: "700", marginTop: "0.1mm" }}>{goCaption}</div>
+              <div style={{ fontSize: "8px", fontWeight: "900", letterSpacing: "0.5px" }}>{luar.title}</div>
+              <div style={{ fontSize: "6px", fontWeight: "700", marginTop: "0.1mm" }}>{luar.sub}</div>
             </div>
           ) : (
           <div style={{ textAlign: "right", lineHeight: "1.12" }}>

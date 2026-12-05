@@ -369,7 +369,7 @@ export default function PanelDetailPesanan({
               <span className="dp-kepala-judul">Informasi Pengiriman</span>
             </div>
             <div className="dp-lencana-grup">
-              <span className={`dp-lencana kurir${kurirGosend ? " gosend" : ""}`}>{kurir}</span>
+              <span className={`dp-lencana kurir${kurirGosend ? " gosend" : /j&t/i.test(kurir) ? "" : " lain"}`}>{kurir}</span>
               {layanan ? <span className="dp-lencana layanan">{layanan}</span> : null}
             </div>
           </div>
@@ -807,6 +807,7 @@ const DP_CSS = `
 .dp-lencana{font-size:10.5px;font-weight:900;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .dp-lencana.kurir{background:#c8102e;color:#fff}
 .dp-lencana.kurir.gosend{background:#00880d;color:#fff}
+.dp-lencana.kurir.lain{background:#334155;color:#fff}
 .dp-lencana.layanan{background:#e8f3fb;color:#2774a8;font-weight:800}
 
 /* 3. Baris grid: ikon | label 92 | nilai | aksi. */

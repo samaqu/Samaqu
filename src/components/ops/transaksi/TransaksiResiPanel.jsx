@@ -118,7 +118,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
   // dipanggil dari luar lewat ref, supaya dialog pilih ukuran tetap satu sumber di sini.
   useImperativeHandle(ref, () => ({
     print: () => {
-      if ((awb && !voided && !isCustom) || goPrintable) setPrintSize(labelSize);
+      if ((awb && !voided) || goPrintable) setPrintSize(labelSize);
     },
   }), [awb, voided, labelSize, goPrintable, isCustom]);
 
@@ -688,7 +688,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
             </>
           )}
 
-          {!voided && !hidePrintButton && !isCustom ? (
+          {!voided && !hidePrintButton ? (
             /* Satu tombol saja (alurnya sama dengan "Buat Resi" / "Atur Pesanan"): klik → popup
                → pilih ukuran label → halaman label dibuka di tab baru. */
             <button
@@ -696,7 +696,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
               onClick={() => setPrintSize(labelSize)}
               className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border-2 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
             >
-              Cetak Resi
+              {isCustom ? "Cetak Label" : "Cetak Resi"}
             </button>
           ) : null}
 
@@ -992,7 +992,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
               onClick={(event) => event.stopPropagation()}
             >
               <h4 className="font-heading font-bold text-slate-900 dark:text-white">
-                {isGo ? "Cetak label GoSend?" : "Cetak label J&T?"}
+                {isGo ? "Cetak label GoSend?" : isCustom ? `Cetak label ${customCourierLabel(order.shipping_method)}?` : "Cetak label J&T?"}
               </h4>
 
               {/* Irama dialog sengaja sama dengan dialog "Buat resi J&T?": info di atas,
