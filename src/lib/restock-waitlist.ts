@@ -67,9 +67,20 @@ export const wibHour = (nowMs = Date.now()) => new Date(nowMs + 7 * 3600000).get
 export const inSendWindow = (nowMs = Date.now()) => wibHour(nowMs) >= SEND_FROM_HOUR && wibHour(nowMs) < SEND_UNTIL_HOUR;
 
 export function restockMessage(row: Pick<WaitRow, "nama" | "produk" | "warna" | "size">): string {
-  const sapa = row.nama ? `Halo Ka ${row.nama.split(/\s+/)[0]},` : "Halo Ka,";
+  const sapa = row.nama ? `Halo Ka ${row.nama.split(/\s+/)[0]}, ada kabar baik nih!` : "Halo Ka, ada kabar baik nih!";
   const barang = `${row.produk}${row.warna ? ` ${row.warna}` : ""} size ${row.size}`;
-  return `${sapa} kabar baik, ${barang} sudah ready lagi. Stoknya terbatas, jadi kalau Kakak masih berminat, balas chat ini ya dan saya bantu proses. Terima kasih sudah menunggu, Ka.`;
+  return (
+    `${sapa}
+
+` +
+    `Sesuai permintaan Kakak sebelumnya, kami mau mengabari kalau ${barang} sudah tersedia kembali.
+
+` +
+    "Kalau Kakak masih berminat, boleh langsung kabari saya ya. Nanti saya bantu amankan stoknya sekaligus proses pesanannya.
+
+" +
+    "Terima kasih sudah menunggu, Ka. Ditunggu kabarnya!"
+  );
 }
 
 /* ───────────── akses tabel di database Academy (service role, hanya dari server) ───────────── */
