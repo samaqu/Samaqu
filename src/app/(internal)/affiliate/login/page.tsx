@@ -266,7 +266,10 @@ export default function AffiliateLoginPage() {
           }}
         >
           <div className="notice" role="status">
-            Email reset dikirim ke <b>{email.trim()}</b>. Buka email <b>yang paling baru</b> (cek juga folder Spam), lalu masukkan kodenya di bawah. Kalau di email hanya ada tombol, klik tombolnya. Kode dan tombol dari email yang lebih lama tidak berlaku lagi.
+            {/* .notice itu flex: tanpa pembungkus, tiap potongan teks dan <b> jadi kolom sendiri. */}
+            <span>
+              Email reset dikirim ke <b>{email.trim()}</b>. Buka email <b>yang paling baru</b> (cek juga folder Spam), lalu masukkan kodenya di bawah. Kalau di email hanya ada tombol, klik tombolnya. Kode dan tombol dari email yang lebih lama tidak berlaku lagi.
+            </span>
           </div>
           {codeErr ? (
             <div className="notice" role="alert" style={{ background: "#fef2f2", color: "#b42318" }}>
