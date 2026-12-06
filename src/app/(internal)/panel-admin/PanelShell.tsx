@@ -225,6 +225,7 @@ const NAV: NavGroup[] = [
       { label: "Produk", href: "/panel-admin/produk", icon: "box" },
       { label: "Stok Opname", href: "/panel-admin/stok-opname", icon: "clipboard" },
       { label: "Anomali Stok", href: "/panel-admin/anomali-stok", icon: "alert" },
+      { label: "Menunggu Restock", href: "/panel-admin/menunggu-restock", icon: "clock" },
     ],
   },
 ];

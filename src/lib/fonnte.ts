@@ -1085,6 +1085,11 @@ export async function notifyCustomerReviewReminder(
   return sendToCustomer(order.customerWhatsapp, await withActivationLink(order.customerWhatsapp, finalMessage));
 }
 
+/** Kabar restock dari daftar tunggu (teks sudah jadi; lihat lib/restock-waitlist.ts). */
+export async function notifyCustomerRestock(customerWhatsapp: string, message: string): Promise<boolean> {
+  return sendToCustomer(customerWhatsapp, message);
+}
+
 export async function notifyCustomerPaymentReminder(
   order: PaymentReminderNotification
 ): Promise<boolean> {

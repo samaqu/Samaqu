@@ -1,0 +1,269 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell, CheckCircle, Loader2, Package, Plus, Send, X } from "lucide-react";
+import { useToast } from "@/components/ops/ui/use-toast";
+
+/**
+ * Menunggu Restock: customer yang minta dikabari saat barang ready lagi.
+ * Bot mencatat sendiri; admin menambah lewat form (nama opsional). Notif dikirim cron saat stok masuk,
+ * atau manual lewat tombol "Kabari".
+ */
+
+type Row = {
+  id: string;
+  created_at: string;
+  nomor: string;
+  nama: string | null;
+  product_id: string;
+  produk: string;
+  warna: string | null;
+  size: string;
+  sumber: "bot" | "admin";
+  status: "menunggu" | "dikabari" | "batal" | "kedaluwarsa";
+  notified_at: string | null;
+  stok: number | null;
+};
+type Variant = { product_id: string; product_name: string; color: string; service?: boolean; stock_efektif?: Record<string, number> };
+
+async function opsFetch(path: string, init?: RequestInit) {
+  const { supabase } = await import("@/lib/supabase");
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const res = await fetch(path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers || {}) },
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error || `Request gagal (${res.status})`);
+  return json;
+}
+
+const STATUS: Record<Row["status"], { label: string; bg: string; fg: string }> = {
+  menunggu: { label: "Menunggu", bg: "#fef3c7", fg: "#92400e" },
+  dikabari: { label: "Sudah dikabari", bg: "#dcfce7", fg: "#166534" },
+  batal: { label: "Dibatalkan", bg: "#f1f5f9", fg: "#475569" },
+  kedaluwarsa: { label: "Kedaluwarsa", bg: "#f1f5f9", fg: "#475569" },
+};
+type Filter = "menunggu" | "siap" | "dikabari" | "semua";
+const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
+const dateText = (iso: string) => new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
+
+export default function RestockPanelView() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [filter, setFilter] = useState<Filter>("menunggu");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["restock-waitlist"],
+    queryFn: async () => (await opsFetch("/api/ops/restock")) as { rows: Row[] },
+    refetchInterval: 60_000,
+  });
+  const rows = data?.rows ?? [];
+
+  const kpi = useMemo(() => {
+    const menunggu = rows.filter((r) => r.status === "menunggu");
+    const weekAgo = Date.now() - 7 * 86400000;
+    return {
+      menunggu: menunggu.length,
+      siap: menunggu.filter((r) => (r.stok ?? 0) > 0).length,
+      dikabari: rows.filter((r) => r.status === "dikabari" && r.notified_at && Date.parse(r.notified_at) >= weekAgo).length,
+    };
+  }, [rows]);
+
+  const shown = rows.filter((r) =>
+    filter === "semua" ? true : filter === "menunggu" ? r.status === "menunggu" : filter === "siap" ? r.status === "menunggu" && (r.stok ?? 0) > 0 : r.status === "dikabari",
+  );
+
+  async function act(row: Row, action: "kabari" | "batal") {
+    setBusy(row.id + action);
+    try {
+      await opsFetch("/api/ops/restock", { method: "PATCH", body: JSON.stringify({ id: row.id, action }) });
+      toast({ title: action === "kabari" ? "Customer sudah dikabari" : "Dibatalkan", description: "", variant: "success" });
+      await qc.invalidateQueries({ queryKey: ["restock-waitlist"] });
+    } catch (e) {
+      toast({ title: "Gagal", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const card = (icon: React.ReactNode, label: string, value: number, tint: string) => (
+    <div style={{ background: "#fff", borderRadius: 18, padding: "16px 18px", display: "flex", gap: 14, alignItems: "center", boxShadow: "0 1px 2px rgba(15,23,42,.06), 0 10px 28px -14px rgba(15,23,42,.18)" }}>
+      <span style={{ width: 42, height: 42, borderRadius: 14, display: "grid", placeItems: "center", background: tint, color: "#0f172a" }}>{icon}</span>
+      <div>
+        <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, color: "#0f172a" }}>{value}</div>
+        <div style={{ fontSize: 12.5, color: "#64748b", marginTop: 4 }}>{label}</div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ display: "grid", gap: 16, maxWidth: 1100, margin: "0 auto" }}>
+      <div style={{ borderRadius: 22, padding: "22px 24px", background: "linear-gradient(135deg,#0f172a,#1e293b)", color: "#fff", display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <div>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>Menunggu Restock</div>
+          <div style={{ fontSize: 13.5, opacity: 0.8, marginTop: 6, maxWidth: 520 }}>
+            Customer yang minta dikabari kalau barangnya ready lagi. Bot mencatat sendiri; begitu stok masuk, mereka dikabari otomatis.
+          </div>
+        </div>
+        <button onClick={() => setAdding(true)} style={{ display: "inline-flex", alignItems: "center", gap: 8, border: 0, background: "#fff", color: "#0f172a", fontWeight: 700, borderRadius: 14, padding: "11px 18px", cursor: "pointer" }}>
+          <Plus size={16} /> Tambah manual
+        </button>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+        {card(<Bell size={20} />, "Sedang menunggu", kpi.menunggu, "#fef3c7")}
+        {card(<Package size={20} />, "Stoknya sudah ada", kpi.siap, "#dcfce7")}
+        {card(<CheckCircle size={20} />, "Dikabari 7 hari terakhir", kpi.dikabari, "#dbeafe")}
+      </div>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {([["menunggu", "Menunggu"], ["siap", "Stok sudah ada"], ["dikabari", "Sudah dikabari"], ["semua", "Semua"]] as [Filter, string][]).map(([key, label]) => (
+          <button key={key} onClick={() => setFilter(key)} style={{ border: "1px solid " + (filter === key ? "#0f172a" : "#cbd5e1"), background: filter === key ? "#0f172a" : "#fff", color: filter === key ? "#fff" : "#334155", borderRadius: 999, padding: "8px 16px", fontWeight: 600, fontSize: 13.5, cursor: "pointer" }}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ background: "#fff", borderRadius: 18, overflow: "hidden", boxShadow: "0 1px 2px rgba(15,23,42,.06), 0 10px 28px -14px rgba(15,23,42,.18)" }}>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 14 }}>
+            <thead>
+              <tr style={{ textAlign: "left", color: "#64748b", fontSize: 12.5 }}>
+                {["Customer", "Barang", "Ukuran", "Daftar", "Status", ""].map((h) => (
+                  <th key={h} style={{ padding: "12px 16px", fontWeight: 600, borderBottom: "1px solid #e2e8f0" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: "#64748b" }}><Loader2 size={18} className="animate-spin" style={{ display: "inline" }} /> Memuat…</td></tr>
+              ) : shown.length === 0 ? (
+                <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: "#64748b" }}>Belum ada data di tampilan ini.</td></tr>
+              ) : (
+                shown.map((r) => {
+                  const st = STATUS[r.status];
+                  const ready = r.status === "menunggu" && (r.stok ?? 0) > 0;
+                  return (
+                    <tr key={r.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                      <td style={{ padding: "12px 16px" }}>
+                        <div style={{ fontWeight: 700, color: "#0f172a" }}>{r.nama || "Tanpa nama"}</div>
+                        <div style={{ fontSize: 12.5, color: "#64748b" }}>{r.nomor} · {r.sumber === "bot" ? "dicatat bot" : "dicatat admin"}</div>
+                      </td>
+                      <td style={{ padding: "12px 16px", color: "#0f172a" }}>{r.produk}{r.warna ? ` · ${r.warna}` : ""}</td>
+                      <td style={{ padding: "12px 16px", fontWeight: 700 }}>{r.size}</td>
+                      <td style={{ padding: "12px 16px", color: "#475569" }}>{dateText(r.created_at)}</td>
+                      <td style={{ padding: "12px 16px" }}>
+                        <span style={{ background: ready ? "#dcfce7" : st.bg, color: ready ? "#166534" : st.fg, borderRadius: 999, padding: "4px 11px", fontSize: 12.5, fontWeight: 700 }}>
+                          {ready ? `Stok ada (${r.stok})` : st.label}
+                        </span>
+                      </td>
+                      <td style={{ padding: "12px 16px", textAlign: "right", whiteSpace: "nowrap" }}>
+                        {r.status === "menunggu" && (
+                          <>
+                            <button disabled={!!busy} onClick={() => act(r, "kabari")} title="Kirim WhatsApp sekarang" style={{ border: 0, background: "#0f172a", color: "#fff", borderRadius: 10, padding: "7px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", marginRight: 6 }}>
+                              {busy === r.id + "kabari" ? <Loader2 size={14} className="animate-spin" /> : <><Send size={13} style={{ display: "inline", marginRight: 5 }} />Kabari</>}
+                            </button>
+                            <button disabled={!!busy} onClick={() => act(r, "batal")} style={{ border: "1px solid #cbd5e1", background: "#fff", color: "#475569", borderRadius: 10, padding: "7px 12px", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>Batal</button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {adding && <AddModal onClose={() => setAdding(false)} onSaved={async () => { setAdding(false); await qc.invalidateQueries({ queryKey: ["restock-waitlist"] }); }} />}
+    </div>
+  );
+}
+
+function AddModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void | Promise<void> }) {
+  const { toast } = useToast();
+  const [nama, setNama] = useState("");
+  const [nomor, setNomor] = useState("");
+  const [productId, setProductId] = useState("");
+  const [warna, setWarna] = useState("");
+  const [size, setSize] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const { data } = useQuery({
+    queryKey: ["restock-variants"],
+    queryFn: async () => (await opsFetch("/api/ops/product-variants?for=sale")) as { items: Variant[] },
+    staleTime: 5 * 60_000,
+  });
+  const variants = (data?.items ?? []).filter((v) => !v.service);
+  const products = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const v of variants) if (!m.has(v.product_id)) m.set(v.product_id, v.product_name);
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [variants]);
+  const colors = variants.filter((v) => v.product_id === productId).map((v) => v.color).filter((c) => c && c !== "default");
+
+  const field = { width: "100%", border: "1px solid #cbd5e1", borderRadius: 12, padding: "11px 13px", fontSize: 15, background: "#fff", color: "#0f172a" } as const;
+  const lbl = { display: "block", fontSize: 13, fontWeight: 600, color: "#475569", marginBottom: 6 } as const;
+
+  async function save() {
+    setSaving(true);
+    try {
+      await opsFetch("/api/ops/restock", {
+        method: "POST",
+        body: JSON.stringify({ nama, nomor, product_id: productId, produk: products.find(([id]) => id === productId)?.[1] ?? "", warna, size }),
+      });
+      toast({ title: "Tercatat di daftar tunggu", description: "", variant: "success" });
+      await onSaved();
+    } catch (e) {
+      toast({ title: "Gagal", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(15,23,42,.5)", display: "grid", placeItems: "center", padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 22, padding: 24, width: "100%", maxWidth: 440, display: "grid", gap: 14, maxHeight: "92vh", overflowY: "auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <b style={{ fontSize: 18, color: "#0f172a" }}>Tambah ke daftar tunggu</b>
+          <button onClick={onClose} aria-label="Tutup" style={{ border: 0, background: "transparent", cursor: "pointer" }}><X size={20} /></button>
+        </div>
+        <div><label style={lbl}>Nama (boleh kosong)</label><input style={field} value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Contoh: Budi" /></div>
+        <div><label style={lbl}>Nomor telepon *</label><input style={field} inputMode="tel" value={nomor} onChange={(e) => setNomor(e.target.value)} placeholder="0812 3456 7890" /></div>
+        <div>
+          <label style={lbl}>Barang *</label>
+          <select style={field} value={productId} onChange={(e) => { setProductId(e.target.value); setWarna(""); }}>
+            <option value="">Pilih barang</option>
+            {products.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </div>
+        {colors.length > 0 && (
+          <div>
+            <label style={lbl}>Warna</label>
+            <select style={field} value={warna} onChange={(e) => setWarna(e.target.value)}>
+              <option value="">Pilih warna</option>
+              {colors.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        )}
+        <div>
+          <label style={lbl}>Ukuran *</label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {SIZES.map((s) => (
+              <button key={s} type="button" onClick={() => setSize(s)} style={{ minWidth: 52, padding: "10px 0", borderRadius: 12, border: "1.5px solid " + (size === s ? "#0f172a" : "#cbd5e1"), background: size === s ? "#0f172a" : "#fff", color: size === s ? "#fff" : "#0f172a", fontWeight: 700, cursor: "pointer" }}>{s}</button>
+            ))}
+          </div>
+        </div>
+        <button onClick={save} disabled={saving || !nomor || !productId || !size} style={{ border: 0, borderRadius: 14, padding: "13px 0", fontWeight: 800, fontSize: 15, background: "#0f172a", color: "#fff", cursor: "pointer", opacity: saving || !nomor || !productId || !size ? 0.5 : 1 }}>
+          {saving ? "Menyimpan…" : "Simpan"}
+        </button>
+      </div>
+    </div>
+  );
+}
