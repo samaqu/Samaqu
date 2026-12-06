@@ -91,16 +91,18 @@ export default function AlamatPage() {
                   {a.address}{a.kecamatan ? `, ${a.kecamatan}` : ""}, {a.city}{a.province ? `, ${a.province}` : ""} {a.postal_code}
                 </p>
               </div>
-              {!a.is_default && (
-                <button onClick={() => setMenuFor(menuFor === a.id ? null : a.id)} className="shrink-0 text-[#9aa5a1] px-1" aria-label="Opsi">
-                  <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor"><circle cx="12" cy="5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="19" r="1.7" /></svg>
-                </button>
-              )}
+              <button onClick={() => setMenuFor(menuFor === a.id ? null : a.id)} className="shrink-0 text-[#9aa5a1] px-1" aria-label="Opsi">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor"><circle cx="12" cy="5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="19" r="1.7" /></svg>
+              </button>
               {menuFor === a.id && (
                 <div className="absolute right-4 top-12 z-20 w-44 rounded-xl bg-white shadow-lg border border-[#E8E8E8] py-1.5">
                   <Link href={to(`/akun/alamat/${a.id}`)} onClick={() => setMenuFor(null)} className="block px-4 py-2.5 text-sm font-semibold hover:bg-[#f2efe8]" style={{ color: "#000000" }}>Ubah</Link>
-                  <button onClick={() => jadikanUtama(a)} className="block w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-[#f2efe8]" style={{ color: "#000000" }}>Jadikan utama</button>
-                  <button onClick={() => hapus(a)} className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50">Hapus</button>
+                  {!a.is_default && (
+                    <>
+                      <button onClick={() => jadikanUtama(a)} className="block w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-[#f2efe8]" style={{ color: "#000000" }}>Jadikan utama</button>
+                      <button onClick={() => hapus(a)} className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50">Hapus</button>
+                    </>
+                  )}
                 </div>
               )}
             </article>

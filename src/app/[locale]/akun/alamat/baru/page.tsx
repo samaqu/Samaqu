@@ -77,7 +77,7 @@ export default function AlamatBaruPage() {
       await supabase.from("saved_addresses").update({ is_default: false }).eq("customer_id", c.id);
     }
     const payload = { ...form, phone: localPhone(form.phone), customer_id: c.id };
-    if (isEdit) await supabase.from("saved_addresses").update(payload).eq("id", id);
+    if (isEdit) await supabase.from("saved_addresses").update(payload).eq("id", id).eq("customer_id", c.id);
     else await supabase.from("saved_addresses").insert(payload);
 
     setSaving(false);
