@@ -3,7 +3,7 @@ import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getFonnteConfigs, normalizeWhatsappTarget, sendFonnteMessage } from "@/lib/fonnte";
 import { waMediaSignedUrl } from "@/lib/wa-media";
-import { HISTORY_SCAN, pickHistory, type HistoryRow } from "@/lib/wa-history";
+import { HISTORY_SCAN, mergeAdminReplies, pickHistory, type AdminReplyRow, type HistoryRow } from "@/lib/wa-history";
 
 /**
  * Kotak masuk WhatsApp untuk balasan manual/Claude (tabel `wa_inbox`).
@@ -149,7 +149,22 @@ export async function GET(req: NextRequest) {
       .neq("id", row.id)
       .order("created_at", { ascending: false })
       .limit(HISTORY_SCAN);
-    const history = pickHistory((recent || []) as HistoryRow[]);
+    // Balasan admin dari Academy WA Inbox tersimpan di `wa_admin_replies`, bukan di `wa_inbox.reply_text`. Tanpa ini bot
+    // tidak tahu apa yang dijawab admin saat ambil alih, lalu menjawab ulang atau bertentangan setelah dikembalikan.
+    // Gagal baca = riwayat seperti biasa.
+    let merged = (recent || []) as HistoryRow[];
+    try {
+      const { data: adminReplies } = await admin
+        .from("wa_admin_replies")
+        .select("id, message, media_url, created_at")
+        .eq("sender", row.sender)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      merged = mergeAdminReplies(merged, (adminReplies || []) as AdminReplyRow[], HISTORY_SCAN);
+    } catch {
+      // abaikan: riwayat bot tetap jalan tanpa balasan admin
+    }
+    const history = pickHistory(merged);
     const instruksi = (learnings || [])
       .filter((item) => item.scope === "global" || String(item.sender || "") === String(row.sender))
       .map((item) => ({ topic: item.topic, instruction: item.instruction, scope: item.scope }));

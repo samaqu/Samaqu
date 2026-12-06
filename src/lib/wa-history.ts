@@ -28,6 +28,36 @@ export const isAddressMessage = (r: HistoryRow) => {
 export const isRecapReply = (r: HistoryRow) => /ini rekap pesanannya/i.test(String(r.reply_text || ""));
 export const hasProof = (r: HistoryRow) => Boolean(r.media_key);
 
+export interface AdminReplyRow {
+  id: string;
+  message: string | null;
+  media_url: string | null;
+  created_at: string;
+}
+
+const squash = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
+
+/**
+ * Sisipkan balasan admin dari Academy WA Inbox (`wa_admin_replies`) ke riwayat. `recent` berurutan baru → lama,
+ * hasil juga baru → lama. Balasan yang teksnya sudah ada sebagai `reply_text` (jalur "dibalas manual" menyalinnya ke
+ * `wa_inbox`) tidak digandakan, dan balasan yang lebih tua dari jendela riwayat dibuang. Ditandai "(admin)" supaya bot
+ * tahu manusia yang menjawab.
+ */
+export function mergeAdminReplies(recent: HistoryRow[], replies: AdminReplyRow[], scanLimit = HISTORY_SCAN): HistoryRow[] {
+  if (!replies.length) return recent;
+  const oldest = recent.length >= scanLimit ? String(recent[recent.length - 1]?.created_at ?? "") : "";
+  const known = new Set(recent.map((r) => squash(r.reply_text)).filter(Boolean));
+  const extra: HistoryRow[] = [];
+  for (const r of replies) {
+    if (oldest && String(r.created_at) < oldest) continue;
+    const text = squash(r.message) || (r.media_url ? "[mengirim foto/lampiran]" : "");
+    if (!text || known.has(text)) continue;
+    extra.push({ id: `admin-${r.id}`, created_at: r.created_at, message: null, reply_text: `(admin) ${text}`, media_key: null });
+  }
+  if (!extra.length) return recent;
+  return [...recent, ...extra].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+
 /** `recent` berurutan baru → lama. Hasil berurutan lama → baru, tanpa duplikat. */
 export function pickHistory(recent: HistoryRow[]): HistoryRow[] {
   const latest = recent.slice(0, HISTORY_RECENT);
