@@ -188,7 +188,7 @@ export async function sendFonnteMessage(
   token: string,
   target: string,
   message: string,
-  opts: { url?: string; filename?: string } = {}
+  opts: { url?: string; filename?: string; inboxid?: string } = {}
 ): Promise<boolean> {
   if (!token || !target) return false;
 
@@ -196,6 +196,8 @@ export async function sendFonnteMessage(
     const form = new URLSearchParams({ target, message, countryCode: "62" });
     if (opts.url) form.set("url", opts.url);
     if (opts.filename) form.set("filename", opts.filename);
+    // Id pesan masuk Fonnte (fitur Inbox device): balasan tampil sebagai kutipan pesan itu.
+    if (opts.inboxid) form.set("inboxid", opts.inboxid);
 
     const response = await fetch(FONNTE_ENDPOINT, {
       method: "POST",

@@ -9,7 +9,8 @@ import { HISTORY_SCAN, pickHistory, type HistoryRow } from "@/lib/wa-history";
  * Kotak masuk WhatsApp untuk balasan manual/Claude (tabel `wa_inbox`).
  *
  * GET   ?limit=5        → klaim pesan `pending` (atomik per baris), ubah ke `processing`
- * POST  { target, message, inbox_id? } → kirim via device Fonnte jalur customer, tandai `sent`
+ * POST  { target, message, inbox_id?, quote? } → kirim via device Fonnte jalur customer, tandai `sent`
+ *       (`quote: true` + inbox_id: balasan mengutip pesan customer itu, lewat `inboxid` Fonnte)
  * PATCH { id, action: "skip"|"retry", note? }
  *
  * Mengirim memakai token yang SAMA dengan notifikasi customer (`getFonnteConfigs`) dan
@@ -218,18 +219,22 @@ export async function POST(req: NextRequest) {
 
   const admin = getSupabaseAdmin();
 
+  // Id pesan di Fonnte untuk fitur kutip. Hanya terisi kalau pemanggil meminta `quote: true`.
+  let quoteInboxid = "";
+
   // Anti-dobel level server: satu pesan masuk hanya boleh dibalas sekali.
   // Kalau run lain (atau Claude yang sama) mencoba mengirim lagi dengan inbox_id
   // yang sudah `sent`, permintaannya ditolak sebelum menyentuh Fonnte.
   if (inboxId) {
     const { data: existing } = await admin
       .from("wa_inbox")
-      .select("status, replied_at")
+      .select("status, replied_at, inboxid")
       .eq("id", inboxId)
       .maybeSingle();
     if (!existing) {
       return NextResponse.json({ error: "Pesan masuk tidak ditemukan" }, { status: 404 });
     }
+    if (body?.quote === true && existing.inboxid) quoteInboxid = String(existing.inboxid);
     if (existing.status === "sent") {
       return NextResponse.json(
         { error: "Pesan ini sudah dibalas sebelumnya. Tidak dikirim ulang." },
@@ -280,10 +285,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const sent = await sendFonnteMessage(customer.token, target, message, {
+  let sent = await sendFonnteMessage(customer.token, target, message, {
     url: mediaUrl || undefined,
     filename: mediaFilename || undefined,
+    inboxid: quoteInboxid || undefined,
   });
+  // Kutipan hanya pemanis: kalau Fonnte menolak karena inboxid, kirim ulang tanpa kutipan supaya balasan tidak hilang.
+  if (!sent && quoteInboxid) {
+    console.error("[WA-QUOTE] Fonnte menolak kutipan, kirim ulang tanpa kutipan:", inboxId);
+    sent = await sendFonnteMessage(customer.token, target, message, {
+      url: mediaUrl || undefined,
+      filename: mediaFilename || undefined,
+    });
+  }
   const now = new Date().toISOString();
 
   if (!sent) {
