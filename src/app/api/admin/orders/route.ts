@@ -8,10 +8,11 @@ import {
   notifyCustomerOrderDeliveredGosend,
   notifyCustomerOrderPaid,
   notifyCustomerOrderShipped,
+  notifyCustomerOrderShippedOther,
   notifyCustomerOrderShippedGosend,
 } from "@/lib/fonnte";
 import { isGosend } from "@/lib/gosend";
-import { buildCustomCourierMethod, isCustomCourier } from "@/lib/custom-courier";
+import { buildCustomCourierMethod, isCustomCourier, parseCustomCourier } from "@/lib/custom-courier";
 import { claimOrderNotification, recordShippedNotifyStatus, sendOnce } from "@/lib/order-notify";
 import { notifyResellerOrderPaid, notifyResellerOrderShipped } from "@/lib/reseller/notify";
 import { isCodOrderPayment } from "@/lib/payment-methods";
@@ -45,7 +46,7 @@ async function notifyShippedOnce(
   // dikabari. Kolom reseller_id dibaca langsung supaya pemanggil lama tidak berubah.
   const { data: resellerOrder } = await supabaseAdmin
     .from("orders")
-    .select("reseller_id")
+    .select("reseller_id, shipping_method")
     .eq("id", order.id)
     .maybeSingle();
   if (resellerOrder?.reseller_id) {
@@ -56,12 +57,16 @@ async function notifyShippedOnce(
   if (!(await claimOrderNotification(order.id, "shipped"))) return;
   let sent = false;
   try {
-    sent = await notifyCustomerOrderShipped({
+    const detail = {
       orderNumber: order.order_number || "",
       customerName: order.customer_name || "",
       customerWhatsapp: order.customer_whatsapp || "",
       awbNo: order.awb_no,
-    });
+    };
+    const lain = parseCustomCourier(resellerOrder?.shipping_method);
+    sent = lain
+      ? await notifyCustomerOrderShippedOther({ ...detail, courier: [lain.name, lain.service].filter(Boolean).join(" ") })
+      : await notifyCustomerOrderShipped(detail);
   } catch (e) {
     console.error("[ADMIN] Notifikasi 'dikirim' error:", order.order_number, e);
   }

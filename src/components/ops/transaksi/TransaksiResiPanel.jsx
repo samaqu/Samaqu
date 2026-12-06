@@ -26,6 +26,7 @@ import { formatRupiah } from "@/components/ops/transaksi/transaksi-format";
 import { formatTrackingTime } from "@/lib/jnt/track-status";
 import { jntServiceCodeFromShippingMethod } from "@/lib/jnt/layanan";
 import { gosendCaption, isGosend } from "@/lib/gosend";
+import ConfirmDialog from "@/components/ops/ConfirmDialog";
 import { buildCustomCourierMethod, CUSTOM_COURIER_NAME_MAX, CUSTOM_COURIER_SERVICE_MAX, customCourierLabel, isCustomCourier } from "@/lib/custom-courier";
 
 /** Label status kirim yang dipakai layar (nilainya dari `orders.shipping_status`). */
@@ -87,6 +88,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
   const [manualCourier, setManualCourier] = useState("");
   const [manualCourierService, setManualCourierService] = useState("");
   const [manualShipped, setManualShipped] = useState("belum");
+  const [confirmLain, setConfirmLain] = useState(false);
   const [manualBusy, setManualBusy] = useState(false);
   const [packagingPreview, setPackagingPreview] = useState(null);
   const [packagingQty, setPackagingQty] = useState({});
@@ -726,6 +728,29 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
 
           {!manualOpen && manualError ? (
             <p className="text-xs font-semibold text-red-600 dark:text-red-400">{manualError}</p>
+          ) : null}
+
+          {/* Kurir lain tidak punya scan J&T, jadi statusnya hanya bisa dimajukan manual. */}
+          {isCustom && bisaTandaiDikirim && !voided ? (
+            <>
+              <button
+                type="button"
+                disabled={shippingBusy}
+                onClick={() => setConfirmLain(true)}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl text-sm hover:bg-slate-800 dark:hover:bg-slate-100 transition-all disabled:opacity-60"
+              >
+                <Truck size={15} /> {shippingBusy ? "Memproses…" : "Tandai Dikirim"}
+              </button>
+              <ConfirmDialog
+                open={confirmLain}
+                zIndex={10000}
+                title="Tandai pesanan dikirim?"
+                message={`Klik hanya kalau paket sudah diambil kurir ${customCourierLabel(order.shipping_method)}. Customer akan dikirimi WA berisi nomor resi.`}
+                confirmLabel="Sudah diambil kurir"
+                onConfirm={() => { setConfirmLain(false); void tandaiDikirim(); }}
+                onCancel={() => setConfirmLain(false)}
+              />
+            </>
           ) : null}
 
           {/*

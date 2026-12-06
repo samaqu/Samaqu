@@ -999,6 +999,24 @@ export async function notifyCustomerActivationLink(name: string, whatsapp: strin
   );
 }
 
+/** WA "pesanan dikirim" untuk kurir lain (Paxel dsb.): tanpa sebutan J&T dan tanpa link Cek Resi. */
+export async function notifyCustomerOrderShippedOther(order: ShippedNotification & { courier: string }): Promise<boolean> {
+  const ka = greetingName(order.customerName);
+  const message = [
+    `Halo ${ka},`,
+    "",
+    `Pesanan ${ka} telah dikirim melalui ${order.courier}.`,
+    "",
+    `Nomor Pesanan: ${order.orderNumber}`,
+    `Nomor Resi: ${order.awbNo}`,
+    "",
+    `Paket bisa dipantau lewat aplikasi atau situs ekspedisinya.`,
+    "",
+    `Terima kasih telah mempercayakan kebutuhan ${ka} kepada SAMAQU.`,
+  ].join("\n");
+  return sendToCustomer(order.customerWhatsapp, message);
+}
+
 export async function notifyCustomerOrderShipped(order: ShippedNotification): Promise<boolean> {
   const link = trackingUrl(order.awbNo);
   const message = await buildNotifikasi("pesanan-dikirim", buildOrderShippedMessage(order), {
