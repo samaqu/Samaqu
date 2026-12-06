@@ -70,15 +70,9 @@ export function restockMessage(row: Pick<WaitRow, "nama" | "produk" | "warna" | 
   const sapa = row.nama ? `Halo Ka ${row.nama.split(/\s+/)[0]}, ada kabar baik nih!` : "Halo Ka, ada kabar baik nih!";
   const barang = `${row.produk}${row.warna ? ` ${row.warna}` : ""} size ${row.size}`;
   return (
-    `${sapa}
-
-` +
-    `Sesuai permintaan Kakak sebelumnya, kami mau mengabari kalau ${barang} sudah tersedia kembali.
-
-` +
-    "Kalau Kakak masih berminat, boleh langsung kabari saya ya. Nanti saya bantu amankan stoknya sekaligus proses pesanannya.
-
-" +
+    `${sapa}\n\n` +
+    `Sesuai permintaan Kakak sebelumnya, kami mau mengabari kalau ${barang} sudah tersedia kembali.\n\n` +
+    "Kalau Kakak masih berminat, boleh langsung kabari saya ya. Nanti saya bantu amankan stoknya sekaligus proses pesanannya.\n\n" +
     "Terima kasih sudah menunggu, Ka. Ditunggu kabarnya!"
   );
 }
