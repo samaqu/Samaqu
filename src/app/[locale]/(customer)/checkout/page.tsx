@@ -1232,9 +1232,9 @@ function CheckoutContent() {
               </div>
             ) : (
               <>
-                <div className="flex gap-2 mt-5 sm:mt-6">
-                  <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} className="checkout-input flex-1 rounded-xl px-4 py-3 text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" }} placeholder="Kode promo" />
-                  <button type="button" onClick={applyPromo} className="rounded-xl px-5 text-sm font-ui font-semibold" style={{ background: "#e8e2da", color: "var(--espresso)" }}>Terapkan</button>
+                <div className="flex gap-2 mt-5 sm:mt-6 min-w-0">
+                  <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} className="checkout-input flex-1 min-w-0 w-full rounded-xl px-3.5 sm:px-4 py-3 text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" }} placeholder="Kode promo" />
+                  <button type="button" onClick={applyPromo} className="shrink-0 whitespace-nowrap rounded-xl px-4 sm:px-5 py-3 text-sm font-ui font-semibold" style={{ background: "#e8e2da", color: "var(--espresso)" }}>Terapkan</button>
                 </div>
                 {promoError && <p className="text-[11px] mt-1.5 font-ui" style={{ color: "#e74c3c" }}>{promoError}</p>}
               </>

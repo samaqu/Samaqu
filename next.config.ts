@@ -140,6 +140,9 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       ...publicMediaFolders.map((source) => ({ source, headers: publicMediaHeaders })),
+      // Favicon diminta di setiap pindah halaman; tanpa cache panjang tiap kali dihitung 1 CDN Request.
+      { source: "/favicon.ico", headers: publicMediaHeaders },
+      { source: "/favicon.svg", headers: publicMediaHeaders },
     ];
   },
   images: {
