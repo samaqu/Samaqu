@@ -118,7 +118,7 @@ export default function AlamatPage() {
         </div>
       )}
 
-      <Link href={to("/akun/alamat/baru")} className="akun-btn-green block text-center w-full mt-5 py-4 rounded-full font-extrabold text-sm md:text-base transition active:scale-[.99]">
+      <Link href={to("/akun/alamat/baru")} className="akun-btn-green block text-center w-full md:w-auto md:max-w-[340px] md:px-10 mt-5 py-4 rounded-full font-extrabold text-sm md:text-base transition active:scale-[.99]">
         + Tambah Alamat Baru
       </Link>
     </>
