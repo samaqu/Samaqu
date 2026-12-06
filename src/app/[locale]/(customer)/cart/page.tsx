@@ -111,6 +111,7 @@ export default function CartPage() {
                             <Trash2 size={14} />
                           </button>
                         </div>
+                        {item.model && <p className="text-[11px] font-ui mt-0.5" style={{ color: "var(--coffee)" }}>Model: {item.model}</p>}
                         <div className="flex items-center gap-1.5 mt-0.5">
                           {item.kain && (
                             <span className="text-[11px] font-ui" style={{ color: "var(--coffee)" }}>

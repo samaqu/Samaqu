@@ -12,6 +12,8 @@ export interface CartItem {
   size: string;
   series?: string;
   kain?: string;
+  /** Model Koko (Lengan Panjang/Pendek); hanya diisi untuk produk yang punya pasangan lengan. */
+  model?: string;
   qty: number;
   notes?: string;
   // Create Your Price

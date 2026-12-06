@@ -793,10 +793,12 @@ function CheckoutContent() {
     }
   }
 
-  const selectStyle: React.CSSProperties = { background: "white", border: "1px solid rgba(0,0,0,.25)", color: "var(--espresso)", outline: "none" };
+  const CARD_STYLE: React.CSSProperties = { border: "1px solid rgba(0,0,0,.06)", boxShadow: "0 1px 2px rgba(0,0,0,.04), 0 12px 32px -12px rgba(0,0,0,.10)" };
+  const selectStyle: React.CSSProperties = { background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" };
 
   return (
     <section className="min-h-screen" style={{ background: "var(--cream)" }}>
+      <style>{`.checkout-input{transition:border-color .15s,box-shadow .15s}.checkout-input:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(0,0,0,.08)}`}</style>
       {/* Header */}
       <header style={{ borderBottom: "1px solid rgba(0,0,0,.08)" }}>
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
@@ -819,10 +821,10 @@ function CheckoutContent() {
           <span style={{ color: "rgba(0,0,0,.3)" }}>/</span>
           <span className="font-medium" style={{ color: orderPlaced ? "var(--gold)" : "var(--text-muted)" }}>Selesai</span>
         </nav>
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl italic mt-3 sm:mt-4" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "var(--espresso)" }}>
+        <h1 className="text-[28px] sm:text-4xl lg:text-[44px] leading-[1.1] font-semibold tracking-tight mt-4 sm:mt-5" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "var(--espresso)" }}>
           {orderPlaced ? "Pesanan Terkirim" : "Detail Pemesanan"}
         </h1>
-        <p className="mt-2 max-w-xl text-[13px] sm:text-sm font-ui leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+        <p className="mt-3 max-w-xl text-sm sm:text-[15px] font-ui leading-relaxed" style={{ color: "var(--text-secondary)" }}>
           {orderPlaced ? "Pesanan Anda sedang menunggu verifikasi admin." : "Lengkapi data di bawah untuk menyelesaikan pesanan Anda. Tim kami siap membantu konsultasi ukuran bila diperlukan."}
         </p>
       </div>
@@ -832,40 +834,40 @@ function CheckoutContent() {
         {/* Left: Form */}
         <form id="checkout-form" className="space-y-8 sm:space-y-10" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
           {/* Section 1: Contact */}
-          <section>
-            <div className="flex items-center gap-3 mb-4 sm:mb-5">
-              <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold" style={{ background: "var(--espresso)", color: "var(--cream)" }}>1</span>
-              <h2 className="text-xl sm:text-2xl italic" style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}>Informasi Kontak</h2>
+          <section className="rounded-2xl p-5 sm:p-7 bg-white" style={CARD_STYLE}>
+            <div className="flex items-center gap-3 mb-5 sm:mb-6">
+              <span className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-ui font-semibold shadow-sm" style={{ background: "var(--espresso)", color: "var(--cream)" }}>1</span>
+              <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight" style={{ color: "var(--espresso)" }}>Informasi Kontak</h2>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div className="sm:col-span-2" data-field="nama">
-                <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: errors.nama ? "#e74c3c" : "var(--text-secondary)" }}>Nama Lengkap <span style={{ color: "var(--gold)" }}>*</span></label>
-                <input type="text" value={nama} onChange={(e) => { setNama(e.target.value); setErrors((p) => ({ ...p, nama: "" })); }} className="w-full rounded-lg px-4 py-3 text-sm font-ui" style={{ ...selectStyle, border: `1px solid ${errors.nama ? "#e74c3c" : "rgba(0,0,0,.25)"}` }} placeholder="Contoh: Ahmad Fauzi" />
+                <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.nama ? "#e74c3c" : "var(--text-secondary)" }}>Nama Lengkap <span style={{ color: "var(--gold)" }}>*</span></label>
+                <input type="text" value={nama} onChange={(e) => { setNama(e.target.value); setErrors((p) => ({ ...p, nama: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.nama ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Ahmad Fauzi" />
                 {errors.nama && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.nama}</p>}
               </div>
               <div>
-                <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: "var(--text-secondary)" }}>Email</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg px-4 py-3 text-sm font-ui" style={selectStyle} placeholder="nama@email.com" />
+                <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Email</label>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={selectStyle} placeholder="nama@email.com" />
               </div>
               <div data-field="whatsapp">
-                <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: errors.whatsapp ? "#e74c3c" : "var(--text-secondary)" }}>Nomor WhatsApp <span style={{ color: "var(--gold)" }}>*</span></label>
-                <input type="tel" value={whatsapp} onChange={(e) => { setWhatsapp(e.target.value); setErrors((p) => ({ ...p, whatsapp: "" })); }} className="w-full rounded-lg px-4 py-3 text-sm font-ui" style={{ ...selectStyle, border: `1px solid ${errors.whatsapp ? "#e74c3c" : "rgba(0,0,0,.25)"}` }} placeholder="0812 3456 7890" />
+                <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.whatsapp ? "#e74c3c" : "var(--text-secondary)" }}>Nomor WhatsApp <span style={{ color: "var(--gold)" }}>*</span></label>
+                <input type="tel" value={whatsapp} onChange={(e) => { setWhatsapp(e.target.value); setErrors((p) => ({ ...p, whatsapp: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.whatsapp ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="0812 3456 7890" />
                 {errors.whatsapp && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.whatsapp}</p>}
               </div>
             </div>
           </section>
 
           {/* Section 2: Shipping Address */}
-          <section>
-            <div className="flex items-center gap-3 mb-4 sm:mb-5">
-              <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold" style={{ background: "var(--espresso)", color: "var(--cream)" }}>2</span>
-              <h2 className="text-xl sm:text-2xl italic" style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}>Alamat Pengiriman</h2>
+          <section className="rounded-2xl p-5 sm:p-7 bg-white" style={CARD_STYLE}>
+            <div className="flex items-center gap-3 mb-5 sm:mb-6">
+              <span className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-ui font-semibold shadow-sm" style={{ background: "var(--espresso)", color: "var(--cream)" }}>2</span>
+              <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight" style={{ color: "var(--espresso)" }}>Alamat Pengiriman</h2>
             </div>
 
             {savedAddresses.length > 0 && !showNewAddress && (
               <div className="mb-4 space-y-2">
                 {savedAddresses.map((addr) => (
-                  <label key={addr.id} className="flex items-start gap-3 rounded-xl p-3 cursor-pointer transition-all" style={{ border: `1.5px solid ${selectedAddressId === addr.id ? "var(--gold)" : "rgba(0,0,0,.15)"}`, background: selectedAddressId === addr.id ? "rgba(0,0,0,.04)" : "white" }}
+                  <label key={addr.id} className="flex items-start gap-3 rounded-2xl p-4 cursor-pointer transition-all hover:shadow-sm" style={{ border: `1.5px solid ${selectedAddressId === addr.id ? "var(--gold)" : "rgba(0,0,0,.15)"}`, background: selectedAddressId === addr.id ? "rgba(0,0,0,.04)" : "white" }}
                     onClick={() => handleSelectAddress(addr)}>
                     <span className="relative w-4 h-4 rounded-full border-2 flex-shrink-0 mt-0.5" style={{ borderColor: selectedAddressId === addr.id ? "var(--gold)" : "var(--text-muted)" }}>
                       {selectedAddressId === addr.id && <span className="absolute inset-[3px] rounded-full" style={{ background: "var(--gold)" }} />}
@@ -892,8 +894,8 @@ function CheckoutContent() {
                   </div>
                 )}
                 <div className="sm:col-span-2" data-field="alamat">
-                  <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: errors.alamat ? "#e74c3c" : "var(--text-secondary)" }}>Alamat Lengkap <span style={{ color: "var(--gold)" }}>*</span></label>
-                  <textarea rows={3} value={alamat} onChange={(e) => { setAlamat(e.target.value); setErrors((p) => ({ ...p, alamat: "" })); }} className="w-full rounded-lg px-4 py-3 text-sm font-ui resize-none" style={{ ...selectStyle, border: `1px solid ${errors.alamat ? "#e74c3c" : "rgba(0,0,0,.25)"}` }} placeholder="Jalan, nomor rumah, RT/RW, kelurahan" />
+                  <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.alamat ? "#e74c3c" : "var(--text-secondary)" }}>Alamat Lengkap <span style={{ color: "var(--gold)" }}>*</span></label>
+                  <textarea rows={3} value={alamat} onChange={(e) => { setAlamat(e.target.value); setErrors((p) => ({ ...p, alamat: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui resize-none" style={{ ...selectStyle, border: `1px solid ${errors.alamat ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Jalan, nomor rumah, RT/RW, kelurahan" />
                   {errors.alamat && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.alamat}</p>}
                 </div>
                 <div className="sm:col-span-2" data-field="provinsi">
@@ -916,8 +918,8 @@ function CheckoutContent() {
                 <div data-field="kota">
                   {wilayahManual ? (
                     <>
-                      <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: errors.kota ? "#e74c3c" : "var(--text-secondary)" }}>Kota / Kabupaten <span style={{ color: "var(--gold)" }}>*</span></label>
-                      <input type="text" value={kota} onChange={(e) => { setKota(e.target.value); setErrors((p) => ({ ...p, kota: "" })); lastResolvedRef.current = ""; }} className="w-full rounded-lg px-4 py-3 text-sm font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kota ? "#e74c3c" : "rgba(0,0,0,.25)"}` }} placeholder="Contoh: Jakarta Barat" />
+                      <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.kota ? "#e74c3c" : "var(--text-secondary)" }}>Kota / Kabupaten <span style={{ color: "var(--gold)" }}>*</span></label>
+                      <input type="text" value={kota} onChange={(e) => { setKota(e.target.value); setErrors((p) => ({ ...p, kota: "" })); lastResolvedRef.current = ""; }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kota ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Jakarta Barat" />
                       {errors.kota && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.kota}</p>}
                     </>
                   ) : (
@@ -940,14 +942,14 @@ function CheckoutContent() {
                 <div data-field="kecamatan">
                   {wilayahManual ? (
                     <>
-                      <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: errors.kecamatan ? "#e74c3c" : "var(--text-secondary)" }}>Kecamatan <span style={{ color: "var(--gold)" }}>*</span></label>
+                      <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.kecamatan ? "#e74c3c" : "var(--text-secondary)" }}>Kecamatan <span style={{ color: "var(--gold)" }}>*</span></label>
                       <input type="text" value={kecamatanName} onChange={(e) => {
                         setKecamatanName(e.target.value);
                         setErrors((p) => ({ ...p, kecamatan: "" }));
                         lastResolvedRef.current = "";
                         setShipOptions([]);
                         setSelectedShipping(null);
-                      }} className="w-full rounded-lg px-4 py-3 text-sm font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kecamatan ? "#e74c3c" : "rgba(0,0,0,.25)"}` }} placeholder="Contoh: Cengkareng" />
+                      }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kecamatan ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Cengkareng" />
                       {errors.kecamatan && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.kecamatan}</p>}
                     </>
                   ) : (
@@ -981,23 +983,23 @@ function CheckoutContent() {
                   </button>
                 </div>
                 <div data-field="kodepos">
-                  <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: errors.kodepos ? "#e74c3c" : "var(--text-secondary)" }}>Kode Pos</label>
-                  <input type="text" value={kodepos} onChange={(e) => { setKodepos(e.target.value); setErrors((p) => ({ ...p, kodepos: "" })); }} className="w-full rounded-lg px-4 py-3 text-sm font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kodepos ? "#e74c3c" : "rgba(0,0,0,.25)"}` }} placeholder="40123" />
+                  <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.kodepos ? "#e74c3c" : "var(--text-secondary)" }}>Kode Pos</label>
+                  <input type="text" value={kodepos} onChange={(e) => { setKodepos(e.target.value); setErrors((p) => ({ ...p, kodepos: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kodepos ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="40123" />
                   {errors.kodepos && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.kodepos}</p>}
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[13px] sm:text-sm font-ui mb-1.5" style={{ color: "var(--text-secondary)" }}>Catatan pesanan (opsional)</label>
-                  <input type="text" value={catatanKurir} onChange={(e) => setCatatanKurir(e.target.value)} className="w-full rounded-lg px-4 py-3 text-sm font-ui" style={selectStyle} placeholder="Contoh: packing khusus, tambah nama, dll." />
+                  <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Catatan pesanan (opsional)</label>
+                  <input type="text" value={catatanKurir} onChange={(e) => setCatatanKurir(e.target.value)} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={selectStyle} placeholder="Contoh: packing khusus, tambah nama, dll." />
                 </div>
               </div>
             )}
           </section>
 
           {/* Section 3: Shipping Method — RajaOngkir */}
-          <section>
-            <div className="flex items-center gap-3 mb-4 sm:mb-5">
-              <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold" style={{ background: "var(--espresso)", color: "var(--cream)" }}>3</span>
-              <h2 className="text-xl sm:text-2xl italic" style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}>Metode Pengiriman</h2>
+          <section className="rounded-2xl p-5 sm:p-7 bg-white" style={CARD_STYLE}>
+            <div className="flex items-center gap-3 mb-5 sm:mb-6">
+              <span className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-ui font-semibold shadow-sm" style={{ background: "var(--espresso)", color: "var(--cream)" }}>3</span>
+              <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight" style={{ color: "var(--espresso)" }}>Metode Pengiriman</h2>
             </div>
 
             {/* Origin not set warning */}
@@ -1047,8 +1049,8 @@ function CheckoutContent() {
                   return (
                     <label
                       key={`${opt.courier}-${opt.service}-${i}`}
-                      className="relative rounded-xl p-4 flex items-start gap-3 cursor-pointer transition-all"
-                      style={{ border: `1.5px solid ${isActive ? "var(--gold)" : "rgba(0,0,0,.25)"}`, background: isActive ? "white" : "transparent" }}
+                      className="relative rounded-2xl p-4 flex items-start gap-3 cursor-pointer transition-all hover:shadow-sm"
+                      style={{ border: `1.5px solid ${isActive ? "var(--gold)" : "rgba(0,0,0,.14)"}`, background: isActive ? "rgba(0,0,0,.035)" : "white" }}
                     >
                       <input
                         type="radio"
@@ -1108,10 +1110,10 @@ function CheckoutContent() {
           </section>
 
           {/* Section 4: Payment Method */}
-          <section data-field="payment">
-            <div className="flex items-center gap-3 mb-4 sm:mb-5">
-              <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold" style={{ background: "var(--espresso)", color: "var(--cream)" }}>4</span>
-              <h2 className="text-xl sm:text-2xl italic" style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}>Metode Pembayaran</h2>
+          <section data-field="payment" className="rounded-2xl p-5 sm:p-7 bg-white" style={CARD_STYLE}>
+            <div className="flex items-center gap-3 mb-5 sm:mb-6">
+              <span className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-ui font-semibold shadow-sm" style={{ background: "var(--espresso)", color: "var(--cream)" }}>4</span>
+              <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight" style={{ color: "var(--espresso)" }}>Metode Pembayaran</h2>
             </div>
             <div className="space-y-3">
               {paymentMethods.length === 0 ? (
@@ -1125,8 +1127,8 @@ function CheckoutContent() {
                 return (
                   <label
                     key={pm.id}
-                    className="pay-option relative rounded-xl p-4 flex items-center gap-3 cursor-pointer transition-all"
-                    style={{ border: `1.5px solid ${active ? "var(--gold)" : "rgba(0,0,0,.25)"}`, background: active ? "white" : "transparent" }}
+                    className="pay-option relative rounded-2xl p-4 flex items-center gap-3 cursor-pointer transition-all hover:shadow-sm"
+                    style={{ border: `1.5px solid ${active ? "var(--gold)" : "rgba(0,0,0,.14)"}`, background: active ? "rgba(0,0,0,.035)" : "white" }}
                   >
                     <input type="radio" name="pay" value={pm.id} checked={active} onChange={() => setPayment(pm.id)} className="sr-only" />
                     <span className="relative w-4 h-4 rounded-full border-2 flex-shrink-0" style={{ borderColor: active ? "var(--gold)" : "var(--text-muted)" }}>
@@ -1155,14 +1157,14 @@ function CheckoutContent() {
 
         {/* Right: Order Summary */}
         <aside className="lg:sticky lg:top-8">
-          <div className="rounded-2xl p-5 sm:p-7" style={{ background: "var(--bg-secondary, #f0ebe5)", border: "1px solid rgba(0,0,0,.08)" }}>
-            <h2 className="text-xl sm:text-2xl italic mb-4 sm:mb-5" style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}>Ringkasan Pesanan</h2>
+          <div className="rounded-2xl p-5 sm:p-7 bg-white" style={CARD_STYLE}>
+            <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight mb-5" style={{ color: "var(--espresso)" }}>Ringkasan Pesanan</h2>
 
             {isCartMode ? (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {items.map((item) => (
                   <div key={`${item.id}-${item.color}-${item.size}-${item.series ?? ""}`} className="flex gap-3 sm:gap-4">
-                    <div className="relative w-16 h-20 sm:w-20 sm:h-24 rounded-lg flex-shrink-0 overflow-hidden" style={{ background: "#e5e5e5" }}>
+                    <div className="relative w-20 h-24 sm:w-[88px] sm:h-[108px] rounded-xl flex-shrink-0 overflow-hidden" style={{ background: "#e5e5e5" }}>
                       <PublicPhoto
                         src={cloudinaryUrl(item.image, { width: 160 })}
                         alt={item.name}
@@ -1171,8 +1173,9 @@ function CheckoutContent() {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13px] sm:text-sm font-ui font-medium leading-snug" style={{ color: "var(--espresso)" }}>{item.name}</p>
-                      <p className="text-[11px] sm:text-xs font-ui mt-0.5" style={{ color: "var(--text-muted)" }}>
+                      <p className="text-sm sm:text-[15px] font-ui font-semibold leading-snug" style={{ color: "var(--espresso)" }}>{item.name}</p>
+                      {item.model && <p className="inline-block mt-1 rounded-full px-2.5 py-0.5 text-[11px] sm:text-xs font-ui font-medium" style={{ background: "rgba(0,0,0,.07)", color: "var(--espresso)" }}>Model: {item.model}</p>}
+                      <p className="text-xs sm:text-[13px] font-ui mt-1" style={{ color: "var(--text-muted)" }}>
                         {[item.kain ? `Kain ${item.kain}` : null, item.series, (item.color !== "-" && item.color !== "default") ? (isPaketItem(item) ? item.color : `Warna: ${item.color}`) : null, isPaketItem(item) ? null : `Ukuran: ${item.size}`, `×${item.qty}`].filter(Boolean).join(' · ')}
                       </p>
                       <p className="text-[10px] sm:text-[11px] font-ui mt-0.5" style={{ color: "var(--text-muted)" }}>
@@ -1181,7 +1184,7 @@ function CheckoutContent() {
                       {item.create_your_price_enabled && item.customer_price && (
                         <p className="text-[10px] sm:text-[11px] font-ui mt-0.5" style={{ color: "var(--gold)" }}>Harga pilihanmu</p>
                       )}
-                      <p className="text-[13px] sm:text-sm font-ui font-semibold mt-1" style={{ color: "var(--espresso)" }}>Rp {((item.create_your_price_enabled && item.customer_price ? item.customer_price : item.price) * item.qty).toLocaleString("id-ID")}</p>
+                      <p className="text-sm sm:text-[15px] font-ui font-semibold mt-1.5" style={{ color: "var(--espresso)" }}>Rp {((item.create_your_price_enabled && item.customer_price ? item.customer_price : item.price) * item.qty).toLocaleString("id-ID")}</p>
                     </div>
                   </div>
                 ))}
@@ -1192,7 +1195,7 @@ function CheckoutContent() {
               </p>
             ) : (
               <div className="flex gap-3 sm:gap-4">
-                <div className="relative w-16 h-20 sm:w-20 sm:h-24 rounded-lg flex-shrink-0 overflow-hidden" style={{ background: "#e5e5e5" }}>
+                <div className="relative w-20 h-24 sm:w-[88px] sm:h-[108px] rounded-xl flex-shrink-0 overflow-hidden" style={{ background: "#e5e5e5" }}>
                   <PublicPhoto
                     src={cloudinaryUrl(product.image, { width: 160 })}
                     alt={product.name}
@@ -1230,8 +1233,8 @@ function CheckoutContent() {
             ) : (
               <>
                 <div className="flex gap-2 mt-5 sm:mt-6">
-                  <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} className="flex-1 rounded-lg px-3.5 py-2.5 text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.25)", color: "var(--espresso)", outline: "none" }} placeholder="Kode promo" />
-                  <button type="button" onClick={applyPromo} className="rounded-lg px-4 text-sm font-ui font-medium" style={{ background: "#e8e2da", color: "var(--espresso)" }}>Terapkan</button>
+                  <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} className="checkout-input flex-1 rounded-xl px-4 py-3 text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" }} placeholder="Kode promo" />
+                  <button type="button" onClick={applyPromo} className="rounded-xl px-5 text-sm font-ui font-semibold" style={{ background: "#e8e2da", color: "var(--espresso)" }}>Terapkan</button>
                 </div>
                 {promoError && <p className="text-[11px] mt-1.5 font-ui" style={{ color: "#e74c3c" }}>{promoError}</p>}
               </>
@@ -1273,13 +1276,13 @@ function CheckoutContent() {
                 </div>
               )}
               <div className="flex justify-between items-baseline pt-2 sm:pt-3 mt-1" style={{ borderTop: "1px solid rgba(0,0,0,.15)" }}>
-                <span className="text-lg sm:text-xl italic" style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}>Total</span>
-                <span className="text-lg sm:text-xl font-ui font-semibold" style={{ color: "var(--espresso)" }}>Rp {total.toLocaleString("id-ID")}</span>
+                <span className="text-base sm:text-lg font-ui font-semibold">Total</span>
+                <span className="text-xl sm:text-2xl font-ui font-bold" style={{ color: "var(--espresso)" }}>Rp {total.toLocaleString("id-ID")}</span>
               </div>
             </div>
 
             {/* Submit (desktop) */}
-            <button type="submit" form="checkout-form" disabled={submitting} className="hidden lg:block w-full mt-5 sm:mt-6 rounded-xl py-4 text-sm font-ui font-medium tracking-wide transition-all" style={{ background: "var(--espresso)", color: "var(--cream)" }}>
+            <button type="submit" form="checkout-form" disabled={submitting} className="hidden lg:block w-full mt-5 sm:mt-6 rounded-2xl py-4 text-[15px] font-ui font-semibold tracking-wide transition-all shadow-lg active:scale-[.99] disabled:opacity-60" style={{ background: "var(--espresso)", color: "var(--cream)" }}>
               {submitting ? "Memproses…" : "Buat Pesanan"}
             </button>
 
@@ -1301,7 +1304,7 @@ function CheckoutContent() {
 
       {/* Sticky mobile submit bar */}
       <div className="lg:hidden fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40 px-4 pt-3" style={{ background: "linear-gradient(to top, var(--cream) 70%, transparent)", paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
-        <button type="submit" form="checkout-form" disabled={submitting} className="w-full rounded-xl py-4 text-sm font-ui font-medium tracking-wide transition-all" style={{ background: "var(--espresso)", color: "var(--cream)" }}>
+        <button type="submit" form="checkout-form" disabled={submitting} className="w-full rounded-2xl py-4 text-[15px] font-ui font-semibold tracking-wide transition-all shadow-lg active:scale-[.99] disabled:opacity-60" style={{ background: "var(--espresso)", color: "var(--cream)" }}>
           {submitting ? "Memproses…" : "Buat Pesanan"}
         </button>
       </div>

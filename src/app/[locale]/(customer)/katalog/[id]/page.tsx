@@ -620,6 +620,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       size: selectedSize,
       series: availableSeries.find((s) => s.id === displayId)?.series || product.series || undefined,
       kain: product.jenis_kain?.name || product.kain || undefined,
+      model: lenganPendek ? (pendekActive ? LENGAN_PENDEK : LENGAN_PANJANG) : undefined,
       qty,
       // CYP fields
       customer_price: isCYP ? finalCYPPrice : undefined,
