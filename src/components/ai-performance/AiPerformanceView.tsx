@@ -5,6 +5,7 @@ import { Check, Loader2, MessageSquare, RefreshCw, Sparkles, Users, Wallet, XCir
 import { opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { isAdminHours } from "@/lib/admin-hours";
 import FollowupAgentCard from "@/components/ai-performance/FollowupAgentCard";
+import RestockCard from "@/components/ai-performance/RestockCard";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PromoFchSection, { type PromoFchData } from "@/components/ops/laporan/PromoFchSection";
 
@@ -445,6 +446,8 @@ export default function AiPerformanceView() {
               ]}
             />
           </div>
+
+          <RestockCard />
 
           <ChatRamaiChart data={stats.chatRamai} periode={periode} />
 
