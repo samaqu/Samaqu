@@ -277,8 +277,9 @@ function AddModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
   }
 
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(15,23,42,.5)", display: "grid", placeItems: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 22, padding: 24, width: "100%", maxWidth: 460, display: "grid", gap: 14, maxHeight: "92vh", overflowY: "auto" }}>
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(15,23,42,.5)", display: "flex", justifyContent: "flex-end" }}>
+      <style>{`@keyframes restockDrawerIn{from{transform:translateX(100%)}to{transform:none}}`}</style>
+      <aside onClick={(e) => e.stopPropagation()} style={{ background: "#fff", width: "min(480px,100vw)", height: "100%", padding: 24, display: "grid", gap: 14, alignContent: "start", overflowY: "auto", boxShadow: "-18px 0 48px -12px rgba(15,23,42,.3)", animation: "restockDrawerIn .22s ease-out" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <b style={{ fontSize: 18, color: "#0f172a" }}>Tambah ke daftar tunggu</b>
           <button onClick={onClose} aria-label="Tutup" style={{ border: 0, background: "transparent", cursor: "pointer" }}><X size={20} /></button>
@@ -372,7 +373,7 @@ function AddModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
         <button onClick={save} disabled={saving || !ready} style={{ border: 0, borderRadius: 14, padding: "13px 0", fontWeight: 800, fontSize: 15, background: "#0f172a", color: "#fff", cursor: "pointer", opacity: saving || !ready ? 0.5 : 1 }}>
           {saving ? "Menyimpan…" : "Simpan"}
         </button>
-      </div>
+      </aside>
     </div>
   );
 }
