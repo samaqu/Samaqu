@@ -32,6 +32,14 @@ import {
 export const dynamic = "force-dynamic";
 
 const CHUNK = 120;
+
+/** Nama PIC dirapikan: "agent" dan "Agent" sama; huruf pertama besar. Kosong = tidak ada PIC. */
+function rapikanPic(value: string | null | undefined): string {
+  const nama = String(value ?? "").trim().replace(/s+/g, " ");
+  if (!nama) return "";
+  if (nama.toLowerCase() === "agent") return "Agent (Bot WA)";
+  return nama === nama.toLowerCase() ? nama.charAt(0).toUpperCase() + nama.slice(1) : nama;
+}
 const COVER_PRODUCT_ID = "cover-hanger";
 const COVER_SIZE = "ALL SIZE";
 
@@ -184,8 +192,46 @@ export async function GET(req: NextRequest) {
       .filter((row) => row.perkiraanHari !== null)
       .sort((a, b) => (a.perkiraanHari as number) - (b.perkiraanHari as number))[0];
 
-    // Cross-selling per asal (Agent/Bot WA, Admin, Website): Cover & Hanger dibeli + Kabak.
-    const crossSelling = hitungCrossSelling({ orders, coverItems: items, kabakItems, originOf });
+    // Cross-selling per PENJUAL: PIC lead yang tersambung ke pesanan (leads.order_number / order_id).
+    // Tanpa lead: Website untuk pesanan website, Agent untuk draft bot, selain itu "Belum ada PIC".
+    const orderIdsCross = new Set([...items, ...kabakItems].map((item) => String(item.order_id)));
+    const crossOrders = orders.filter((order) => orderIdsCross.has(String(order.id)));
+    const picByOrder = new Map<string, string>();
+    const bacaLead = async (kolom: "order_number" | "order_id", nilai: string[]) => {
+      const rows = await chunked(nilai, CHUNK, async (part) => {
+        const { data, error } = await admin.from("leads").select("order_number, order_id, pic, created_at").in(kolom, part);
+        if (error) throw new Error(error.message);
+        return (data || []) as { order_number?: string | null; order_id?: string | null; pic?: string | null; created_at?: string | null }[];
+      });
+      return rows;
+    };
+    const leadRows = [
+      ...(await bacaLead("order_number", crossOrders.map((order) => String(order.order_number || "")).filter(Boolean))),
+      ...(await bacaLead("order_id", crossOrders.map((order) => String(order.id)))),
+    ].sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || ""))); // lead terbaru menang
+    const picOrderNumber = new Map<string, string>();
+    const picOrderId = new Map<string, string>();
+    for (const lead of leadRows) {
+      const pic = rapikanPic(lead.pic);
+      if (!pic) continue;
+      if (lead.order_number) picOrderNumber.set(String(lead.order_number), pic);
+      if (lead.order_id) picOrderId.set(String(lead.order_id), pic);
+    }
+    for (const order of crossOrders) {
+      const pic = picOrderNumber.get(String(order.order_number || "")) || picOrderId.get(String(order.id));
+      if (pic) picByOrder.set(String(order.id), pic);
+    }
+    const crossSelling = hitungCrossSelling({
+      orders,
+      coverItems: items,
+      kabakItems,
+      labelOf: (order) => {
+        if (originOf(order) === "website") return "Website";
+        const pic = picByOrder.get(String(order.id));
+        if (pic) return pic;
+        return originOf(order) === "bot" ? "Agent (Bot WA)" : "Belum ada PIC";
+      },
+    });
 
     return NextResponse.json({
       period: { month: bounds.value, label: bounds.label, isPartial, hariBerjalan },

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, Coins, Gift, Loader2, Package, Wallet } from "lucide-react";
-import { bagiPersen, VARIAN_KOKO, VARIAN_THOBE, type CrossSelling } from "@/lib/promo-fch-report";
+import { bagiPersen, VARIAN_KOKO, VARIAN_THOBE, type CrossSellingBaris } from "@/lib/promo-fch-report";
 
 /**
  * "Rincian Biaya Free Gift" — Promo Free Cover Hanger, di Laporan Office (di bawah Perhitungan Laba).
@@ -39,8 +39,8 @@ export type PromoFchData = {
     status: string;
   }>;
   stok: Array<{ varian: string; stok: number | null; perkiraanHari: number | null }>;
-  /** Cross-selling per asal (Agent/Bot WA, Admin, Website): Cover & Hanger dibeli + Kabak. Hanya dari `/api/ops/promo-fch`. */
-  crossSelling?: CrossSelling;
+  /** Cross-selling per penjual (PIC lead, Website, Belum ada PIC): Cover & Hanger dibeli + Kabak. Hanya dari `/api/ops/promo-fch`. */
+  crossSelling?: CrossSellingBaris[];
   /** Hanya dikirim versi AI (`modeAi`): Kabak yang dibeli customer dari order Bot WA (cross-selling). */
   kabak?: {
     units: number;

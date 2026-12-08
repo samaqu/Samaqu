@@ -130,27 +130,28 @@ export function bagiPersen(values: number[]): number[] {
 
 /**
  * Cross-selling = barang tambahan yang DIBELI customer (bukan gratis): Cover & Hanger berbayar dan Kabak.
- * Dihitung per asal pesanan (Agent/Bot WA, Admin, Website) supaya pemilik bisa melihat siapa yang menjual berapa.
- * Cover mengikuti aturan gratis-vs-dibeli yang sama dengan laporan lain; Kabak dihitung kalau harganya di atas Rp0.
+ * Dikelompokkan per PENJUAL (label bebas dari `labelOf`, mis. nama PIC lead, "Website", atau "Belum ada PIC")
+ * supaya pemilik bisa melihat siapa yang menjual berapa. Cover mengikuti aturan gratis-vs-dibeli yang sama dengan
+ * laporan lain; Kabak dihitung kalau harganya di atas Rp0.
  */
 export interface CrossSellingBagian {
   cover: { unit: number; omzet: number };
   kabak: { unit: number; omzet: number };
 }
-export type CrossSelling = Record<PromoOrigin, CrossSellingBagian>;
+export interface CrossSellingBaris extends CrossSellingBagian {
+  nama: string;
+}
 
 export interface HitungCrossSellingInput {
   /** HANYA pesanan sah. */
   orders: PromoOrder[];
   coverItems: PromoItem[];
   kabakItems: PromoItem[];
-  originOf: (order: PromoOrder) => PromoOrigin;
+  /** Nama penjual untuk satu pesanan (PIC lead, "Website", dst). */
+  labelOf: (order: PromoOrder) => string;
 }
 
-export function hitungCrossSelling(input: HitungCrossSellingInput): CrossSelling {
-  const kosong = (): CrossSellingBagian => ({ cover: { unit: 0, omzet: 0 }, kabak: { unit: 0, omzet: 0 } });
-  const hasil: CrossSelling = { bot: kosong(), admin: kosong(), website: kosong() };
-
+export function hitungCrossSelling(input: HitungCrossSellingInput): CrossSellingBaris[] {
   const perPesanan = (items: PromoItem[]) => {
     const peta = new Map<string, PromoItem[]>();
     for (const item of items || []) {
@@ -164,24 +165,33 @@ export function hitungCrossSelling(input: HitungCrossSellingInput): CrossSelling
   };
   const coverByOrder = perPesanan(input.coverItems);
   const kabakByOrder = perPesanan(input.kabakItems);
+  const hasil = new Map<string, CrossSellingBaris>();
+  const baris = (nama: string) => {
+    let row = hasil.get(nama);
+    if (!row) {
+      row = { nama, cover: { unit: 0, omzet: 0 }, kabak: { unit: 0, omzet: 0 } };
+      hasil.set(nama, row);
+    }
+    return row;
+  };
 
   for (const order of input.orders || []) {
-    const asal = input.originOf(order);
     const id = String(order.id);
+    const cover = splitCoverLines(coverByOrder.get(id) || [], Number(order.discount) || 0);
+    const kabak = (kabakByOrder.get(id) || []).filter((item) => qtyOf(item) > 0 && priceOf(item) > 0);
+    if (!cover.some((line) => line.paid > 0) && !kabak.length) continue;
 
-    for (const line of splitCoverLines(coverByOrder.get(id) || [], Number(order.discount) || 0)) {
-      hasil[asal].cover.unit += line.paid;
-      hasil[asal].cover.omzet += line.paidRevenue;
+    const row = baris(input.labelOf(order));
+    for (const line of cover) {
+      row.cover.unit += line.paid;
+      row.cover.omzet += line.paidRevenue;
     }
-    for (const item of kabakByOrder.get(id) || []) {
-      const qty = qtyOf(item);
-      const price = priceOf(item);
-      if (qty <= 0 || price <= 0) continue;
-      hasil[asal].kabak.unit += qty;
-      hasil[asal].kabak.omzet += price * qty;
+    for (const item of kabak) {
+      row.kabak.unit += qtyOf(item);
+      row.kabak.omzet += priceOf(item) * qtyOf(item);
     }
   }
-  return hasil;
+  return [...hasil.values()];
 }
 
 export interface PromoFchRow {
