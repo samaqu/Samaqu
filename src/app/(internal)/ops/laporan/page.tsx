@@ -749,7 +749,7 @@ export default function LaporanKeuanganPage() {
                 />
               ) : null}
               <BreakdownRow
-                label="Retur"
+                label="Retur & Refund"
                 value={`− ${rp(s.refunds)}`}
                 tone="red"
                 hint="Retur/refund yang sudah diselesaikan (uang benar-benar keluar)."
@@ -764,7 +764,7 @@ export default function LaporanKeuanganPage() {
               />
             </div>
             <div className="flex items-center justify-between gap-3 border-t border-dashed border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3">
-              <span className="text-xs font-black tracking-tight text-zinc-900">Penjualan Setelah Retur</span>
+              <span className="text-xs font-black tracking-tight text-zinc-900">Penjualan Setelah Retur &amp; Refund</span>
               <span className="text-[15px] font-black tabular-nums text-zinc-900">{rp(s.net)}</span>
             </div>
           </div>
@@ -967,7 +967,7 @@ export default function LaporanKeuanganPage() {
             className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] p-4 text-left transition-colors hover:border-slate-300 hover:bg-slate-50"
           >
             <div>
-              <p className="text-xs font-bold text-slate-500">Retur pending</p>
+              <p className="text-xs font-bold text-slate-500">Retur &amp; Refund pending</p>
               <p className="mt-1 text-xl font-black text-[#374151] tabular-nums">
                 <CountUp value={s.refundsPending} format={rp} />
               </p>
@@ -1238,7 +1238,7 @@ export default function LaporanKeuanganPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1 rounded-xl bg-white p-1">
             {[
-              { key: "returns", label: "Retur", count: data.tables.returns.length },
+              { key: "returns", label: "Retur & Refund", count: data.tables.returns.length },
               { key: "exchanges", label: "Tukar Size", count: data.tables.exchanges.length },
               { key: "sales", label: "Penjualan", count: data.tables.sales.length },
               /* Biaya Mayar dipisah: "Cair" = angka pasti, "Belum Cair" = biaya belum ada. */
@@ -1603,7 +1603,12 @@ function TableBody({
                   </>
                 ) : tab === "returns" ? (
                   <>
-                    <td className="px-3 py-3 font-mono text-xs font-bold text-slate-800">{row.return_number}</td>
+                    <td className="px-3 py-3 font-mono text-xs font-bold text-slate-800">
+                      {row.return_number}
+                      {String(row.return_number).startsWith("RFD-") ? (
+                        <span className="ml-1.5 rounded-md bg-red-100 px-1.5 py-0.5 font-sans text-[10px] font-extrabold text-red-700">Refund</span>
+                      ) : null}
+                    </td>
                     <td className="hidden px-3 py-3 font-mono text-xs text-slate-600 md:table-cell">{row.order_number || "-"}</td>
                     <td className="hidden px-3 py-3 text-xs text-slate-600 lg:table-cell">{row.customer_name || "-"}</td>
                     <td className="px-3 py-3 text-right font-bold tabular-nums text-red-600">{rp(row.refund_amount)}</td>
