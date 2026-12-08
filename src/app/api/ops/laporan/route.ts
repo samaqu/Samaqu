@@ -7,7 +7,7 @@ import { paymentChannelLabel } from "@/lib/payment-channel";
 import { loadMayarFees } from "@/lib/mayar-fees";
 import { seriesFromName } from "@/lib/best-sellers";
 import { loadBiayaPromoOngkir } from "@/lib/laporan-biaya-server";
-import { isLayananLine } from "@/lib/layanan";
+import { ringkasModalKosong, sengajaTanpaModal } from "@/lib/modal-kosong";
 
 /**
  * Laporan keuangan owner.
@@ -408,8 +408,9 @@ async function loadPeriod(
    * Jasa (mis. Potong Panjang) dan Kabak SENGAJA tanpa modal (Rp0), jadi tidak dihitung sebagai "modal belum lengkap"
    * dan tidak menahan laba. Barang biasa dengan modal kosong tetap dianggap belum lengkap.
    */
-  const tanpaModalSengaja = (item: any) =>
-    isLayananLine(item) || productCategory.get(String(item.product_id || "")) === "kabak";
+  const tanpaModalSengaja = (item: any) => sengajaTanpaModal(item, productCategory.get(String(item.product_id || "")));
+  /** Barang biasa yang modalnya kosong (nama -> unit), untuk catatan "laba sementara". */
+  const modalKosongPerBarang = new Map<string, number>();
 
   const hppByOrder = new Map<string, number>();
   const validIds = new Set(validOrders.map((order) => String(order.id)));
@@ -428,7 +429,11 @@ async function loadPeriod(
     if (tanpaModalSengaja(item)) continue;
     totalQty += qty;
     if (unitHpp > 0) knownQty += qty;
-    else missingHppOrders.add(orderId);
+    else {
+      missingHppOrders.add(orderId);
+      const namaBarang = String(item.product_name || item.product_id || "Tanpa nama");
+      modalKosongPerBarang.set(namaBarang, (modalKosongPerBarang.get(namaBarang) || 0) + qty);
+    }
   }
   const missingQty = Math.max(0, totalQty - knownQty);
   const hppStatus: "complete" | "partial" | "missing" =
@@ -717,7 +722,7 @@ async function loadPeriod(
    * - hpp complete, biaya belum ada → laba "sebagian": net − hpp (belum termasuk biaya).
    */
   const profitStatus: "valid" | "partial" | "unavailable" =
-    hppStatus !== "complete" ? "unavailable" : biayaAvailable ? "valid" : "partial";
+    hppStatus === "missing" ? "unavailable" : hppStatus === "partial" || !biayaAvailable ? "partial" : "valid";
   const profit =
     profitStatus === "unavailable" ? null : net - hpp - (biayaAvailable ? biaya : 0);
   const margin = profitStatus === "valid" && profit !== null && net > 0 ? Math.round((profit / net) * 100) : null;
@@ -726,16 +731,26 @@ async function loadPeriod(
     hppStatus === "complete"
       ? ""
       : hppStatus === "partial"
-        ? `${missingQty} unit belum punya data modal; angka modal belum lengkap.`
+        ? `${missingQty} unit belum punya data modal (${ringkasModalKosong(modalKosongPerBarang)}); angka modal belum lengkap.`
         : "Data modal barang terjual belum tersedia.";
   const profitNote =
     profitStatus === "valid"
       ? ""
       : profitStatus === "unavailable"
         ? `${hppNote} Estimasi laba belum dapat dihitung.`
-        : mayarPendingCount > 0
-          ? `${mayarPendingCount} transaksi Mayar belum cair — biayanya belum dipotong, jadi laba masih bisa turun setelah dana masuk.`
-          : "Tabel pengeluaran belum tersedia; biaya operasional & packing belum ikut dihitung, jadi laba belum final.";
+        : [
+            hppStatus === "partial"
+              ? `Laba sementara: belum termasuk modal ${missingQty} unit (${ringkasModalKosong(modalKosongPerBarang)}). Setelah modalnya diisi, angkanya jadi final.`
+              : "",
+            mayarPendingCount > 0
+              ? `${mayarPendingCount} transaksi Mayar belum cair — biayanya belum dipotong, jadi laba masih bisa turun setelah dana masuk.`
+              : "",
+            !expensesAvailable
+              ? "Tabel pengeluaran belum tersedia; biaya operasional & packing belum ikut dihitung, jadi laba belum final."
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
 
   const pendingReturns = returnsCreated.filter(
     (row) =>

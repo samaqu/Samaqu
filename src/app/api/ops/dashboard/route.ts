@@ -7,6 +7,7 @@ import { rankTopProducts, isSaleOrder } from "@/lib/top-products";
 import { SALE_STATUSES, orderRevenue } from "@/lib/transaksi";
 import { loadMayarFees } from "@/lib/mayar-fees";
 import { loadBiayaPengeluaran, loadBiayaPromoOngkir } from "@/lib/laporan-biaya-server";
+import { ringkasModalKosong, sengajaTanpaModal } from "@/lib/modal-kosong";
 
 /**
  * Dashboard ops — ringkasan lintas modul dalam satu request.
@@ -112,19 +113,31 @@ export async function GET(req: NextRequest) {
   if (productIds.length > 0) {
     const { data: prods } = await admin
       .from("products")
-      .select("id, name, series, hpp, sku, product_type")
+      .select("id, name, series, hpp, sku, product_type, category")
       .in("id", productIds);
     productRows = (prods || []) as any[];
   }
   const hppByProduct = new Map<string, number>();
-  for (const p of productRows) hppByProduct.set(String(p.id), Number(p.hpp) || 0);
+  const kategoriByProduct = new Map<string, string>();
+  for (const p of productRows) {
+    hppByProduct.set(String(p.id), Number(p.hpp) || 0);
+    kategoriByProduct.set(String(p.id), String(p.category || ""));
+  }
 
+  /** Barang biasa yang modalnya kosong (Jasa dan Kabak sengaja tanpa modal, tidak dihitung) — untuk catatan "laba sementara". */
+  const modalKosongPerBarang = new Map<string, number>();
+  let modalKosongUnit = 0;
   let hpp = 0;
   for (const it of hppItems) {
     const qty = Number(it.quantity ?? it.qty) || 0;
     const perLineHpp = Number(it.hpp);
     const unitHpp = Number.isFinite(perLineHpp) && perLineHpp > 0 ? perLineHpp : hppByProduct.get(String(it.product_id)) || 0;
     hpp += unitHpp * qty;
+    if (unitHpp <= 0 && qty > 0 && !sengajaTanpaModal(it, kategoriByProduct.get(String(it.product_id)))) {
+      const nama = String(it.product_name || it.product_id || "Tanpa nama");
+      modalKosongPerBarang.set(nama, (modalKosongPerBarang.get(nama) || 0) + qty);
+      modalKosongUnit += qty;
+    }
   }
 
   // Ranking terlaris — periode = BULAN TERPILIH (batas bulan sudah dipakai di query orders).
@@ -261,6 +274,9 @@ export async function GET(req: NextRequest) {
       biayaPromoOngkir,
       /** false = tabel pengeluaran belum terbaca, biaya operasional & packing belum lengkap. */
       expensesAvailable: pengeluaran.available,
+      /** Unit barang biasa yang modalnya masih kosong: kalau > 0, `netProfit` adalah laba SEMENTARA. */
+      modalKosongUnit,
+      modalKosongRingkas: ringkasModalKosong(modalKosongPerBarang),
       netProfit,
       margin,
       transaksi,

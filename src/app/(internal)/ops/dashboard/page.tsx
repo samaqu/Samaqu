@@ -65,6 +65,9 @@ type DashboardData = {
     biayaPromoOngkir?: number;
     /** false = tabel pengeluaran belum terbaca, biaya belum lengkap. */
     expensesAvailable?: boolean;
+    /** Unit barang biasa yang modalnya masih kosong; > 0 = laba masih sementara. */
+    modalKosongUnit?: number;
+    modalKosongRingkas?: string;
     netProfit: number;
     margin: number;
     transaksi: number;
@@ -449,12 +452,21 @@ export default function OpsDashboardPage() {
               </span>
               <div className="flex items-center gap-2 text-slate-500 min-h-[20px] pr-16">
                 <IconProfit size={16} className="shrink-0" />
-                <span className="text-[11px] font-bold uppercase tracking-wider truncate">Net Profit</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider truncate">
+                  {(r.modalKosongUnit ?? 0) > 0 ? "Net Profit (sementara)" : "Net Profit"}
+                </span>
               </div>
               <p className={`font-black mt-3 whitespace-nowrap leading-tight text-[clamp(1.05rem,1.5vw,1.75rem)] ${profit ? "text-emerald-600" : "text-red-600"}`}>
                 {rp(r.netProfit)}
               </p>
-              <p className="text-slate-500 text-xs mt-auto pt-1.5">Keuntungan bersih</p>
+              <p
+                className={`text-xs mt-auto pt-1.5 ${(r.modalKosongUnit ?? 0) > 0 ? "text-amber-700 font-semibold" : "text-slate-500"}`}
+                title={r.modalKosongRingkas || undefined}
+              >
+                {(r.modalKosongUnit ?? 0) > 0
+                  ? `Belum termasuk modal ${r.modalKosongUnit} unit (${r.modalKosongRingkas})`
+                  : "Keuntungan bersih"}
+              </p>
             </div>
           </div>
         </div>

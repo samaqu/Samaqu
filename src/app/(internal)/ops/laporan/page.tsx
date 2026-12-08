@@ -683,7 +683,7 @@ export default function LaporanKeuanganPage() {
               s.profitStatus === "valid"
                 ? "Keuntungan bersih"
                 : s.profitStatus === "partial"
-                  ? "Belum termasuk seluruh biaya"
+                  ? "Laba sementara, belum final"
                   : "Belum dapat dihitung"
             }
             badge={profitBadge}
