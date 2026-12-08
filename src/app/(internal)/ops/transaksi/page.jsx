@@ -871,7 +871,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             title={`${order.refund.items} direfund Rp ${formatRupiah(order.refund.total)}`}
                             style={{ display: "block", width: "fit-content", marginTop: 2, fontStyle: "normal", fontSize: 10, fontWeight: 800, color: "#b91c1c", background: "#fee2e2", borderRadius: 6, padding: "1px 6px" }}
                           >
-                            {order.refund.partial ? "REFUND SEBAGIAN" : "REFUND"} · Rp {formatRupiah(order.refund.total)}
+                            {order.refund.partial ? "REFUND SEBAGIAN" : "REFUND"}
                           </em>
                         ) : null}
                         <small>
