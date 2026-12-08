@@ -124,6 +124,45 @@ function Blok({
   );
 }
 
+/** Kartu "siapa yang menanggung": SAMAQU atau J&T Express, lengkap dengan persen dari total ongkir yang diberikan. */
+function Penanggung({
+  judul,
+  rupiah,
+  persen,
+  keterangan,
+  testId,
+  dark,
+}: {
+  judul: string;
+  rupiah: number;
+  persen: number;
+  keterangan: string;
+  testId: string;
+  dark?: boolean;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className={`rounded-2xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${dark ? "bg-zinc-900 text-white" : "bg-white text-zinc-900"}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <p className={`text-[11px] font-bold uppercase tracking-wider ${dark ? "text-zinc-300" : "text-zinc-500"}`}>{judul}</p>
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-black tabular-nums ${dark ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-800"}`}
+          title="Porsi dari total ongkir yang diberikan (SAMAQU + J&T)"
+        >
+          {persen}%
+        </span>
+      </div>
+      <p className="mt-3 text-3xl font-black tabular-nums tracking-tight">{rp(rupiah)}</p>
+      <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-zinc-100"}`} aria-hidden="true">
+        <div className={`h-full rounded-full ${dark ? "bg-white" : "bg-zinc-800"}`} style={{ width: `${Math.min(100, Math.max(0, persen))}%` }} />
+      </div>
+      <p className={`mt-3 text-[11px] font-semibold leading-relaxed ${dark ? "text-zinc-300" : "text-zinc-500"}`}>{keterangan}</p>
+    </div>
+  );
+}
+
 export default function PromoOngkirSection({ month }: { month: string }) {
   const [showDetail, setShowDetail] = useState(false);
   const { data, isLoading, isError, error, isFetching } = useQuery<PromoOngkirData>({
@@ -135,6 +174,8 @@ export default function PromoOngkirSection({ month }: { month: string }) {
   const maxHari = Math.max(1, ...(data?.perHari || []).map((row) => row.pesanan));
   const hariAda = (data?.perHari || []).length;
   const totalPesanan = data?.total.pesanan ?? 0;
+  // Persen tiap penanggung = porsinya dari yang ditanggung SAMAQU + J&T (dibulatkan supaya selalu pas 100%).
+  const persenTanggung = bagiPersen([data?.uangKeluar.samaqu ?? 0, data?.uangKeluar.ditanggungJnt ?? 0]);
   const persen = data ? bagiPersen(ORIGIN_ORDER.map((origin) => data.perAsal[origin])) : [];
 
   return (
@@ -200,16 +241,27 @@ export default function PromoOngkirSection({ month }: { month: string }) {
             </div>
           </div>
 
-          {/* 3. Uang yang benar-benar keluar */}
-          <div data-testid="promo-ongkir-uang-keluar" className="rounded-2xl bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <p className="text-[13px] font-black text-zinc-900">
-              Uang yang benar-benar keluar dari SAMAQU: <span className="tabular-nums">{rp(data.uangKeluar.samaqu)}</span>
-            </p>
-            <p className="mt-0.5 text-[11px] font-semibold leading-relaxed text-zinc-500">
-              Bagian potongan yang ditanggung SAMAQU. Sisanya ({rp(data.uangKeluar.ditanggungJnt)}) sudah ditanggung diskon akun J&amp;T {data.jntDiskonPersen}%.
-            </p>
+          {/* 3. Siapa yang menanggung: SAMAQU dan J&T Express (persen dari total yang diberikan) */}
+          <div data-testid="promo-ongkir-uang-keluar" className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Penanggung
+                dark
+                testId="promo-ongkir-samaqu"
+                judul="SAMAQU"
+                rupiah={data.uangKeluar.samaqu}
+                persen={persenTanggung[0]}
+                keterangan="Uang yang benar-benar keluar dari SAMAQU (bagian potongan yang ditanggung SAMAQU)."
+              />
+              <Penanggung
+                testId="promo-ongkir-jnt"
+                judul="J&T Express"
+                rupiah={data.uangKeluar.ditanggungJnt}
+                persen={persenTanggung[1]}
+                keterangan={`Sudah ditanggung diskon akun J&T ${data.jntDiskonPersen}%, jadi bukan uang yang keluar dari SAMAQU.`}
+              />
+            </div>
             {data.uangKeluar.selisihSamaqu > 0 ? (
-              <p data-testid="promo-ongkir-selisih" className="mt-1.5 text-[11px] font-semibold leading-relaxed text-zinc-500">
+              <p data-testid="promo-ongkir-selisih" className="px-1 text-[11px] font-semibold leading-relaxed text-zinc-500">
                 Selisih untuk SAMAQU: <span className="font-black tabular-nums text-zinc-900">{rp(data.uangKeluar.selisihSamaqu)}</span>. Ini dari pesanan
                 yang potongannya lebih kecil dari diskon akun J&amp;T (karena ada batas maksimal), jadi bukan uang yang keluar.
               </p>
