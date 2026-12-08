@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { rupiah } from "@/lib/reseller/format";
-import { groupStock, poolOfRow, stockOf, type ProductGroup } from "@/lib/reseller/stock-view";
+import { groupStock, stockOf, type ProductGroup, type StockPool } from "@/lib/reseller/stock-view";
 import { PanelDetailShell } from "@/components/ops/transaksi/PanelDetailPesanan";
 import { RS_DRAWER_CSS } from "./ResellerOrderDrawer";
 import ProductPhoto from "./ProductPhoto";
@@ -47,9 +47,11 @@ function DrawerBody({
   onClose: () => void;
 }) {
   const selected = group.rows.find((row) => row.id === selectedId) ?? group.rows[0];
-  const pool = poolOfRow(group, selected);
-  const habis = stockOf(selected) < 1;
   const label = selected.series || "Standar";
+  // Stok yang tampil = stok yang bisa dipesan lewat series TERPILIH (stok bersama + stok khusus series itu),
+  // bukan baris pertama kolam.
+  const pool: StockPool = { key: selected.id, series: [label], rows: [selected], total: stockOf(selected) };
+  const habis = stockOf(selected) < 1;
   const minPrice = Math.min(...group.rows.map((row) => row.price));
   const minBuy = Math.min(...group.rows.map((row) => row.buy_price));
 

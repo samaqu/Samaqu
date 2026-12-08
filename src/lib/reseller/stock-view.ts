@@ -67,8 +67,18 @@ export function poolsOf(group: ProductGroup): StockPool[] {
     map.set(key, pool);
   }
   const pools = [...map.values()];
-  // Semua series satu kolam membaca stok efektif yang sama; cukup satu salinan.
-  for (const pool of pools) pool.total = stockOf(pool.rows[0]);
+  // Satu kolam = satu stok fisik bersama, dibaca dari baris BASIS (series pemilik stok). Series turunan boleh
+  // punya stok khusus di atasnya (angka efektifnya lebih besar dari basis): selisih itu barang fisik tambahan,
+  // jadi ikut dijumlah. Tanpa stok khusus semua series sama dengan basis, hasilnya = satu salinan.
+  for (const pool of pools) {
+    const base =
+      pool.rows.find((row) => row.id === pool.key) ??
+      pool.rows.reduce((a, b) => (stockOf(b) < stockOf(a) ? b : a));
+    const baseStock = stockOf(base);
+    pool.total =
+      baseStock +
+      pool.rows.reduce((sum, row) => sum + (row === base ? 0 : Math.max(0, stockOf(row) - baseStock)), 0);
+  }
   return pools;
 }
 
