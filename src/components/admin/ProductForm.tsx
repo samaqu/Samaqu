@@ -344,7 +344,7 @@ function SizeGrid({
   const missingWeight = sizes.filter((s) => String(s.weight ?? "").trim() === "").length;
 
   return (
-    <div className="pf-sizes">
+    <div className={`pf-sizes${seriesAdjust ? " pf-sizes--series" : ""}`}>
       {seriesAdjust ? (
         <SeriesStockModal
           open={adjIdx !== null && Boolean(sizes[adjIdx])}
@@ -430,7 +430,7 @@ function SizeGrid({
               <div className="pf-size-field pf-f-stock">
                 <span className="pf-size-label">Stok</span>
                 {stockLocked || s.trackStock === false ? (
-                  <>
+                  <div className="pf-stock-lock">
                   <span
                     className="pf-adorn is-locked"
                     title={s.trackStock === false ? "Stok mengikuti komponen" : stockLockedLabel}
@@ -449,10 +449,10 @@ function SizeGrid({
                       aria-haspopup="dialog"
                       onClick={() => setAdjIdx(i)}
                     >
-                      {(s.seriesStock || 0) > 0 ? `+${s.seriesStock} khusus ${seriesAdjust.seriesName}` : "Stok khusus"}
+                      {(s.seriesStock || 0) > 0 ? `+${s.seriesStock} khusus` : "Stok khusus"}
                     </button>
                   ) : null}
-                  </>
+                  </div>
                 ) : (
                   <span className="pf-adorn">
                     <input
@@ -3600,8 +3600,17 @@ export default function TambahProdukPage({
           font-size: .72rem; font-weight: 700; color: var(--text-muted);
         }
         /* Stok khusus series: tombol kecil di bawah chip + popover satu baris penuh */
+        /* Chip "ikut <induk>" + tombol "Stok khusus" selalu SATU baris (chip yang mengalah, tombol tidak pecah) */
+        .pf-stock-lock { display: flex; align-items: center; gap: .4rem; min-width: 0; padding-right: .5rem; }
+        .pf-stock-lock .pf-adorn { flex: 1 1 auto; min-width: 0; }
+        /* HP: isian setengah lebar, jadi tombol turun di bawah chip (rapi, tidak memotong tulisan chip) */
+        @media (max-width: 767px) {
+          .pf-stock-lock { flex-wrap: wrap; padding-right: 0; }
+          .pf-stock-lock .pf-adorn { flex-basis: 100%; }
+        }
         .pf-series-btn {
-          margin-top: .3rem; padding: .15rem .5rem; border-radius: 999px; border: 1px dashed #d4d4d8;
+          flex: none; white-space: nowrap; line-height: 1.1;
+          padding: .4rem .65rem; border-radius: 999px; border: 1px dashed #d4d4d8;
           background: transparent; color: var(--text-muted); font-size: .7rem; font-weight: 700; cursor: pointer;
         }
         .pf-series-btn:hover { border-color: #a1a1aa; color: var(--espresso); }
@@ -3638,6 +3647,13 @@ export default function TambahProdukPage({
         .pf-sizes input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
         @media (min-width: 768px) {
+          /* Grid series turunan: kolom STOK dilebarkan supaya chip + tombol "Stok khusus" muat satu baris. */
+          .pf-sizes--series .pf-sizes-head,
+          .pf-sizes--series .pf-size-row {
+            grid-template-columns: minmax(64px, .55fr) minmax(210px, 1.9fr) minmax(100px, .9fr) minmax(116px, 1.1fr) minmax(104px, 1fr) 44px;
+          }
+          /* Aturan HP membatasi tiap isian setengah lebar (calc(50% - .3rem)); di grid desktop kolom STOK harus penuh. */
+          .pf-sizes--series .pf-size-body > .pf-f-stock { max-width: none; }
           /* Kolom proporsional (fr, min 0): tabel selalu memenuhi lebar kartu — tidak ada kolom
              kekecilan yang memotong angka, tidak ada ruang kosong menganggur di kanan.
              Pemisah pakai garis antarkolom (gaya tabel), bukan kotak di tiap isian. */
