@@ -31,6 +31,15 @@ type PromoOngkirData = {
   luar: { pesanan: number; rupiah: number };
   total: { pesanan: number; diberikan: number; dibayarCustomer: number };
   uangKeluar: { samaqu: number; ditanggungJnt: number; selisihSamaqu: number };
+  pembagian: {
+    pesanan: number;
+    asli: number;
+    dibayarCustomer: number;
+    jnt: number;
+    samaqu: number;
+    jabodetabek: { pesanan: number; asli: number; dibayarCustomer: number; jnt: number; samaqu: number };
+    luar: { pesanan: number; asli: number; dibayarCustomer: number; jnt: number; samaqu: number };
+  };
   perAsal: Record<Origin, number>;
   perHari: Array<{ hari: string; pesanan: number }>;
   rinci: Array<{
@@ -124,41 +133,99 @@ function Blok({
   );
 }
 
-/** Kartu "siapa yang menanggung": SAMAQU atau J&T Express, lengkap dengan persen dari total ongkir yang diberikan. */
-function Penanggung({
-  judul,
-  rupiah,
-  persen,
-  keterangan,
-  testId,
-  dark,
-}: {
-  judul: string;
-  rupiah: number;
-  persen: number;
-  keterangan: string;
-  testId: string;
-  dark?: boolean;
-}) {
+/** Satu bar tiga bagian: customer bayar, diskon J&T, SAMAQU nanggung (persen selalu pas 100%). */
+function PembagianOngkir({ data }: { data: PromoOngkirData }) {
+  const p = data.pembagian;
+  const [pCustomer, pJnt, pSamaqu] = bagiPersen([p.dibayarCustomer, p.jnt, p.samaqu]);
+  const baris = [
+    { key: "customer", label: "Customer bayar", nilai: p.dibayarCustomer, persen: pCustomer, warna: "bg-zinc-300" },
+    { key: "jnt", label: `Diskon J&T ${data.jntDiskonPersen}%`, nilai: p.jnt, persen: pJnt, warna: "bg-zinc-500" },
+    { key: "samaqu", label: "SAMAQU nanggung", nilai: p.samaqu, persen: pSamaqu, warna: "bg-zinc-900" },
+  ];
+  const jenis = [
+    { key: "jabo", judul: "Gratis Ongkir Jabodetabek", g: p.jabodetabek },
+    { key: "luar", judul: `Diskon ${data.luarPersen}% Luar Jabodetabek`, g: p.luar },
+  ];
+  const persenSamaqu = (g: { asli: number; samaqu: number }) => (g.asli > 0 ? Math.round((g.samaqu / g.asli) * 100) : 0);
+
   return (
-    <div
-      data-testid={testId}
-      className={`rounded-2xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${dark ? "bg-zinc-900 text-white" : "bg-white text-zinc-900"}`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className={`text-[11px] font-bold uppercase tracking-wider ${dark ? "text-zinc-300" : "text-zinc-500"}`}>{judul}</p>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-black tabular-nums ${dark ? "bg-white/15 text-white" : "bg-zinc-100 text-zinc-800"}`}
-          title="Porsi dari total ongkir yang diberikan (SAMAQU + J&T)"
-        >
-          {persen}%
-        </span>
+    <div data-testid="promo-ongkir-uang-keluar" className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-5">
+      <p className="text-[13px] font-black text-zinc-900">Siapa yang bayar ongkir promo?</p>
+      <p className="mt-0.5 text-[12px] font-semibold text-zinc-500">
+        Ongkir asli dari J&amp;T: <span className="font-black tabular-nums text-zinc-900">{rp(p.asli)}</span> ({nfmt(p.pesanan)} pesanan promo)
+      </p>
+
+      <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-zinc-100" role="img" aria-label="Pembagian ongkir asli">
+        {baris.map((b) => (
+          <div key={b.key} className={b.warna} style={{ width: `${b.persen}%` }} />
+        ))}
       </div>
-      <p className="mt-3 text-3xl font-black tabular-nums tracking-tight">{rp(rupiah)}</p>
-      <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-zinc-100"}`} aria-hidden="true">
-        <div className={`h-full rounded-full ${dark ? "bg-white" : "bg-zinc-800"}`} style={{ width: `${Math.min(100, Math.max(0, persen))}%` }} />
+
+      <ul className="mt-3 space-y-2">
+        {baris.map((b) => (
+          <li key={b.key} data-testid={`promo-ongkir-${b.key}`} className="flex items-center gap-2 text-[13px]">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${b.warna}`} aria-hidden="true" />
+            <span className={`min-w-0 flex-1 ${b.key === "samaqu" ? "font-black text-zinc-900" : "font-semibold text-zinc-600"}`}>{b.label}</span>
+            <span className="font-black tabular-nums text-zinc-900">{rp(b.nilai)}</span>
+            <span className="w-10 text-right text-[12px] font-bold tabular-nums text-zinc-500">{b.persen}%</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-[11px] font-semibold text-zinc-500">
+        Rp {nfmt(p.samaqu)} milik SAMAQU ini dihitung sebagai Biaya Promosi Ongkir di Laporan Keuangan.
+      </p>
+
+      <div className="mt-4 overflow-x-auto rounded-xl border border-zinc-100">
+        <table className="w-full min-w-[420px] text-left text-[12px]">
+          <thead className="bg-zinc-50 text-[11px] font-bold text-zinc-500">
+            <tr>
+              <th className="px-3 py-2 font-bold" />
+              {jenis.map((j) => (
+                <th key={j.key} className="px-3 py-2 text-right font-bold">{j.judul}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="tabular-nums text-zinc-700">
+            <tr className="border-t border-zinc-100">
+              <td className="px-3 py-2 font-semibold text-zinc-500">Pesanan</td>
+              {jenis.map((j) => (
+                <td key={j.key} className="px-3 py-2 text-right font-semibold">{nfmt(j.g.pesanan)}</td>
+              ))}
+            </tr>
+            <tr className="border-t border-zinc-100">
+              <td className="px-3 py-2 font-semibold text-zinc-500">Ongkir asli</td>
+              {jenis.map((j) => (
+                <td key={j.key} className="px-3 py-2 text-right font-semibold">{rp(j.g.asli)}</td>
+              ))}
+            </tr>
+            <tr className="border-t border-zinc-100">
+              <td className="px-3 py-2 font-semibold text-zinc-500">Customer bayar</td>
+              {jenis.map((j) => (
+                <td key={j.key} className="px-3 py-2 text-right font-semibold">{rp(j.g.dibayarCustomer)}</td>
+              ))}
+            </tr>
+            <tr className="border-t border-zinc-100">
+              <td className="px-3 py-2 font-semibold text-zinc-500">Diskon J&amp;T {data.jntDiskonPersen}%</td>
+              {jenis.map((j) => (
+                <td key={j.key} className="px-3 py-2 text-right font-semibold">{rp(j.g.jnt)}</td>
+              ))}
+            </tr>
+            <tr className="border-t border-zinc-100 bg-zinc-50/70">
+              <td className="px-3 py-2 font-black text-zinc-900">SAMAQU nanggung</td>
+              {jenis.map((j) => (
+                <td key={j.key} className="px-3 py-2 text-right font-black text-zinc-900">
+                  {rp(j.g.samaqu)} <span className="font-bold text-zinc-500">({persenSamaqu(j.g)}%)</span>
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <p className={`mt-3 text-[11px] font-semibold leading-relaxed ${dark ? "text-zinc-300" : "text-zinc-500"}`}>{keterangan}</p>
+      {data.uangKeluar.selisihSamaqu > 0 ? (
+        <p data-testid="promo-ongkir-selisih" className="mt-3 text-[11px] font-semibold leading-relaxed text-zinc-500">
+          Ada Rp {nfmt(data.uangKeluar.selisihSamaqu)} diskon J&amp;T yang tidak terpakai karena potongan promo ada batas maksimalnya. Itu bukan uang keluar.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -174,8 +241,6 @@ export default function PromoOngkirSection({ month }: { month: string }) {
   const maxHari = Math.max(1, ...(data?.perHari || []).map((row) => row.pesanan));
   const hariAda = (data?.perHari || []).length;
   const totalPesanan = data?.total.pesanan ?? 0;
-  // Persen tiap penanggung = porsinya dari yang ditanggung SAMAQU + J&T (dibulatkan supaya selalu pas 100%).
-  const persenTanggung = bagiPersen([data?.uangKeluar.samaqu ?? 0, data?.uangKeluar.ditanggungJnt ?? 0]);
   const persen = data ? bagiPersen(ORIGIN_ORDER.map((origin) => data.perAsal[origin])) : [];
 
   return (
@@ -241,32 +306,8 @@ export default function PromoOngkirSection({ month }: { month: string }) {
             </div>
           </div>
 
-          {/* 3. Siapa yang menanggung: SAMAQU dan J&T Express (persen dari total yang diberikan) */}
-          <div data-testid="promo-ongkir-uang-keluar" className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Penanggung
-                dark
-                testId="promo-ongkir-samaqu"
-                judul="SAMAQU"
-                rupiah={data.uangKeluar.samaqu}
-                persen={persenTanggung[0]}
-                keterangan="Uang yang benar-benar keluar dari SAMAQU (bagian potongan yang ditanggung SAMAQU)."
-              />
-              <Penanggung
-                testId="promo-ongkir-jnt"
-                judul="J&T Express"
-                rupiah={data.uangKeluar.ditanggungJnt}
-                persen={persenTanggung[1]}
-                keterangan={`Sudah ditanggung diskon akun J&T ${data.jntDiskonPersen}%, jadi bukan uang yang keluar dari SAMAQU.`}
-              />
-            </div>
-            {data.uangKeluar.selisihSamaqu > 0 ? (
-              <p data-testid="promo-ongkir-selisih" className="px-1 text-[11px] font-semibold leading-relaxed text-zinc-500">
-                Selisih untuk SAMAQU: <span className="font-black tabular-nums text-zinc-900">{rp(data.uangKeluar.selisihSamaqu)}</span>. Ini dari pesanan
-                yang potongannya lebih kecil dari diskon akun J&amp;T (karena ada batas maksimal), jadi bukan uang yang keluar.
-              </p>
-            ) : null}
-          </div>
+          {/* 3. Siapa yang bayar ongkir promo: customer, diskon J&T, SAMAQU (satu bar + tabel per jenis) */}
+          <PembagianOngkir data={data} />
 
           {data.belumAktif ? (
             <p className="text-[11px] font-semibold text-zinc-500">Fitur promo ongkir belum aktif di database, jadi belum ada angka.</p>

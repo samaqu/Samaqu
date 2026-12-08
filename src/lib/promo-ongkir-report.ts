@@ -47,6 +47,21 @@ export interface PromoOngkirRow {
   status: string;
 }
 
+/** Siapa yang membayar ongkir asli J&T: customer + diskon akun J&T + SAMAQU (ditambah `selisih` yang bukan biaya). */
+export interface PembagianOngkirGrup {
+  pesanan: number;
+  /** Tarif J&T sebelum diskon apa pun. */
+  asli: number;
+  dibayarCustomer: number;
+  jnt: number;
+  samaqu: number;
+}
+
+export interface PembagianOngkir extends PembagianOngkirGrup {
+  jabodetabek: PembagianOngkirGrup;
+  luar: PembagianOngkirGrup;
+}
+
 export interface PromoOngkirReport {
   jabodetabek: { pesanan: number; rupiah: number };
   luar: { pesanan: number; rupiah: number };
@@ -57,10 +72,14 @@ export interface PromoOngkirReport {
    * SAMAQU, bukan subsidi, jadi tidak ikut `samaqu`.
    */
   uangKeluar: { samaqu: number; ditanggungJnt: number; selisihSamaqu: number };
+  /** Rincian "siapa yang bayar ongkir asli" (total dan per jenis promo). */
+  pembagian: PembagianOngkir;
   perAsal: Record<PromoOngkirOrigin, number>;
   perHari: Array<{ hari: string; pesanan: number }>;
   rinci: PromoOngkirRow[];
 }
+
+const grupKosong = (): PembagianOngkirGrup => ({ pesanan: 0, asli: 0, dibayarCustomer: 0, jnt: 0, samaqu: 0 });
 
 export interface BuildPromoOngkirInput {
   /** HANYA pesanan sah. */
@@ -87,6 +106,7 @@ export function buildPromoOngkirReport(input: BuildPromoOngkirInput): PromoOngki
     luar: { pesanan: 0, rupiah: 0 },
     total: { pesanan: 0, diberikan: 0, dibayarCustomer: 0 },
     uangKeluar: { samaqu: 0, ditanggungJnt: 0, selisihSamaqu: 0 },
+    pembagian: { ...grupKosong(), jabodetabek: grupKosong(), luar: grupKosong() },
     perAsal: { bot: 0, admin: 0, website: 0 },
     perHari: [],
     rinci: [],
@@ -113,6 +133,13 @@ export function buildPromoOngkirReport(input: BuildPromoOngkirInput): PromoOngki
     report.uangKeluar.samaqu += samaqu;
     report.uangKeluar.ditanggungJnt += jnt;
     report.uangKeluar.selisihSamaqu += selisih;
+    for (const bagian of [report.pembagian, kind === "jabo" ? report.pembagian.jabodetabek : report.pembagian.luar]) {
+      bagian.pesanan += 1;
+      bagian.asli += asli;
+      bagian.dibayarCustomer += dibayar;
+      bagian.jnt += jnt;
+      bagian.samaqu += samaqu;
+    }
     report.perAsal[asal] += 1;
 
     const day = wibDay(order.created_at);
