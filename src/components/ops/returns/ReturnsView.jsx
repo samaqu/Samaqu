@@ -586,7 +586,7 @@ export default function ReturnsView({ variant = "ops" }) {
         />
         <SummaryCard
           icon={RotateCcw}
-          label="Return"
+          label="Return & Refund"
           value={summary.return}
           caption={`${summary.return_open} perlu diproses`}
           soft="bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300"
@@ -631,7 +631,7 @@ export default function ReturnsView({ variant = "ops" }) {
           <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
             {[
               { key: "tukar_size", label: "Tukar Size", icon: ArrowRightLeft },
-              { key: "return", label: "Return", icon: RotateCcw },
+              { key: "return", label: "Return & Refund", icon: RotateCcw },
             ].map((option) => {
               const Icon = option.icon;
               const active = tab === option.key;
@@ -715,6 +715,11 @@ export default function ReturnsView({ variant = "ops" }) {
                       <span className={`block truncate font-bold tabular-nums ${isPanel ? "text-[#c2255c]" : "text-slate-900 dark:text-white"}`} title={row.return_number}>
                         {row.return_number}
                       </span>
+                      {String(row.return_number).startsWith("RFD-") ? (
+                        <span className="mb-0.5 block w-fit rounded-md bg-red-100 px-1.5 py-0.5 text-[10px] font-extrabold text-red-700">
+                          REFUND · Rp {Number(row.refund_amount || 0).toLocaleString("id-ID")}
+                        </span>
+                      ) : null}
                       <span className="block text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
                         {tanggalRingkas(row.created_at)}
                       </span>
