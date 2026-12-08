@@ -22,6 +22,7 @@ import { requestRevalidate } from "@/lib/admin-revalidate";
 import { duplicateSkus, generateBaseSku, generateVariantSku, resolveColorName, seriesCode } from "@/lib/sku";
 import { findProductSkuClashes, findVariantSkuClashes, skuClashMessage, skuErrorFromDatabase } from "@/lib/sku-unique";
 import LenganModelPanel from "@/components/admin/LenganModelPanel";
+import SeriesStockModal from "@/components/admin/SeriesStockModal";
 import { LENGAN_PENDEK, loadLenganPendekState, syncLenganPendek } from "@/lib/lengan-pendek";
 
 const CATEGORIES = ["Thobe", "Kandora", "Koko", "Vest", "Kabak", "Cover & Hanger"] as const;
@@ -256,7 +257,7 @@ function SizeGrid({
   seriesInfo,
 }: {
   /** Baris turunan yang sudah tersimpan: tampilkan tombol "Stok khusus" (popover atur manual + alasan). */
-  seriesAdjust?: { productId: string; color: string; seriesName: string };
+  seriesAdjust?: { productId: string; color: string; seriesName: string; productName: string };
   /** Baris induk: ukuran -> series yang menyimpan stok khusus di ukuran itu (hanya teks info). */
   seriesInfo?: Record<string, { name: string; qty: number }[]>;
   /** Harga Dasar produk (digit polos): ditampilkan sebagai petunjuk di kolom Harga khusus yang kosong. */
@@ -274,15 +275,12 @@ function SizeGrid({
   stockLocked?: boolean;
   stockLockedLabel?: string;
 }) {
-  // ── Stok khusus series: popover atur manual (alasan wajib) ──
-  const [adj, setAdj] = useState<{ idx: number; delta: string; reason: string; busy: boolean; error: string } | null>(null);
+  // ── Stok khusus series: modal atur manual (alasan wajib) ──
+  const [adjIdx, setAdjIdx] = useState<number | null>(null);
 
-  async function submitAdj() {
-    if (!adj || !seriesAdjust) return;
-    const delta = parseInt(adj.delta, 10);
-    if (!Number.isInteger(delta) || delta === 0) { setAdj({ ...adj, error: "Isi jumlah (boleh minus), bukan 0" }); return; }
-    if (adj.reason.trim().length < 3) { setAdj({ ...adj, error: "Alasan wajib diisi" }); return; }
-    setAdj({ ...adj, busy: true, error: "" });
+  /** Kirim perubahan stok khusus ke server. Mengembalikan pesan error, atau null kalau sukses. */
+  async function submitSeries(idx: number, delta: number, reason: string): Promise<string | null> {
+    if (!seriesAdjust) return "Produk belum tersimpan";
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch("/api/ops/series-stock", {
@@ -291,17 +289,18 @@ function SizeGrid({
         body: JSON.stringify({
           product_id: seriesAdjust.productId,
           color: seriesAdjust.color,
-          size: sizes[adj.idx]?.size,
+          size: sizes[idx]?.size,
           delta,
-          reason: adj.reason.trim(),
+          reason,
         }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) { setAdj((cur) => (cur ? { ...cur, busy: false, error: json?.error || "Gagal menyimpan" } : cur)); return; }
-      onUpdate(adj.idx, "seriesStock", Number(json.after) || 0);
-      setAdj(null);
+      if (!res.ok) return json?.error || "Gagal menyimpan";
+      onUpdate(idx, "seriesStock", Number(json.after) || 0);
+      setAdjIdx(null);
+      return null;
     } catch {
-      setAdj((cur) => (cur ? { ...cur, busy: false, error: "Koneksi bermasalah, coba lagi" } : cur));
+      return "Koneksi bermasalah, coba lagi";
     }
   }
 
@@ -346,6 +345,17 @@ function SizeGrid({
 
   return (
     <div className="pf-sizes">
+      {seriesAdjust ? (
+        <SeriesStockModal
+          open={adjIdx !== null && Boolean(sizes[adjIdx])}
+          seriesName={seriesAdjust.seriesName}
+          productName={seriesAdjust.productName}
+          size={String(sizes[adjIdx ?? 0]?.size ?? "")}
+          current={sizes[adjIdx ?? 0]?.seriesStock || 0}
+          onClose={() => setAdjIdx(null)}
+          onSubmit={(delta, reason) => submitSeries(adjIdx ?? 0, delta, reason)}
+        />
+      ) : null}
       {/* Bar isi massal — grup sendiri supaya jelas apa yang berubah saat ditekan */}
       <div className="pf-bulkbar">
         <div className="pf-bulkbar-text">
@@ -436,8 +446,8 @@ function SizeGrid({
                     <button
                       type="button"
                       className={`pf-series-btn${(s.seriesStock || 0) > 0 ? " has" : ""}`}
-                      aria-expanded={adj?.idx === i}
-                      onClick={() => setAdj(adj?.idx === i ? null : { idx: i, delta: "", reason: "", busy: false, error: "" })}
+                      aria-haspopup="dialog"
+                      onClick={() => setAdjIdx(i)}
                     >
                       {(s.seriesStock || 0) > 0 ? `+${s.seriesStock} khusus ${seriesAdjust.seriesName}` : "Stok khusus"}
                     </button>
@@ -463,44 +473,6 @@ function SizeGrid({
                   </span>
                 ) : null}
               </div>
-
-              {seriesAdjust && adj?.idx === i ? (
-                <div className="pf-series-pop" role="group" aria-label={`Stok khusus ${seriesAdjust.seriesName} ukuran ${s.size}`}>
-                  <p className="pf-series-title">Stok khusus {seriesAdjust.seriesName} · ukuran {s.size}</p>
-                  <p className="pf-hint">
-                    Sekarang <b>{s.seriesStock || 0} pcs</b>. Barang ini hanya dijual oleh {seriesAdjust.seriesName}, di luar stok bersama.
-                    Isi <b>+</b> untuk menambah, <b>-</b> untuk mengurangi.
-                  </p>
-                  <div className="pf-series-row">
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={adj.delta}
-                      onChange={(e) => setAdj({ ...adj, delta: e.target.value, error: "" })}
-                      placeholder="+1 / -1"
-                      aria-label="Jumlah perubahan"
-                      className="pf-input pf-series-num"
-                    />
-                    <input
-                      type="text"
-                      value={adj.reason}
-                      onChange={(e) => setAdj({ ...adj, reason: e.target.value, error: "" })}
-                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitAdj(); } }}
-                      placeholder="Alasan wajib, mis. tukar size dari customer"
-                      aria-label="Alasan"
-                      className="pf-input"
-                    />
-                  </div>
-                  {adj.error ? <p className="pf-error">{adj.error}</p> : null}
-                  <div className="pf-series-actions">
-                    <button type="button" className="pf-btn pf-btn-ghost" onClick={() => setAdj(null)} disabled={adj.busy}>Batal</button>
-                    <button type="button" className="pf-btn pf-btn-primary" onClick={submitAdj} disabled={adj.busy}>
-                      {adj.busy ? "Menyimpan…" : "Simpan stok khusus"}
-                    </button>
-                  </div>
-                  <p className="pf-hint">Tersimpan langsung dan tercatat di riwayat stok, tanpa menekan "Simpan Perubahan".</p>
-                </div>
-              ) : null}
 
               <div className="pf-size-field pf-f-weight">
                 <span className="pf-size-label">Berat</span>
@@ -2803,7 +2775,7 @@ export default function TambahProdukPage({
                               skuContext={{ category, kain: kainName, series: sn, color: resolveColorName({ color: v0?.color, productName: name, category, series: sn }) }}
                               stockLocked
                               stockLockedLabel={`ikut ${parentSeriesName(block.baseProductId) || "produk dasar"}`}
-                              seriesAdjust={block.productId ? { productId: block.productId, color: v0?.color || "", seriesName: sn } : undefined}
+                              seriesAdjust={block.productId ? { productId: block.productId, color: v0?.color || "", seriesName: sn, productName: name } : undefined}
                             />
                           </div>
                         ) : (
@@ -3636,15 +3608,6 @@ export default function TambahProdukPage({
         .pf-series-btn.has { border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; }
         .pf-series-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
         .pf-series-note { display: block; margin-top: .3rem; font-size: .7rem; font-weight: 700; color: #92400e; }
-        .pf-sizes .pf-size-body > .pf-series-pop {
-          order: 99; flex: 1 1 100%; max-width: 100%;
-          padding: .75rem; border-radius: .75rem; border: 1px solid #fcd34d; background: #fffbeb;
-        }
-        .pf-series-title { margin: 0 0 .25rem; font-size: .8rem; font-weight: 800; color: var(--espresso); }
-        .pf-series-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
-        .pf-series-row .pf-input { flex: 1 1 12rem; }
-        .pf-series-row .pf-series-num { flex: 0 0 6.5rem; }
-        .pf-series-actions { display: flex; justify-content: flex-end; gap: .5rem; margin: .25rem 0 .5rem; }
         .pf-rowdel { min-width: 44px; min-height: 44px; }
         .pf-rowdel:focus-visible { outline: 2px solid #dc2626; outline-offset: 2px; }
         /* Ponsel: tanpa latar kotak, isian tetap bergaris bawah. */
