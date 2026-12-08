@@ -669,6 +669,7 @@ export default function TambahProdukPage({
   const pageUrl = usePageUrl();
   const backHref = isOps ? pageUrl("MasterProduk") : isOpenOrderPrice ? "/admin/open-order" : "/admin";
   const [saving, setSaving] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
   const [loading, setLoading] = useState(!!editProductId);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -828,6 +829,24 @@ export default function TambahProdukPage({
       }
     });
   }, []);
+
+  // Sesudah simpan (muat ulang): pulihkan tab series + posisi scroll, lalu tampilkan "Tersimpan".
+  useEffect(() => {
+    if (!isEdit || !editProductId || loading) return;
+    const key = `pf-after-save:${editProductId}`;
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem(key); sessionStorage.removeItem(key); } catch { /* abaikan */ }
+    if (!raw) return;
+    try {
+      const { tab, y } = JSON.parse(raw) as { tab?: string | null; y?: number };
+      if (tab) setActiveSeriesTab((cur) => (seriesBlocks[tab] ? tab : cur));
+      setTimeout(() => window.scrollTo({ top: Number(y) || 0 }), 60);
+    } catch { /* abaikan */ }
+    setSavedToast(true);
+    const t = setTimeout(() => setSavedToast(false), 3200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
 
   // ── Mode edit: muat data produk yang ada (produk, series, varian, media, Produk Dasar) ──
   useEffect(() => {
@@ -2125,6 +2144,15 @@ export default function TambahProdukPage({
       // Hard navigation: daftar produk di /admin memuat stok lewat useEffect di client.
       // `router.push` bisa memulihkan cache route lama sehingga stok hasil simpan baru
       // terlihat setelah refresh manual — paksa muat ulang supaya data langsung segar.
+      // Edit: tetap di halaman produk ini (bukan lari ke dashboard). Muat ulang penuh supaya data
+      // segar; tab series + posisi scroll disimpan agar admin lanjut dari tempat yang sama.
+      if (isEdit && editProductId) {
+        try {
+          sessionStorage.setItem(`pf-after-save:${editProductId}`, JSON.stringify({ tab: activeSeriesTab, y: window.scrollY }));
+        } catch { /* sessionStorage tidak tersedia: tetap muat ulang */ }
+        window.location.reload();
+        return;
+      }
       window.location.assign(backHref);
     } catch (err) {
       console.error("Save error:", err);
@@ -2155,6 +2183,12 @@ export default function TambahProdukPage({
 
   const content = (
     <section className={`min-h-screen${isOps ? " pf--ops" : ""}`} style={{ background: isOps ? "transparent" : "var(--cream)" }}>
+      {/* Notifikasi setelah simpan (halaman dimuat ulang, jadi tampil sekali lalu hilang sendiri) */}
+      {savedToast && (
+        <div role="status" aria-live="polite" className="fixed left-1/2 bottom-24 z-50 -translate-x-1/2 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white shadow-lg" style={{ background: "#18181b" }}>
+          <Check size={16} aria-hidden /> Perubahan tersimpan
+        </div>
+      )}
       {/* Header */}
       <div className="sticky top-0 z-20 backdrop-blur" style={{ background: "rgba(255,255,255,.85)", borderBottom: "1px solid rgba(0,0,0,.06)" }}>
         <div className="max-w-6xl mx-auto px-5 lg:px-8 py-4 flex items-center gap-4">
@@ -2623,6 +2657,91 @@ export default function TambahProdukPage({
                         </div>
                       </div>
 
+                      {/* ── Shared Stock Pool ── */}
+                      <div>
+                        <p className="text-sm font-semibold mb-3" style={{ color: "var(--espresso)" }}>
+                          <span style={{ color: "var(--gold)" }}>{sn}</span> — Stok dari Produk Dasar
+                        </p>
+                        <div className="pf-panel">
+                          <p className="text-[11px] mb-3" style={{ color: "var(--text-muted)" }}>
+                            Jika series ini berbagi stok dengan series lain, pilih produk dasar dan ukuran yang sesuai. Kosongkan jika series ini memiliki stok sendiri.
+                          </p>
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="pf-label">Produk Dasar</label>
+                              <select
+                                value={block.baseProductId}
+                                onChange={(e) => updateSeriesBlock(sn, { baseProductId: e.target.value, baseSize: "" })}
+                                className="pf-input"
+                              >
+                                <option value="">— Stok Sendiri —</option>
+                                {selectedSeries.filter((s) => s !== sn).map((s) => {
+                                  const sSlug = `${generateSlug(name)}-${s.toLowerCase().replace(/\s+/g, "-")}`;
+                                  return <option key={s} value={sSlug}>{s}</option>;
+                                })}
+                              </select>
+                            </div>
+                            {block.baseProductId && (
+                              <div>
+                                <label className="pf-label">Pemetaan Stok</label>
+                                <div className="pf-input" style={{ background: "var(--bg-secondary)", color: "var(--text-muted)" }}>
+                                  1:1 otomatis (XS→XS, S→S, M→M, L→L, XL→XL)
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          {block.baseProductId && (
+                            <p className="text-[11px] mt-2" style={{ color: "var(--gold)" }}>
+                              Stok diambil dari produk dasar secara otomatis (1:1 per ukuran)
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* ── Stok dan Berat per Ukuran ── */}
+                      <div>
+                        <p className="text-sm font-semibold mb-1" style={{ color: "var(--espresso)" }}>
+                          <span style={{ color: "var(--gold)" }}>{sn}</span> — Stok &amp; Berat per Ukuran
+                        </p>
+                        <p className="pf-hint mb-3">
+                          Berat dipakai untuk hitung ongkir J&T. Ukuran tanpa berat memakai berat default{" "}
+                          {defaultWeightGrams > 0 ? `${defaultWeightGrams.toLocaleString("id-ID")} g` : "1.200 g"}.
+                        </p>
+                        {errors[`series_${sn}_stock`] && <p className="pf-error mb-2">{errors[`series_${sn}_stock`]}</p>}
+                        {errors[`series_${sn}_weight`] && <p className="pf-error mb-2">{errors[`series_${sn}_weight`]}</p>}
+                        {block.baseProductId ? (
+                          <div className="pf-panel">
+                            <p className="pf-hint mb-2.5">
+                              Stok dikunci — <b>ikut {parentSeriesName(block.baseProductId) || "produk dasar"}</b> (ubah di tab itu).
+                              Berat tetap diisi per series ini karena potongan &amp; kerahnya berbeda.
+                            </p>
+                            <SizeGrid
+                              sizes={v0?.sizes || []}
+                              onUpdate={(i, field, value) => updateSeriesBlockSizeField(sn, i, field, value)}
+                              onUpdateAll={(field, value) => updateSeriesBlockSizesBulk(sn, field, value)}
+                              onRemove={(i) => removeSizeFromSeriesBlock(sn, i)}
+                              onAdd={() => addSizeToSeriesBlock(sn)}
+                              skuFallback={sku}
+                              skuContext={{ category, kain: kainName, series: sn, color: resolveColorName({ color: v0?.color, productName: name, category, series: sn }) }}
+                              stockLocked
+                              stockLockedLabel={`ikut ${parentSeriesName(block.baseProductId) || "produk dasar"}`}
+                            />
+                          </div>
+                        ) : (
+                        <div className="pf-panel">
+                          <SizeGrid
+                            sizes={v0?.sizes || []}
+                            onUpdate={(i, field, value) => updateSeriesBlockSizeField(sn, i, field, value)}
+                            onUpdateAll={(field, value) => updateSeriesBlockSizesBulk(sn, field, value)}
+                            onRemove={(i) => removeSizeFromSeriesBlock(sn, i)}
+                            onAdd={() => addSizeToSeriesBlock(sn)}
+                            skuFallback={sku}
+                            skuContext={{ category, kain: kainName, series: sn, color: resolveColorName({ color: v0?.color, productName: name, category, series: sn }) }}
+                          />
+                        </div>
+                        )}
+                      </div>
+
                       {/* ── Media (ops boleh juga; wajib hanya di form admin) ── */}
                       {(
                       <div>
@@ -2740,91 +2859,6 @@ export default function TambahProdukPage({
                             onAdd={(color, hex) => addSeriesColor(sn, color, hex)}
                           />
                         </div>
-                      </div>
-
-                      {/* ── Shared Stock Pool ── */}
-                      <div>
-                        <p className="text-sm font-semibold mb-3" style={{ color: "var(--espresso)" }}>
-                          <span style={{ color: "var(--gold)" }}>{sn}</span> — Stok dari Produk Dasar
-                        </p>
-                        <div className="pf-panel">
-                          <p className="text-[11px] mb-3" style={{ color: "var(--text-muted)" }}>
-                            Jika series ini berbagi stok dengan series lain, pilih produk dasar dan ukuran yang sesuai. Kosongkan jika series ini memiliki stok sendiri.
-                          </p>
-                          <div className="grid sm:grid-cols-2 gap-3">
-                            <div>
-                              <label className="pf-label">Produk Dasar</label>
-                              <select
-                                value={block.baseProductId}
-                                onChange={(e) => updateSeriesBlock(sn, { baseProductId: e.target.value, baseSize: "" })}
-                                className="pf-input"
-                              >
-                                <option value="">— Stok Sendiri —</option>
-                                {selectedSeries.filter((s) => s !== sn).map((s) => {
-                                  const sSlug = `${generateSlug(name)}-${s.toLowerCase().replace(/\s+/g, "-")}`;
-                                  return <option key={s} value={sSlug}>{s}</option>;
-                                })}
-                              </select>
-                            </div>
-                            {block.baseProductId && (
-                              <div>
-                                <label className="pf-label">Pemetaan Stok</label>
-                                <div className="pf-input" style={{ background: "var(--bg-secondary)", color: "var(--text-muted)" }}>
-                                  1:1 otomatis (XS→XS, S→S, M→M, L→L, XL→XL)
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                          {block.baseProductId && (
-                            <p className="text-[11px] mt-2" style={{ color: "var(--gold)" }}>
-                              Stok diambil dari produk dasar secara otomatis (1:1 per ukuran)
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* ── Stok dan Berat per Ukuran ── */}
-                      <div>
-                        <p className="text-sm font-semibold mb-1" style={{ color: "var(--espresso)" }}>
-                          <span style={{ color: "var(--gold)" }}>{sn}</span> — Stok dan Berat per Ukuran
-                        </p>
-                        <p className="pf-hint mb-3">
-                          Berat dipakai untuk hitung ongkir J&T. Ukuran tanpa berat memakai berat default{" "}
-                          {defaultWeightGrams > 0 ? `${defaultWeightGrams.toLocaleString("id-ID")} g` : "1.200 g"}.
-                        </p>
-                        {errors[`series_${sn}_stock`] && <p className="pf-error mb-2">{errors[`series_${sn}_stock`]}</p>}
-                        {errors[`series_${sn}_weight`] && <p className="pf-error mb-2">{errors[`series_${sn}_weight`]}</p>}
-                        {block.baseProductId ? (
-                          <div className="pf-panel">
-                            <p className="pf-hint mb-2.5">
-                              Stok dikunci — <b>ikut {parentSeriesName(block.baseProductId) || "produk dasar"}</b> (ubah di tab itu).
-                              Berat tetap diisi per series ini karena potongan &amp; kerahnya berbeda.
-                            </p>
-                            <SizeGrid
-                              sizes={v0?.sizes || []}
-                              onUpdate={(i, field, value) => updateSeriesBlockSizeField(sn, i, field, value)}
-                              onUpdateAll={(field, value) => updateSeriesBlockSizesBulk(sn, field, value)}
-                              onRemove={(i) => removeSizeFromSeriesBlock(sn, i)}
-                              onAdd={() => addSizeToSeriesBlock(sn)}
-                              skuFallback={sku}
-                              skuContext={{ category, kain: kainName, series: sn, color: resolveColorName({ color: v0?.color, productName: name, category, series: sn }) }}
-                              stockLocked
-                              stockLockedLabel={`ikut ${parentSeriesName(block.baseProductId) || "produk dasar"}`}
-                            />
-                          </div>
-                        ) : (
-                        <div className="pf-panel">
-                          <SizeGrid
-                            sizes={v0?.sizes || []}
-                            onUpdate={(i, field, value) => updateSeriesBlockSizeField(sn, i, field, value)}
-                            onUpdateAll={(field, value) => updateSeriesBlockSizesBulk(sn, field, value)}
-                            onRemove={(i) => removeSizeFromSeriesBlock(sn, i)}
-                            onAdd={() => addSizeToSeriesBlock(sn)}
-                            skuFallback={sku}
-                            skuContext={{ category, kain: kainName, series: sn, color: resolveColorName({ color: v0?.color, productName: name, category, series: sn }) }}
-                          />
-                        </div>
-                        )}
                       </div>
                     </div>
                   );
