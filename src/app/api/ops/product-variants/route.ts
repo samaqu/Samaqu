@@ -159,7 +159,7 @@ export async function GET(req: NextRequest) {
         "id, name, series, price, minimum_price, create_your_price_enabled, open_order_enabled, open_order_price, open_order_minimum_price, open_order_cyp_enabled, hpp, category, weight, image, images, jenis_kain(name)",
       ),
     // `weight` = berat per ukuran (gram) — sumber utama yang sama dengan cek ongkir & resi.
-    admin.from("product_variants").select("product_id, color, size, stock, sku, price_override, hex, display_order, base_product_id, weight, track_stock, is_sellable"),
+    admin.from("product_variants").select("product_id, color, size, stock, sku, price_override, hex, display_order, base_product_id, weight, track_stock, is_sellable, series_stock"),
   ]);
 
   const byId: Record<string, any> = {};
@@ -230,6 +230,11 @@ export async function GET(req: NextRequest) {
         grouped[key].__blocked_sizes = { ...(grouped[key].__blocked_sizes || {}), [size]: true };
       }
       grouped[key].stock[size] = Number(r.stock) || 0;
+      // Stok khusus series (hanya baris turunan): dikirim terpisah supaya total gudang bisa menjumlahkannya
+      // tanpa menghitung stok induk dua kali. `stock_efektif` tetap = stok induk + stok khusus (yang dijual).
+      if (r.base_product_id && Number(r.series_stock) > 0) {
+        grouped[key].series_stock = { ...(grouped[key].series_stock || {}), [size]: Number(r.series_stock) };
+      }
       grouped[key].skus[size] = String(r.sku || "").trim();
       const override = Number(r.price_override);
       grouped[key].prices[size] = override > 0 ? override : Number(grouped[key].price) || 0;

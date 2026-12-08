@@ -59,6 +59,8 @@ export type OpnameLine = {
   is_derived: boolean;
   base_product_id: string | null;
   base_product_name: string | null;
+  /** Baris HITUNG untuk stok khusus series (kolom series_stock): is_derived = false, system_stock = series_stock. */
+  is_series?: boolean;
 };
 
 /** Selisih = hitungan fisik − stok sistem. `null` = belum dihitung. */
@@ -109,6 +111,8 @@ export type StockBuildVariant = {
   sku?: string | null;
   base_product_id?: string | null;
   base_size?: string | null;
+  /** Stok khusus series (hanya bermakna di baris turunan). > 0 = baris ini bisa dihitung di opname. */
+  series_stock?: number | null;
   /** FALSE = varian tanpa stok sendiri (stok dari komponen) — dilewati dari hitungan opname. */
   track_stock?: boolean | null;
 };
@@ -151,6 +155,10 @@ export function buildOpnameLines(
     const baseId = v.base_product_id ? String(v.base_product_id) : null;
     const baseSize = String(v.base_size || size).toUpperCase();
     const isDerived = Boolean(baseId);
+    // Turunan yang punya stok khusus: barisnya DIGANTI jadi baris hitung untuk stok khusus itu saja
+    // (stok bersama tetap dihitung di baris induk).
+    const seriesStock = isDerived ? Math.max(0, Number(v.series_stock) || 0) : 0;
+    const isSeries = seriesStock > 0;
     const systemStock = isDerived
       ? stockMap.get(key(baseId as string, color, baseSize)) ?? 0
       : Number(v.stock) || 0;
@@ -167,12 +175,13 @@ export function buildOpnameLines(
       series: String(product?.series || ""),
       color,
       size,
-      system_stock: systemStock,
+      system_stock: isSeries ? seriesStock : systemStock,
       counted_stock: null,
       reason: null,
       reason_note: null,
       price,
-      is_derived: isDerived,
+      is_derived: isDerived && !isSeries,
+      is_series: isSeries,
       base_product_id: baseId,
       base_product_name: baseId
         ? baseProduct?.series || baseProduct?.name || baseId

@@ -41,6 +41,8 @@ type Line = {
   base_product_id: string | null;
   base_product_name: string | null;
   applied?: boolean;
+  /** Baris hitung stok khusus series (ada di baris turunan). */
+  is_series?: boolean;
 };
 
 type Session = {
@@ -211,7 +213,9 @@ export default function StokOpnameDetail({
           jenis_kain: line.jenis_kain || "",
           series: line.series || "",
           color: line.color,
-          is_derived: line.is_derived,
+          // Baris stok khusus ada di produk turunan, jadi baris tetap dianggap turunan (label "ikut stok ...");
+          // yang bisa diisi diatur per sel (is_derived sel).
+          is_derived: line.is_derived || Boolean(line.is_series),
           base_product_name: line.base_product_name || "",
           cells: {},
         });
@@ -491,7 +495,6 @@ export default function StokOpnameDetail({
     const kategoriCount = new Map<string, number>();
     const kainCount = new Map<string, number>();
     for (const row of rows) {
-      if (row.is_derived) continue;
       const cells = Object.values(row.cells).filter((c) => !c.is_derived && countedValue(c) === null);
       if (!cells.length) continue;
       if (row.category) kategoriCount.set(row.category, (kategoriCount.get(row.category) || 0) + 1);
@@ -914,8 +917,9 @@ export default function StokOpnameDetail({
                   const totals = rowTotals(row);
                   const zebra = index % 2 === 0 ? "bg-white" : "bg-slate-50/80";
                   const info = [row.category, row.jenis_kain].filter(Boolean).join(" · ");
+                  const hasSeries = Object.values(row.cells).some((c) => c.is_series);
                   return (
-                    <tr key={row.key} className={row.is_derived ? "opacity-70" : undefined}>
+                    <tr key={row.key} className={row.is_derived && !hasSeries ? "opacity-70" : undefined}>
                       <td
                         className={`sticky left-0 z-10 h-[72px] border-b border-r border-gray-200/70 px-2 py-1 align-middle ${zebra}`}
                         title={[info, row.series].filter(Boolean).join(" · ")}
@@ -928,7 +932,9 @@ export default function StokOpnameDetail({
                             </span>
                           </span>
                           <span className={`truncate text-[12px] ${row.is_derived ? "font-medium text-amber-700" : "text-slate-600 dark:text-slate-300"}`}>
-                            {row.is_derived ? `ikut stok ${row.base_product_name}` : [row.sku || "-", info].filter(Boolean).join(" · ")}
+                            {row.is_derived
+                              ? `ikut stok ${row.base_product_name}${hasSeries ? " · ada stok khusus" : ""}`
+                              : [row.sku || "-", info].filter(Boolean).join(" · ")}
                           </span>
                         </div>
                       </td>
@@ -945,7 +951,7 @@ export default function StokOpnameDetail({
                         }
                         const state = lineStateOf(line);
                         const diff = diffOf(line);
-                        const disabled = readOnly || row.is_derived;
+                        const disabled = readOnly || line.is_derived;
                         return (
                           <td
                             key={size}
@@ -956,7 +962,7 @@ export default function StokOpnameDetail({
                                 className="text-[11px] font-medium leading-none text-slate-600 dark:text-slate-300"
                                 title="Stok di sistem"
                               >
-                                Sistem {line.system_stock}
+                                {line.is_series ? "Khusus" : "Sistem"} {line.system_stock}
                               </span>
                               <input
                                 ref={(el) => {
@@ -989,7 +995,7 @@ export default function StokOpnameDetail({
                                 disabled={disabled}
                                 placeholder=""
                                 aria-label={`Hitungan di rak ${row.product_name} ${row.color} ${size}`}
-                                title={row.is_derived ? `Ikut stok ${row.base_product_name}` : "Hitungan di rak"}
+                                title={line.is_series ? "Hitungan stok khusus series ini" : line.is_derived ? `Ikut stok ${row.base_product_name}` : "Hitungan di rak"}
                                 className="h-7 w-[54px] rounded-[3px] border border-gray-300 bg-white px-0 text-center text-[14px] font-semibold tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-blue-400 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-transparent disabled:text-slate-400 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
                               />
                               {state === "cocok" ? (

@@ -63,6 +63,8 @@ export interface StokVariantRow {
   jenis_kain_name?: string | null;
   color?: string | null;
   stock_efektif?: Record<string, number> | null;
+  /** Stok khusus series (baris turunan): ikut dijumlah ke total gudang, di luar stok induk. */
+  series_stock?: Record<string, number> | null;
   base_product_id?: string | null;
   base_series_name?: string | null;
   service?: boolean | null;
@@ -233,6 +235,13 @@ export function summarizeStok(month: string, orders: TxOrder[], variants: StokVa
     if (own) {
       k.stock += total;
       totalStock += total;
+    } else {
+      // Stok khusus series: barang fisik tersendiri, bukan bagian stok induk.
+      const khusus = Object.values(v.series_stock || {}).reduce((t, n) => t + (Number(n) || 0), 0);
+      if (khusus > 0) {
+        k.stock += khusus;
+        totalStock += khusus;
+      }
     }
     // Series turunan memakai stok produk basis: baris stok kosongnya sudah diwakili baris basis.
     if (!own || empty.length === 0) continue;

@@ -77,6 +77,13 @@ import { IconBoxes, IconLayers, IconCalendarClock, IconPackageX, IconArrowDownTo
  * Lihat `varianPensiun` & `varianKomponen` di sana.
  */
 
+/** Total stok khusus series pada satu baris turunan (dipakai menjumlah stok gudang tanpa menghitung stok induk dua kali). */
+const stokKhususTotal = (v) => {
+  const src = v?.series_stock;
+  if (!src || typeof src !== "object") return 0;
+  return Object.values(src).reduce((sum, n) => sum + (Number(n) || 0), 0);
+};
+
 const stokVarianTotal = (v) => {
   const src = v?.stock_efektif ?? v?.stock;
   if (!src || typeof src !== "object") return 0;
@@ -891,8 +898,10 @@ export default function MasterProduk() {
   );
 
   const totalStockUnits = useMemo(
-    () => stokPemilikSaja.reduce((s, v) => s + stokVarianTotal(v), 0),
-    [stokPemilikSaja],
+    () =>
+      stokPemilikSaja.reduce((s, v) => s + stokVarianTotal(v), 0) +
+      (variants || []).filter((v) => v.base_product_id).reduce((s, v) => s + stokKhususTotal(v), 0),
+    [stokPemilikSaja, variants],
   );
 
   // "Menipis" memakai ambang yang sudah dipakai sistem: total 1..5 (0 = habis, lihat lib/ops-variants).
@@ -942,7 +951,9 @@ export default function MasterProduk() {
   const reportTotal = (variants || []).length;
   // Total unit hasil filter — HANYA baris induk (tanpa `base_product_id`) supaya tidak dobel.
   const reportUnits = useMemo(
-    () => reportRows.filter((v) => !v.base_product_id).reduce((s, v) => s + stokVarianTotal(v), 0),
+    () =>
+      reportRows.filter((v) => !v.base_product_id).reduce((s, v) => s + stokVarianTotal(v), 0) +
+      reportRows.filter((v) => v.base_product_id).reduce((s, v) => s + stokKhususTotal(v), 0),
     [reportRows],
   );
   /**

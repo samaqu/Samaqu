@@ -38,7 +38,7 @@ async function readStockSource() {
   const admin = getSupabaseAdmin();
   const [{ data: products }, { data: variants }] = await Promise.all([
     admin.from("products").select("id, name, series, price, hpp, category, jenis_kain(name)"),
-    admin.from("product_variants").select("product_id, color, size, stock, sku, base_product_id, base_size, track_stock"),
+    admin.from("product_variants").select("product_id, color, size, stock, sku, base_product_id, base_size, track_stock, series_stock"),
   ]);
   return buildOpnameLines((products || []) as any[], (variants || []) as any[]);
 }
@@ -73,12 +73,24 @@ export async function GET(req: NextRequest) {
 
     // Stok TERKINI — dipakai menandai "ada pergerakan setelah sesi dimulai".
     const productIds = Array.from(new Set((lines || []).map((l: any) => l.product_id)));
-    const { data: live } = productIds.length
+    const { data: liveRaw } = productIds.length
       ? await admin
           .from("product_variants")
-          .select("product_id, color, size, stock")
+          .select("product_id, color, size, stock, series_stock")
           .in("product_id", productIds)
       : { data: [] as any[] };
+    // Baris stok khusus dibandingkan dengan series_stock-nya, bukan stock (yang di baris turunan selalu 0).
+    const liveKey = (p: string, c: unknown, s: unknown) =>
+      `${p}|${String(c || "").toLowerCase()}|${String(s || "").toLowerCase()}`;
+    const seriesKeys = new Set(
+      (lines || []).filter((l: any) => l.is_series).map((l: any) => liveKey(l.product_id, l.color, l.size)),
+    );
+    const live = (liveRaw || []).map((r: any) => ({
+      product_id: r.product_id,
+      color: r.color,
+      size: r.size,
+      stock: seriesKeys.has(liveKey(r.product_id, r.color, r.size)) ? Number(r.series_stock) || 0 : r.stock,
+    }));
 
     // Riwayat penyesuaian sesi ini (untuk bagian "Hasil penerapan" saat status Selesai).
     const { data: movements } = await admin
