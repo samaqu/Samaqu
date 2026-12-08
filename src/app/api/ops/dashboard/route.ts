@@ -6,6 +6,7 @@ import { resolveStock } from "@/lib/ops-stock";
 import { rankTopProducts, isSaleOrder } from "@/lib/top-products";
 import { SALE_STATUSES, orderRevenue } from "@/lib/transaksi";
 import { loadMayarFees } from "@/lib/mayar-fees";
+import { loadBiayaPengeluaran, loadBiayaPromoOngkir } from "@/lib/laporan-biaya-server";
 
 /**
  * Dashboard ops — ringkasan lintas modul dalam satu request.
@@ -153,9 +154,20 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Biaya operasional & packing: modul Pengeluaran belum ada → 0. Tidak dikarang.
-  const biayaOperasional = 0;
-  const biaya = biayaOperasional + mayarFee;
+  /*
+   * Biaya operasional & packing (menu Pengeluaran) dan Biaya Promosi Ongkir (bagian ongkir yang ditanggung SAMAQU
+   * lewat promo) dibaca lewat fungsi BERSAMA dengan Laporan Keuangan, jadi Total Biaya kedua layar sama.
+   * Laba tetap rumus dashboard: omset − HPP − biaya (retur/penyesuaian tukar size tidak ikut, beda dari Laporan).
+   */
+  const lastDay = String(month.daysInMonth).padStart(2, "0");
+  const [pengeluaran, promoOngkir] = await Promise.all([
+    loadBiayaPengeluaran(admin, `${month.value}-01`, `${month.value}-${lastDay}`),
+    loadBiayaPromoOngkir(admin, month.startIso, month.endIso),
+  ]);
+  const biayaOperasional = pengeluaran.operasional;
+  const biayaPacking = pengeluaran.packing;
+  const biayaPromoOngkir = promoOngkir.samaqu;
+  const biaya = biayaOperasional + biayaPacking + mayarFee + biayaPromoOngkir;
 
   const netProfit = omset - hpp - biaya;
   const margin = omset > 0 ? Math.round((netProfit / omset) * 100) : 0;
@@ -244,6 +256,11 @@ export async function GET(req: NextRequest) {
       mayarFee,
       mayarPendingCount,
       biayaOperasional,
+      biayaPacking,
+      /** Bagian promo ongkir yang ditanggung SAMAQU (sudah termasuk di `biaya`). */
+      biayaPromoOngkir,
+      /** false = tabel pengeluaran belum terbaca, biaya operasional & packing belum lengkap. */
+      expensesAvailable: pengeluaran.available,
       netProfit,
       margin,
       transaksi,

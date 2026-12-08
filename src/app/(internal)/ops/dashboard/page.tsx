@@ -60,6 +60,11 @@ type DashboardData = {
     /** Transaksi Mayar yang sudah dibayar tapi belum cair (biayanya belum terpotong). */
     mayarPendingCount?: number;
     biayaOperasional?: number;
+    biayaPacking?: number;
+    /** Bagian promo ongkir yang ditanggung SAMAQU (sudah termasuk di `biaya`). */
+    biayaPromoOngkir?: number;
+    /** false = tabel pengeluaran belum terbaca, biaya belum lengkap. */
+    expensesAvailable?: boolean;
     netProfit: number;
     margin: number;
     transaksi: number;
@@ -416,17 +421,22 @@ export default function OpsDashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <GlassCard icon={IconWallet} label="Omzet Bruto" value={rp(r.omset)} caption="Pendapatan kotor" />
             <GlassCard icon={IconPackage} label="Total HPP" value={rp(r.hpp)} caption="Modal produk terjual" />
-            {/* Biaya = potongan transaksi Mayar. Kalau masih ada yang belum cair, angkanya
-                disebut belum final supaya laba tidak dibaca sebagai angka pasti. */}
+            {/* Biaya = operasional + packing + potongan Mayar + promosi ongkir (sama dengan Laporan). Kalau masih ada
+                yang belum cair / tabel pengeluaran belum terbaca, angkanya disebut belum final. */}
             <GlassCard
               icon={IconReceipt}
               label="Total Biaya"
               value={rp(r.biaya)}
               caption={
-                (r.mayarPendingCount ?? 0) > 0
-                  ? `Biaya Mayar · ${r.mayarPendingCount} transaksi belum cair`
-                  : "Biaya transaksi Mayar"
+                r.expensesAvailable === false
+                  ? "Tabel pengeluaran belum terbaca · biaya belum lengkap"
+                  : (r.mayarPendingCount ?? 0) > 0
+                    ? `Operasional, packing, Mayar & promo ongkir · ${r.mayarPendingCount} transaksi Mayar belum cair`
+                    : "Operasional, packing, Mayar & promo ongkir"
               }
+              title={`Operasional ${rp(r.biayaOperasional || 0)} · Packing ${rp(r.biayaPacking || 0)} · Mayar ${rp(
+                r.mayarFee || 0,
+              )} · Promo Ongkir ${rp(r.biayaPromoOngkir || 0)}`}
             />
 
             <div className="relative bg-white border border-slate-200 rounded-2xl p-5 flex flex-col">

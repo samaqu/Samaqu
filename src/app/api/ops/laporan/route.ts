@@ -6,8 +6,7 @@ import { SALE_STATUSES, ORDER_SOURCE_LABEL, orderRevenue, orderSourceKey } from 
 import { paymentChannelLabel } from "@/lib/payment-channel";
 import { loadMayarFees } from "@/lib/mayar-fees";
 import { seriesFromName } from "@/lib/best-sellers";
-import { hitungBiayaPromoOngkir, type BiayaPromoOngkir, type PromoOngkirOrder } from "@/lib/promo-ongkir-report";
-import { readPromoSettings } from "@/lib/promo/ongkir-promo-server";
+import { loadBiayaPromoOngkir } from "@/lib/laporan-biaya-server";
 
 /**
  * Laporan keuangan owner.
@@ -247,44 +246,6 @@ function buildPaymentBreakdown(
       share: total > 0 ? Math.round((row.amount / total) * 1000) / 10 : 0,
     }))
     .sort((a, b) => b.amount - a.amount);
-}
-
-const PROMO_ONGKIR_NOL: BiayaPromoOngkir = {
-  pesanan: 0,
-  samaqu: 0,
-  ditanggungJnt: 0,
-  diberikan: 0,
-  jabodetabek: { pesanan: 0, samaqu: 0 },
-  luar: { pesanan: 0, samaqu: 0 },
-};
-
-/** Biaya promo ongkir periode ini (pesanan sah saja). Tidak pernah melempar error: gagal = Rp0. */
-async function loadBiayaPromoOngkir(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  startIso: string,
-  endIso: string,
-): Promise<BiayaPromoOngkir> {
-  try {
-    const { data, error } = await admin
-      .from("orders")
-      .select("id, status, shipping_cost, shipping_cost_original, shipping_discount, shipping_promo_kind, created_at")
-      .gt("shipping_discount", 0)
-      .gte("created_at", startIso)
-      .lt("created_at", endIso)
-      .limit(5000);
-    if (error) {
-      console.warn("[LAPORAN] promo ongkir tidak terbaca, biaya promo dianggap Rp0:", error.message);
-      return PROMO_ONGKIR_NOL;
-    }
-    const sah = ((data || []) as unknown as (PromoOngkirOrder & { status?: string | null })[]).filter((order) =>
-      SALE_STATUSES.includes(String(order.status || "").toLowerCase()),
-    );
-    const settings = await readPromoSettings();
-    return hitungBiayaPromoOngkir(sah, settings.jntDiscountPercent);
-  } catch (error) {
-    console.error("[LAPORAN] gagal menghitung biaya promo ongkir:", error);
-    return PROMO_ONGKIR_NOL;
-  }
 }
 
 async function loadPeriod(

@@ -14,6 +14,7 @@ export default function GlassCard({
   value,
   caption,
   tone = "default",
+  title,
 }: {
   icon: LucideIcon;
   label: string;
@@ -21,6 +22,8 @@ export default function GlassCard({
   caption: string;
   /** Warna nilai: negatif (retur), positif (hanya bila valid), atau redup (data belum tersedia). */
   tone?: "default" | "positive" | "negative" | "muted";
+  /** Tooltip (hover) opsional, mis. rincian komponen angka. */
+  title?: string;
 }) {
   const valueTone =
     tone === "positive"
@@ -32,7 +35,7 @@ export default function GlassCard({
           : "text-slate-900";
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col">
+    <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col" title={title}>
       <div className="flex items-center gap-2 text-slate-500 min-h-[20px]">
         <Icon size={16} className="shrink-0" />
         <span className="text-[11px] font-bold uppercase tracking-wider truncate">{label}</span>
