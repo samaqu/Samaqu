@@ -70,6 +70,7 @@ interface VariantRow {
   stock: number | null;
   base_product_id: string | null;
   base_size: string | null;
+  series_stock?: number | null;
   display_order: number | null;
 }
 
@@ -197,7 +198,7 @@ export async function GET() {
     const [{ data: rawVariants, error: variantError }, { data: rawImages, error: imageError }] = await Promise.all([
       supabase
         .from("product_variants")
-        .select("product_id, color, size, stock, base_product_id, base_size, display_order")
+        .select("product_id, color, size, stock, base_product_id, base_size, series_stock, display_order")
         .in("product_id", ids)
         .order("display_order"),
       supabase
@@ -221,6 +222,7 @@ export async function GET() {
         size: v.size,
         stock: v.stock,
         base_product_id: v.base_product_id,
+        series_stock: v.series_stock,
       })) as StockRow[]
     );
 
@@ -279,7 +281,7 @@ export async function GET() {
         let effective = 0;
         if (v.base_product_id) {
           const baseSize = String(v.base_size ?? v.size ?? "").trim().toUpperCase();
-          effective = stock.ownBySize[String(v.base_product_id)]?.[baseSize] ?? 0;
+          effective = (stock.ownBySize[String(v.base_product_id)]?.[baseSize] ?? 0) + (Number(v.series_stock) || 0);
         } else {
           effective = Number(v.stock) || 0;
         }

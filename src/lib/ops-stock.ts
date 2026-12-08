@@ -16,6 +16,8 @@ export type StockRow = {
   size?: string | null;
   stock?: number | null;
   base_product_id?: string | null;
+  /** Stok khusus series turunan (di luar stok induk). Kosong untuk produk biasa. */
+  series_stock?: number | null;
 };
 
 export type StockResolution = {
@@ -23,7 +25,7 @@ export type StockResolution = {
   baseLink: Record<string, string>;
   /** Total stok milik sendiri per produk (akumulasi baris tanpa `base_product_id`). */
   ownTotal: Record<string, number>;
-  /** Stok efektif per produk: produk turunan memakai total stok basisnya. */
+  /** Stok efektif per produk: produk turunan = total stok basisnya + stok khusus (series_stock). */
   effectiveTotal: Record<string, number>;
   /** Stok milik sendiri per produk per ukuran — untuk tampilan per ukuran. */
   ownBySize: Record<string, Record<string, number>>;
@@ -33,6 +35,7 @@ export function resolveStock(rows: StockRow[]): StockResolution {
   const baseLink: Record<string, string> = {};
   const ownTotal: Record<string, number> = {};
   const ownBySize: Record<string, Record<string, number>> = {};
+  const seriesExtra: Record<string, number> = {};
 
   for (const r of rows || []) {
     const productId = String(r?.product_id || "");
@@ -40,6 +43,7 @@ export function resolveStock(rows: StockRow[]): StockResolution {
 
     if (r.base_product_id) {
       baseLink[productId] = String(r.base_product_id);
+      seriesExtra[productId] = (seriesExtra[productId] || 0) + (Number(r.series_stock) || 0);
       continue;
     }
 
@@ -57,7 +61,7 @@ export function resolveStock(rows: StockRow[]): StockResolution {
   const ids = new Set([...Object.keys(ownTotal), ...Object.keys(baseLink)]);
   for (const id of ids) {
     const base = baseLink[id];
-    effectiveTotal[id] = base ? ownTotal[base] || 0 : ownTotal[id] || 0;
+    effectiveTotal[id] = base ? (ownTotal[base] || 0) + (seriesExtra[id] || 0) : ownTotal[id] || 0;
   }
 
   return { baseLink, ownTotal, effectiveTotal, ownBySize };
