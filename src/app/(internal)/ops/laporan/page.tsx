@@ -107,6 +107,8 @@ type Summary = {
   mayarPendingCount?: number;
   biayaOperasional?: number;
   biayaPacking?: number;
+  /** Bagian promo ongkir yang ditanggung SAMAQU (biaya promosi). Sudah termasuk di `biaya`. */
+  biayaPromoOngkir?: number;
   /** false = tabel pengeluaran belum ada / belum terbaca. */
   expensesAvailable?: boolean;
   profitStatus: ProfitStatus;
@@ -552,6 +554,7 @@ export default function LaporanKeuanganPage() {
     });
   }
   compositionParts.push({ key: "mayar", label: "Mayar", value: Math.max(0, s.mayarFee || 0), color: "#A1A1AA" });
+  compositionParts.push({ key: "promo", label: "Promo Ongkir", value: Math.max(0, s.biayaPromoOngkir || 0), color: "#D4D4D8" });
   if (s.profit !== null && s.profit > 0) {
     compositionParts.push({ key: "laba", label: "Laba", value: s.profit, color: "#34D399" });
   }
@@ -662,13 +665,13 @@ export default function LaporanKeuanganPage() {
               s.expensesAvailable === false
                 ? "Tabel pengeluaran belum tersedia"
                 : s.mayarPendingCount
-                  ? "Operasional, packing & Mayar (sebagian)"
-                  : "Operasional, packing & Mayar"
+                  ? "Operasional, packing, Mayar & promo ongkir (sebagian)"
+                  : "Operasional, packing, Mayar & promo ongkir"
             }
             muted={!s.biayaAvailable}
             title={`Operasional ${rp(s.biayaOperasional || 0)} · Packing ${rp(
               s.biayaPacking || 0,
-            )} · Mayar ${rp(s.mayarFee || 0)}`}
+            )} · Mayar ${rp(s.mayarFee || 0)} · Promo Ongkir ${rp(s.biayaPromoOngkir || 0)}`}
             delay={140}
           />
           <ReportMetric
@@ -792,6 +795,13 @@ export default function LaporanKeuanganPage() {
                   s.biayaPacking || 0,
                 )} yang tercatat di menu Pengeluaran.`}
                 caption={s.expensesAvailable === false ? "Tabel pengeluaran belum tersedia." : undefined}
+              />
+              {/* Biaya Promosi Ongkir: bagian ongkir yang ditanggung SAMAQU lewat promo (di luar diskon akun J&T). */}
+              <BreakdownRow
+                label="Biaya Promosi Ongkir"
+                value={s.biayaPromoOngkir ? `− ${rp(s.biayaPromoOngkir)}` : "Rp 0"}
+                tone={s.biayaPromoOngkir ? "red" : "muted"}
+                hint="Bagian ongkir yang ditanggung SAMAQU lewat promo gratis ongkir dan diskon ongkir, di luar diskon akun J&T. Rinciannya ada di Breakdown Pengeluaran."
               />
               {/* Biaya Mayar dipisah: ini biaya transaksi nyata dari penyedia pembayaran. */}
               <BreakdownRow

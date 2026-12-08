@@ -6,6 +6,8 @@ import { SALE_STATUSES, ORDER_SOURCE_LABEL, orderRevenue, orderSourceKey } from 
 import { paymentChannelLabel } from "@/lib/payment-channel";
 import { loadMayarFees } from "@/lib/mayar-fees";
 import { seriesFromName } from "@/lib/best-sellers";
+import { hitungBiayaPromoOngkir, type BiayaPromoOngkir, type PromoOngkirOrder } from "@/lib/promo-ongkir-report";
+import { readPromoSettings } from "@/lib/promo/ongkir-promo-server";
 
 /**
  * Laporan keuangan owner.
@@ -245,6 +247,44 @@ function buildPaymentBreakdown(
       share: total > 0 ? Math.round((row.amount / total) * 1000) / 10 : 0,
     }))
     .sort((a, b) => b.amount - a.amount);
+}
+
+const PROMO_ONGKIR_NOL: BiayaPromoOngkir = {
+  pesanan: 0,
+  samaqu: 0,
+  ditanggungJnt: 0,
+  diberikan: 0,
+  jabodetabek: { pesanan: 0, samaqu: 0 },
+  luar: { pesanan: 0, samaqu: 0 },
+};
+
+/** Biaya promo ongkir periode ini (pesanan sah saja). Tidak pernah melempar error: gagal = Rp0. */
+async function loadBiayaPromoOngkir(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  startIso: string,
+  endIso: string,
+): Promise<BiayaPromoOngkir> {
+  try {
+    const { data, error } = await admin
+      .from("orders")
+      .select("id, status, shipping_cost, shipping_cost_original, shipping_discount, shipping_promo_kind, created_at")
+      .gt("shipping_discount", 0)
+      .gte("created_at", startIso)
+      .lt("created_at", endIso)
+      .limit(5000);
+    if (error) {
+      console.warn("[LAPORAN] promo ongkir tidak terbaca, biaya promo dianggap Rp0:", error.message);
+      return PROMO_ONGKIR_NOL;
+    }
+    const sah = ((data || []) as unknown as (PromoOngkirOrder & { status?: string | null })[]).filter((order) =>
+      SALE_STATUSES.includes(String(order.status || "").toLowerCase()),
+    );
+    const settings = await readPromoSettings();
+    return hitungBiayaPromoOngkir(sah, settings.jntDiscountPercent);
+  } catch (error) {
+    console.error("[LAPORAN] gagal menghitung biaya promo ongkir:", error);
+    return PROMO_ONGKIR_NOL;
+  }
 }
 
 async function loadPeriod(
@@ -501,7 +541,16 @@ async function loadPeriod(
   const biayaOperasional = expenseRows
     .filter((row) => row.tipe === "operasional")
     .reduce((sum, row) => sum + (Number(row.jumlah) || 0), 0);
-  const biaya = biayaPacking + biayaOperasional + mayarFee;
+  /*
+   * ── Biaya Promosi Ongkir ──
+   * Bagian ongkir yang ditanggung SAMAQU lewat promo (free ongkir Jabodetabek / diskon luar Jabodetabek), di luar
+   * diskon akun J&T. Ongkir yang dibayar customer bukan pendapatan dan tagihan J&T tidak masuk tabel pengeluaran,
+   * jadi biaya ini TIDAK terhitung dobel. Dasar: tanggal pesanan + pesanan sah, sama dengan omzet.
+   * Gagal baca (kolom promo belum ada) = Rp0, laporan tetap jalan.
+   */
+  const promoOngkir = await loadBiayaPromoOngkir(admin, startIso, endIso);
+  const biayaPromoOngkir = promoOngkir.samaqu;
+  const biaya = biayaPacking + biayaOperasional + mayarFee + biayaPromoOngkir;
   /**
    * Biaya dianggap lengkap hanya bila tabel pengeluaran terbaca DAN seluruh transaksi Mayar
    * periode ini sudah cair. Kalau tidak, laba masih bisa turun setelah biaya menyusul.
@@ -687,7 +736,7 @@ async function loadPeriod(
       jumlah: Number(row.jumlah) || 0,
     }))
     .sort((a, b) => b.jumlah - a.jumlah);
-  const breakdown = { cogs: cogsDetail, fees: feeDetail, packing: packingDetail, operasional: operasionalDetail };
+  const breakdown = { cogs: cogsDetail, fees: feeDetail, packing: packingDetail, operasional: operasionalDetail, promoOngkir };
 
   /**
    * Laba hanya boleh disebut final kalau modal DAN biaya lengkap.
@@ -755,6 +804,8 @@ async function loadPeriod(
     mayarPendingCount,
     biayaPacking,
     biayaOperasional,
+    /** Bagian promo ongkir yang ditanggung SAMAQU (sudah termasuk di `biaya`). */
+    biayaPromoOngkir,
     expensesAvailable,
     biayaAvailable,
     breakdown,

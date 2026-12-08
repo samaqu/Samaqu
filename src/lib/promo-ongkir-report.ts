@@ -135,3 +135,37 @@ export function buildPromoOngkirReport(input: BuildPromoOngkirInput): PromoOngki
   report.rinci.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
   return report;
 }
+
+/**
+ * Biaya promo ongkir untuk LAPORAN KEUANGAN: uang yang benar-benar keluar dari SAMAQU (potongan dikurangi diskon akun
+ * J&T), dipecah per jenis promo. Memakai `buildPromoOngkirReport` supaya angkanya SAMA dengan kartu Promo Ongkir.
+ * Bagian J&T dan "selisih" TIDAK dihitung sebagai biaya SAMAQU. Hanya pesanan sah yang boleh dikirim ke sini.
+ */
+export interface BiayaPromoOngkir {
+  pesanan: number;
+  /** Bagian yang ditanggung SAMAQU = biaya promosi (masuk Total Biaya). */
+  samaqu: number;
+  ditanggungJnt: number;
+  diberikan: number;
+  jabodetabek: { pesanan: number; samaqu: number };
+  luar: { pesanan: number; samaqu: number };
+}
+
+export function hitungBiayaPromoOngkir(orders: PromoOngkirOrder[], jntDiscountPercent: number): BiayaPromoOngkir {
+  const report = buildPromoOngkirReport({ orders, originOf: () => "admin", dayKeys: [], jntDiscountPercent });
+  const perJenis = { jabo: { pesanan: 0, samaqu: 0 }, luar: { pesanan: 0, samaqu: 0 } };
+  for (const row of report.rinci) {
+    const { samaqu } = pecahPotongan(row.ongkirJnt, row.potongan, jntDiscountPercent);
+    const grup = row.jenis === "jabo" ? perJenis.jabo : perJenis.luar;
+    grup.pesanan += 1;
+    grup.samaqu += samaqu;
+  }
+  return {
+    pesanan: report.total.pesanan,
+    samaqu: report.uangKeluar.samaqu,
+    ditanggungJnt: report.uangKeluar.ditanggungJnt,
+    diberikan: report.total.diberikan,
+    jabodetabek: perJenis.jabo,
+    luar: perJenis.luar,
+  };
+}

@@ -15,7 +15,7 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, FileText, Package, Store } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, FileText, Package, Store, Truck } from "lucide-react";
 
 /** Baris COGS yang tampil per halaman sebelum pemilik memilih "Tampilkan semua". */
 const COGS_PAGE_SIZE = 5;
@@ -38,11 +38,22 @@ export type FeeRow = { channel: string; count: number; fee: number };
 
 export type ExpenseItemRow = { nama: string; qty: number; jumlah: number };
 
+/** Biaya promo ongkir: bagian yang ditanggung SAMAQU (di luar diskon akun J&T), dipecah per jenis promo. */
+export type PromoOngkirBreakdown = {
+  pesanan: number;
+  samaqu: number;
+  ditanggungJnt: number;
+  diberikan: number;
+  jabodetabek: { pesanan: number; samaqu: number };
+  luar: { pesanan: number; samaqu: number };
+};
+
 export type BreakdownData = {
   cogs: CogsRow[];
   fees: FeeRow[];
   packing: ExpenseItemRow[];
   operasional: ExpenseItemRow[];
+  promoOngkir?: PromoOngkirBreakdown;
 };
 
 const nfmt = (value: number | null | undefined) =>
@@ -255,8 +266,8 @@ export default function BreakdownPengeluaran({
   /** false = masih ada unit tanpa modal; angka COGS belum lengkap. */
   hppComplete: boolean;
 }) {
-  const [open, setOpen] = useState<"cogs" | "fees" | "expenses" | null>("cogs");
-  const toggle = (key: "cogs" | "fees" | "expenses") => setOpen((prev) => (prev === key ? null : key));
+  const [open, setOpen] = useState<"cogs" | "fees" | "expenses" | "promo" | null>("cogs");
+  const toggle = (key: "cogs" | "fees" | "expenses" | "promo") => setOpen((prev) => (prev === key ? null : key));
 
   const [cogsPage, setCogsPage] = useState(1);
   const [cogsShowAll, setCogsShowAll] = useState(false);
@@ -266,6 +277,8 @@ export default function BreakdownPengeluaran({
   const cogsRows = cogsShowAll ? data.cogs : data.cogs.slice(cogsOffset, cogsOffset + COGS_PAGE_SIZE);
 
   const expenseTotal = packingTotal + operasionalTotal;
+  const promo = data.promoOngkir;
+  const promoTotal = promo?.samaqu ?? 0;
   const missingQty = data.cogs.reduce((sum, row) => sum + (row.unknownQty || 0), 0);
   const feeCount = data.fees.reduce((sum, row) => sum + row.count, 0);
 
@@ -416,6 +429,42 @@ export default function BreakdownPengeluaran({
                 )}
               </div>
             </div>
+          </>
+        )}
+      </Card>
+
+      {/* 04 — BIAYA PROMOSI ONGKIR (bagian SAMAQU) */}
+      <Card
+        icon={<Truck size={16} strokeWidth={1.9} />}
+        title="Biaya Promosi Ongkir"
+        badge={promo && promo.pesanan > 0 ? `${nfmt(promo.pesanan)} pesanan promo` : "0 pesanan promo"}
+        amount={rp(promoTotal)}
+        open={open === "promo"}
+        onToggle={() => toggle("promo")}
+      >
+        {!promo || promo.pesanan === 0 ? (
+          <Empty text="Belum ada pesanan dengan promo ongkir di periode ini." />
+        ) : (
+          <>
+            <DetailLabel>Detail breakdown</DetailLabel>
+            <ul className="space-y-1.5">
+              <LineRow
+                name="Gratis Ongkir Jabodetabek"
+                variant={`${nfmt(promo.jabodetabek.pesanan)} pesanan`}
+                amount={rp(promo.jabodetabek.samaqu)}
+                share={shareOf(promo.jabodetabek.samaqu, promoTotal)}
+              />
+              <LineRow
+                name="Diskon Ongkir Luar Jabodetabek"
+                variant={`${nfmt(promo.luar.pesanan)} pesanan`}
+                amount={rp(promo.luar.samaqu)}
+                share={shareOf(promo.luar.samaqu, promoTotal)}
+              />
+            </ul>
+            <p className="mt-3 border-t border-[#EDEDF0] pt-2 text-[11px] font-semibold leading-relaxed text-zinc-500">
+              Total ongkir yang diberikan ke customer {rp(promo.diberikan)}. Bagian SAMAQU {rp(promo.samaqu)} masuk pengeluaran,
+              sisanya {rp(promo.ditanggungJnt)} sudah ditanggung diskon akun J&amp;T.
+            </p>
           </>
         )}
       </Card>
