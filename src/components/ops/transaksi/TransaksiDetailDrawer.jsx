@@ -29,6 +29,7 @@ import JntBadge from "@/components/JntBadge";
 import { SOURCE_STYLES, STATUS_STYLES, formatRupiah, formatTanggalJamID } from "@/components/ops/transaksi/transaksi-format";
 import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
 import PanelDetailPesanan, { PanelDetailShell, PanelLacakModal, jamWIB } from "@/components/ops/transaksi/PanelDetailPesanan";
+import RefundModal from "@/components/ops/transaksi/RefundModal";
 import ResellerOrderBlock from "@/components/reseller/admin/ResellerOrderBlock";
 import { describePayment } from "@/lib/order-shared";
 import { lenganModelLabel } from "@/lib/lengan-pendek";
@@ -104,8 +105,9 @@ function DeadlineBox({ order }) {
   );
 }
 
-export default function TransaksiDetailDrawer({ open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined }) {
+export default function TransaksiDetailDrawer({ open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onRefunded = undefined }) {
   const isPanel = variant === "panel";
+  const [refundOpen, setRefundOpen] = useState(false);
   // Tema tampilan baru: panel admin (default) memakai warna pastel, dashboard ops memakai
   // mono hitam-putih supaya sama dengan /admin. Ditentukan pemanggil, bukan ditebak.
   const tema = owner === "ops" ? "mono" : "warna";
@@ -459,6 +461,10 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
         onClick: () => {},
       });
     }
+    // Refund uang saja (barang tidak kembali ke stok). Hanya pesanan yang sudah lunas.
+    if (["diproses", "dikirim", "selesai"].includes(order.status) && !order.is_preorder) {
+      aksi.push({ key: "refund", label: "Refund", jenis: "bahaya", onClick: () => setRefundOpen(true) });
+    }
     if (canDelete) aksi.push({ key: "hapus", label: "Hapus", jenis: "sekunder", onClick: () => onDelete?.(order) });
 
     // Pop-up Lacak: pakai komponen bersama (sama dengan /admin), bukan markup lokal lagi.
@@ -645,6 +651,16 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
           />
         </PanelDetailPesanan>
         {lacakModal}
+        {refundOpen ? (
+          <RefundModal
+            order={order}
+            onClose={() => setRefundOpen(false)}
+            onDone={() => {
+              setRefundOpen(false);
+              onRefunded?.(order);
+            }}
+          />
+        ) : null}
       </PanelDetailShell>
     );
   }

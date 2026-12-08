@@ -481,6 +481,11 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         onCancel={(order) => setCancelTarget(order)}
         onDelete={(order) => setDeleteTarget(order)}
         onSettle={(order) => setSettleTarget(order)}
+        onRefunded={() => {
+          setDetail(null);
+          queryClient.invalidateQueries({ queryKey: ["transaksi"] });
+          toast({ title: "Refund dicatat", variant: "success" });
+        }}
       />
 
       {resellerEdit ? (
