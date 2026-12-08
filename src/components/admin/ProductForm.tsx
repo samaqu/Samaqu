@@ -667,9 +667,8 @@ export default function TambahProdukPage({
   const isOpenOrderPrice = priceTarget === "openOrder";
   // Sadar-base: di panel admin, "kembali" harus ke /panel-admin/produk, bukan /ops/master-produk.
   const pageUrl = usePageUrl();
-  const backHref = isOps ? pageUrl("MasterProduk") : isOpenOrderPrice ? "/admin/open-order" : "/admin";
+  const backHref = isOps ? pageUrl("MasterProduk") : isOpenOrderPrice ? "/admin/open-order" : "/admin?panel=products";
   const [saving, setSaving] = useState(false);
-  const [savedToast, setSavedToast] = useState(false);
   const [loading, setLoading] = useState(!!editProductId);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -829,24 +828,6 @@ export default function TambahProdukPage({
       }
     });
   }, []);
-
-  // Sesudah simpan (muat ulang): pulihkan tab series + posisi scroll, lalu tampilkan "Tersimpan".
-  useEffect(() => {
-    if (!isEdit || !editProductId || loading) return;
-    const key = `pf-after-save:${editProductId}`;
-    let raw: string | null = null;
-    try { raw = sessionStorage.getItem(key); sessionStorage.removeItem(key); } catch { /* abaikan */ }
-    if (!raw) return;
-    try {
-      const { tab, y } = JSON.parse(raw) as { tab?: string | null; y?: number };
-      if (tab) setActiveSeriesTab((cur) => (seriesBlocks[tab] ? tab : cur));
-      setTimeout(() => window.scrollTo({ top: Number(y) || 0 }), 60);
-    } catch { /* abaikan */ }
-    setSavedToast(true);
-    const t = setTimeout(() => setSavedToast(false), 3200);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading]);
 
   // ── Mode edit: muat data produk yang ada (produk, series, varian, media, Produk Dasar) ──
   useEffect(() => {
@@ -2144,15 +2125,6 @@ export default function TambahProdukPage({
       // Hard navigation: daftar produk di /admin memuat stok lewat useEffect di client.
       // `router.push` bisa memulihkan cache route lama sehingga stok hasil simpan baru
       // terlihat setelah refresh manual — paksa muat ulang supaya data langsung segar.
-      // Edit: tetap di halaman produk ini (bukan lari ke dashboard). Muat ulang penuh supaya data
-      // segar; tab series + posisi scroll disimpan agar admin lanjut dari tempat yang sama.
-      if (isEdit && editProductId) {
-        try {
-          sessionStorage.setItem(`pf-after-save:${editProductId}`, JSON.stringify({ tab: activeSeriesTab, y: window.scrollY }));
-        } catch { /* sessionStorage tidak tersedia: tetap muat ulang */ }
-        window.location.reload();
-        return;
-      }
       window.location.assign(backHref);
     } catch (err) {
       console.error("Save error:", err);
@@ -2183,12 +2155,6 @@ export default function TambahProdukPage({
 
   const content = (
     <section className={`min-h-screen${isOps ? " pf--ops" : ""}`} style={{ background: isOps ? "transparent" : "var(--cream)" }}>
-      {/* Notifikasi setelah simpan (halaman dimuat ulang, jadi tampil sekali lalu hilang sendiri) */}
-      {savedToast && (
-        <div role="status" aria-live="polite" className="fixed left-1/2 bottom-24 z-50 -translate-x-1/2 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white shadow-lg" style={{ background: "#18181b" }}>
-          <Check size={16} aria-hidden /> Perubahan tersimpan
-        </div>
-      )}
       {/* Header */}
       <div className="sticky top-0 z-20 backdrop-blur" style={{ background: "rgba(255,255,255,.85)", borderBottom: "1px solid rgba(0,0,0,.06)" }}>
         <div className="max-w-6xl mx-auto px-5 lg:px-8 py-4 flex items-center gap-4">
