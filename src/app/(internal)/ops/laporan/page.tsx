@@ -844,7 +844,7 @@ export default function LaporanKeuanganPage() {
 
             <div className="relative mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-white/55">Estimasi Laba</p>
+                <p className="text-[11px] font-semibold text-white/55">Laba Bersih{s.profitStatus === "partial" ? " (sementara)" : ""}</p>
                 <p
                   className={`mt-1 text-[26px] font-black leading-none tracking-tight tabular-nums md:text-[30px] ${
                     s.profitStatus === "valid"
