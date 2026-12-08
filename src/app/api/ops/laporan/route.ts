@@ -7,6 +7,7 @@ import { paymentChannelLabel } from "@/lib/payment-channel";
 import { loadMayarFees } from "@/lib/mayar-fees";
 import { seriesFromName } from "@/lib/best-sellers";
 import { loadBiayaPromoOngkir } from "@/lib/laporan-biaya-server";
+import { isLayananLine } from "@/lib/layanan";
 
 /**
  * Laporan keuangan owner.
@@ -370,13 +371,16 @@ async function loadPeriod(
 
   const productIds = [...new Set(orderItems.map((item) => String(item.product_id || "")).filter(Boolean))];
   const productHpp = new Map<string, number>();
+  /** Kategori katalog per produk — dipakai mengenali barang yang SENGAJA tanpa modal (Jasa, Kabak). */
+  const productCategory = new Map<string, string>();
   /** SKU katalog — dipakai rincian free gift supaya barisnya bisa dikenali pemilik. */
   const productSku = new Map<string, string>();
   if (productIds.length > 0) {
-    const { data, error } = await admin.from("products").select("id, hpp, sku").in("id", productIds);
+    const { data, error } = await admin.from("products").select("id, hpp, sku, category").in("id", productIds);
     if (error) throw new Error(error.message);
     for (const product of data || []) {
       productHpp.set(String(product.id), Number(product.hpp) || 0);
+      productCategory.set(String(product.id), String((product as { category?: string | null }).category || "").trim().toLowerCase());
       const sku = String((product as { sku?: string | null }).sku || "").trim();
       if (sku) productSku.set(String(product.id), sku);
     }
@@ -400,6 +404,13 @@ async function loadPeriod(
     }
   }
 
+  /*
+   * Jasa (mis. Potong Panjang) dan Kabak SENGAJA tanpa modal (Rp0), jadi tidak dihitung sebagai "modal belum lengkap"
+   * dan tidak menahan laba. Barang biasa dengan modal kosong tetap dianggap belum lengkap.
+   */
+  const tanpaModalSengaja = (item: any) =>
+    isLayananLine(item) || productCategory.get(String(item.product_id || "")) === "kabak";
+
   const hppByOrder = new Map<string, number>();
   const validIds = new Set(validOrders.map((order) => String(order.id)));
   const missingHppOrders = new Set<string>();
@@ -414,6 +425,7 @@ async function loadPeriod(
 
     // Coverage hanya dihitung untuk pesanan yang masuk laporan (SALE_STATUSES).
     if (!validIds.has(orderId)) continue;
+    if (tanpaModalSengaja(item)) continue;
     totalQty += qty;
     if (unitHpp > 0) knownQty += qty;
     else missingHppOrders.add(orderId);
@@ -558,7 +570,7 @@ async function loadPeriod(
     const row = cogsGroups.get(key) || { id: key, name, series, variant, qty: 0, hpp: 0, unknownQty: 0 };
     row.qty += qty;
     row.hpp += unitHpp * qty;
-    if (unitHpp <= 0) row.unknownQty += qty;
+    if (unitHpp <= 0 && !tanpaModalSengaja(item)) row.unknownQty += qty;
     cogsGroups.set(key, row);
   }
   const cogsDetail = [...cogsGroups.values()].sort((a, b) => b.hpp - a.hpp || b.qty - a.qty);
