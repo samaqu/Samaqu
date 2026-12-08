@@ -128,6 +128,62 @@ export function bagiPersen(values: number[]): number[] {
   return lantai;
 }
 
+/**
+ * Cross-selling = barang tambahan yang DIBELI customer (bukan gratis): Cover & Hanger berbayar dan Kabak.
+ * Dihitung per asal pesanan (Agent/Bot WA, Admin, Website) supaya pemilik bisa melihat siapa yang menjual berapa.
+ * Cover mengikuti aturan gratis-vs-dibeli yang sama dengan laporan lain; Kabak dihitung kalau harganya di atas Rp0.
+ */
+export interface CrossSellingBagian {
+  cover: { unit: number; omzet: number };
+  kabak: { unit: number; omzet: number };
+}
+export type CrossSelling = Record<PromoOrigin, CrossSellingBagian>;
+
+export interface HitungCrossSellingInput {
+  /** HANYA pesanan sah. */
+  orders: PromoOrder[];
+  coverItems: PromoItem[];
+  kabakItems: PromoItem[];
+  originOf: (order: PromoOrder) => PromoOrigin;
+}
+
+export function hitungCrossSelling(input: HitungCrossSellingInput): CrossSelling {
+  const kosong = (): CrossSellingBagian => ({ cover: { unit: 0, omzet: 0 }, kabak: { unit: 0, omzet: 0 } });
+  const hasil: CrossSelling = { bot: kosong(), admin: kosong(), website: kosong() };
+
+  const perPesanan = (items: PromoItem[]) => {
+    const peta = new Map<string, PromoItem[]>();
+    for (const item of items || []) {
+      const key = String(item.order_id ?? "");
+      if (!key) continue;
+      const list = peta.get(key);
+      if (list) list.push(item);
+      else peta.set(key, [item]);
+    }
+    return peta;
+  };
+  const coverByOrder = perPesanan(input.coverItems);
+  const kabakByOrder = perPesanan(input.kabakItems);
+
+  for (const order of input.orders || []) {
+    const asal = input.originOf(order);
+    const id = String(order.id);
+
+    for (const line of splitCoverLines(coverByOrder.get(id) || [], Number(order.discount) || 0)) {
+      hasil[asal].cover.unit += line.paid;
+      hasil[asal].cover.omzet += line.paidRevenue;
+    }
+    for (const item of kabakByOrder.get(id) || []) {
+      const qty = qtyOf(item);
+      const price = priceOf(item);
+      if (qty <= 0 || price <= 0) continue;
+      hasil[asal].kabak.unit += qty;
+      hasil[asal].kabak.omzet += price * qty;
+    }
+  }
+  return hasil;
+}
+
 export interface PromoFchRow {
   tanggal: string;
   nomorPesanan: string;

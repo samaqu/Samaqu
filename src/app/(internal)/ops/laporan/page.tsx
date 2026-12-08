@@ -38,6 +38,7 @@ import BestSellerSection from "@/components/ops/BestSellerSection";
 import BreakdownPengeluaran, { type BreakdownData } from "@/components/ops/laporan/BreakdownPengeluaran";
 import { type FreeGiftData } from "@/components/ops/laporan/RincianFreeGift";
 import PromoFchSection from "@/components/ops/laporan/PromoFchSection";
+import CrossSellingSection from "@/components/ops/laporan/CrossSellingSection";
 import PromoOngkirSection from "@/components/ops/laporan/PromoOngkirSection";
 
 /**
@@ -917,6 +918,7 @@ export default function LaporanKeuanganPage() {
       {/* RINCIAN BIAYA FREE GIFT — Promo Free Cover Hanger: berapa yang keluar, dari mana, modal, stok. Menggantikan
           tabel HPP lama (RincianFreeGift) dan kartu cover di Produk Terlaris. Mengikuti bulan yang dipilih di atas. */}
       <PromoFchSection month={month} />
+      <CrossSellingSection month={month} />
       <PromoOngkirSection month={month} />
 
       {/* BREAKDOWN PENGELUARAN — rincian tiap komponen biaya (buka/tutup) */}

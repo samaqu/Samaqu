@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, Coins, Gift, Loader2, Package, Wallet } from "lucide-react";
-import { bagiPersen, VARIAN_KOKO, VARIAN_THOBE } from "@/lib/promo-fch-report";
+import { bagiPersen, VARIAN_KOKO, VARIAN_THOBE, type CrossSelling } from "@/lib/promo-fch-report";
 
 /**
  * "Rincian Biaya Free Gift" — Promo Free Cover Hanger, di Laporan Office (di bawah Perhitungan Laba).
@@ -39,6 +39,8 @@ export type PromoFchData = {
     status: string;
   }>;
   stok: Array<{ varian: string; stok: number | null; perkiraanHari: number | null }>;
+  /** Cross-selling per asal (Agent/Bot WA, Admin, Website): Cover & Hanger dibeli + Kabak. Hanya dari `/api/ops/promo-fch`. */
+  crossSelling?: CrossSelling;
   /** Hanya dikirim versi AI (`modeAi`): Kabak yang dibeli customer dari order Bot WA (cross-selling). */
   kabak?: {
     units: number;
@@ -82,7 +84,7 @@ function tanggalPendek(key: string) {
   return `${day} ${bulan[(month || 1) - 1] || ""}`;
 }
 
-async function fetchPromoFch(month: string): Promise<PromoFchData> {
+export async function fetchPromoFch(month: string): Promise<PromoFchData> {
   const { supabase } = await import("@/lib/supabase");
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;

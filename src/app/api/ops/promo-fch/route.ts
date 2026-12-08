@@ -6,6 +6,7 @@ import { isValidSaleOrder } from "@/lib/best-sellers";
 import { OPEN_ORDER_SOURCE_KEY, PROMO_FCH_SOURCE_KEY, orderSourceKey, statusLabel } from "@/lib/transaksi";
 import {
   buildPromoFchReport,
+  hitungCrossSelling,
   COVER_PRODUCT_IDS,
   perkiraanHariCukup,
   VARIAN_KOKO,
@@ -98,6 +99,21 @@ export async function GET(req: NextRequest) {
       },
     );
 
+    // Kabak yang dibeli customer (cross-selling): semua produk berkategori Kabak, dibaca sama seperti cover.
+    const { data: kabakProducts } = await admin.from("products").select("id").eq("category", "Kabak");
+    const kabakIds = ((kabakProducts || []) as { id: string }[]).map((row) => String(row.id));
+    const kabakItems = kabakIds.length
+      ? await chunked(
+          orders.map((order) => String(order.id)),
+          CHUNK,
+          async (part) => {
+            const { data, error } = await admin.from("order_items").select("*").in("order_id", part).in("product_id", kabakIds);
+            if (error) throw new Error(error.message);
+            return (data || []) as PromoItem[];
+          },
+        )
+      : [];
+
     // Modal per unit: HPP baris bila ada, kalau tidak HPP produk (id add-on lama memakai HPP produk cover).
     const { data: productRows } = await admin.from("products").select("id, hpp").in("id", [...COVER_PRODUCT_IDS]);
     const productHpp = new Map<string, number>(
@@ -110,7 +126,7 @@ export async function GET(req: NextRequest) {
     };
 
     // Asal BOT: nomor pesanan yang lahir dari draft bot.
-    const idsWithCover = new Set(items.map((item) => String(item.order_id)));
+    const idsWithCover = new Set([...items, ...kabakItems].map((item) => String(item.order_id)));
     const numbersWithCover = orders
       .filter((order) => idsWithCover.has(String(order.id)))
       .map((order) => String(order.order_number || ""))
@@ -168,9 +184,13 @@ export async function GET(req: NextRequest) {
       .filter((row) => row.perkiraanHari !== null)
       .sort((a, b) => (a.perkiraanHari as number) - (b.perkiraanHari as number))[0];
 
+    // Cross-selling per asal (Agent/Bot WA, Admin, Website): Cover & Hanger dibeli + Kabak.
+    const crossSelling = hitungCrossSelling({ orders, coverItems: items, kabakItems, originOf });
+
     return NextResponse.json({
       period: { month: bounds.value, label: bounds.label, isPartial, hariBerjalan },
       ...report,
+      crossSelling,
       stok,
       // Varian yang paling cepat habis (kira-kira), untuk peringatan di kartu.
       terdekat: hariTerdekat ? { varian: hariTerdekat.varian, hari: hariTerdekat.perkiraanHari } : null,
