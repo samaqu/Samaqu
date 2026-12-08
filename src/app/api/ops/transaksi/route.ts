@@ -659,6 +659,25 @@ export async function GET(req: NextRequest) {
   const { data: dueRows } = await admin.from("orders").select("id, extra_balance_due").in("id", orderIds);
   for (const row of (dueRows || []) as any[]) extraDue.set(String(row.id), Number(row.extra_balance_due) || 0);
 
+  // Refund yang sudah cair (retur type=return) per pesanan: total, jumlah barang, nama barang.
+  const refundByOrder = new Map<string, { total: number; qty: number; names: string[] }>();
+  const { data: refundRows } = await admin
+    .from("returns")
+    .select("order_id, refund_amount, return_items(product_name, size, qty)")
+    .eq("type", "return")
+    .in("order_id", orderIds)
+    .not("refund_settled_at", "is", null)
+    .not("status", "in", "(dibatalkan,ditolak)");
+  for (const row of (refundRows || []) as any[]) {
+    const cur = refundByOrder.get(String(row.order_id)) || { total: 0, qty: 0, names: [] };
+    cur.total += Number(row.refund_amount) || 0;
+    for (const it of row.return_items || []) {
+      cur.qty += Number(it.qty) || 0;
+      cur.names.push(`${it.product_name}${it.size ? ` ${it.size}` : ""}`);
+    }
+    refundByOrder.set(String(row.order_id), cur);
+  }
+
   const editedAfterResi = new Map<string, boolean>();
   let editReady = true;
   try {
@@ -889,6 +908,13 @@ export async function GET(req: NextRequest) {
       // Atribusi affiliate (kode yang sudah terpasang); form Ubah menampilkannya read-only.
       affiliate_id: order.affiliate_id || null,
       referral_code: order.referral_code || "",
+      // Refund cair: null kalau tidak ada. `partial` = tidak semua barang direfund.
+      refund: (() => {
+        const r = refundByOrder.get(String(order.id));
+        if (!r || r.total <= 0) return null;
+        const qtyAll = rows.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+        return { total: r.total, items: r.names.join(", "), partial: r.qty < qtyAll };
+      })(),
     };
   });
 

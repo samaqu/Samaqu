@@ -236,6 +236,7 @@ export default function OpsOrderDetailDrawer({ open, order, onClose, onEdit, onC
             subtotal={order.subtotal}
             ongkir={order.shipping_cost}
             diskon={order.discount}
+            refund={order.refund}
             total={order.total}
             metodeBayar={paymentDetail}
             waktuPesan={jamWIB(order.created_at)}

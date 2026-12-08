@@ -224,6 +224,7 @@ export default function PanelDetailPesanan({
   ongkirDiskon = 0,
   ongkirPromoJenis = null,
   diskon,
+  refund = null,
   total,
   metodeBayar,
   waktuPesan,
@@ -271,6 +272,8 @@ export default function PanelDetailPesanan({
   /** "jabo" | "luar" | null — null berarti pesanan ini tidak pakai promo ongkir. */
   ongkirPromoJenis?: string | null;
   diskon: number;
+  /** Refund yang sudah cair; null kalau tidak ada. */
+  refund?: { total: number; items: string; partial: boolean } | null;
   total: number;
   metodeBayar: string;
   waktuPesan: string;
@@ -499,6 +502,12 @@ export default function PanelDetailPesanan({
               <div className="dp-ringkas-baris">
                 <span>Diskon / voucher</span>
                 <span className="hijau">- {rupiah(diskon)}</span>
+              </div>
+            ) : null}
+            {refund ? (
+              <div className="dp-ringkas-baris">
+                <span>{refund.partial ? "Refund sebagian" : "Refund"} ({refund.items})</span>
+                <span style={{ color: "#b91c1c", fontWeight: 800 }}>- {rupiah(refund.total)}</span>
               </div>
             ) : null}
             <div className="dp-ringkas-garis" />

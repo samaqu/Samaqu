@@ -860,6 +860,15 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             PRE-ORDER
                           </em>
                         ) : null}
+                        {order.refund ? (
+                          <em
+                            data-testid="refund-badge"
+                            title={`${order.refund.items} direfund Rp ${formatRupiah(order.refund.total)}`}
+                            style={{ display: "block", width: "fit-content", marginTop: 2, fontStyle: "normal", fontSize: 10, fontWeight: 800, color: "#b91c1c", background: "#fee2e2", borderRadius: 6, padding: "1px 6px" }}
+                          >
+                            {order.refund.partial ? "REFUND SEBAGIAN" : "REFUND"} · Rp {formatRupiah(order.refund.total)}
+                          </em>
+                        ) : null}
                         <small>
                           {formatTanggalSingkatID(order.date_wib)} · {order.time_wib}
                         </small>

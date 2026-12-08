@@ -550,6 +550,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
           ongkirDiskon={order.shipping_discount}
           ongkirPromoJenis={order.shipping_promo_kind}
           diskon={order.discount}
+          refund={order.refund}
           total={order.total}
           metodeBayar={paymentDetail}
           waktuPesan={jamWIB(order.created_at)}
