@@ -1085,6 +1085,8 @@ export async function GET(req: NextRequest) {
         mayarPendingCount: current.mayarPendingCount,
         biayaPacking: current.biayaPacking,
         biayaOperasional: current.biayaOperasional,
+        /* Bagian promo ongkir yang ditanggung SAMAQU — tanpa ini barisnya di layar selalu Rp 0. */
+        biayaPromoOngkir: current.biayaPromoOngkir,
         expensesAvailable: current.expensesAvailable,
         profitStatus: current.profitStatus,
         profitNote: current.profitNote,
