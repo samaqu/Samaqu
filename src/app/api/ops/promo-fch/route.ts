@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { BIZ_OFFSET_MS, jakartaMonthBounds } from "@/lib/ops-followup";
 import { isValidSaleOrder } from "@/lib/best-sellers";
+import { normalizeLeadPhone } from "@/lib/ops-lead-sync";
 import { OPEN_ORDER_SOURCE_KEY, PROMO_FCH_SOURCE_KEY, orderSourceKey, statusLabel } from "@/lib/transaksi";
 import {
   buildPromoFchReport,
@@ -84,12 +85,12 @@ export async function GET(req: NextRequest) {
 
     const { data: orderRows, error: orderError } = await admin
       .from("orders")
-      .select("id, order_number, status, source, discount, customer_name, created_at")
+      .select("id, order_number, status, source, discount, customer_name, customer_whatsapp, created_at")
       .gte("created_at", bounds.startIso)
       .lt("created_at", bounds.endIso)
       .limit(5000);
     if (orderError) throw new Error(orderError.message);
-    const orders = ((orderRows || []) as (PromoOrder & { source?: string | null })[]).filter((order) =>
+    const orders = ((orderRows || []) as (PromoOrder & { source?: string | null; customer_whatsapp?: string | null })[]).filter((order) =>
       isValidSaleOrder(order.status),
     );
 
@@ -219,6 +220,24 @@ export async function GET(req: NextRequest) {
     }
     for (const order of crossOrders) {
       const pic = picOrderNumber.get(String(order.order_number || "")) || picOrderId.get(String(order.id));
+      if (pic) picByOrder.set(String(order.id), pic);
+    }
+    // Repeat order: lead cuma menyimpan 1 nomor pesanan, jadi sisanya dicari lewat nomor WA (lead terbaru menang).
+    const tanpaPic = crossOrders.filter((order) => !picByOrder.has(String(order.id)) && originOf(order) !== "website");
+    const hpOf = (order: (typeof crossOrders)[number]) => normalizeLeadPhone(order.customer_whatsapp);
+    const kontakVarian = [...new Set(tanpaPic.map(hpOf).filter(Boolean))].flatMap((hp) => [hp, `0${hp}`, `62${hp}`, `+62${hp}`]);
+    const leadByHp = await chunked(kontakVarian, CHUNK, async (part) => {
+      const { data, error } = await admin.from("leads").select("kontak, pic, created_at").in("kontak", part);
+      if (error) throw new Error(error.message);
+      return (data || []) as { kontak?: string | null; pic?: string | null; created_at?: string | null }[];
+    });
+    const picHp = new Map<string, string>();
+    for (const lead of leadByHp.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")))) {
+      const pic = rapikanPic(lead.pic);
+      if (pic) picHp.set(normalizeLeadPhone(lead.kontak), pic);
+    }
+    for (const order of tanpaPic) {
+      const pic = picHp.get(hpOf(order));
       if (pic) picByOrder.set(String(order.id), pic);
     }
     const crossSelling = hitungCrossSelling({
