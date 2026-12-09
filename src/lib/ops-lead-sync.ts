@@ -65,6 +65,18 @@ function wibDate(iso: string | Date): string {
   return new Date(d.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** Waktu lead (ms) dari `tanggal` + `jam` WIB ("09.46" / "09:46"); kalau tidak terbaca pakai `created_at`. */
+export function leadMoment(tanggal?: string | null, jam?: string | null, createdAt?: string | null): number {
+  const date = String(tanggal || "").slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const m = String(jam || "").match(/^(\d{1,2})[.:](\d{2})/);
+    const hhmm = m ? `${m[1].padStart(2, "0")}:${m[2]}` : "00:00";
+    const at = Date.parse(`${date}T${hhmm}:00+07:00`);
+    if (Number.isFinite(at)) return at;
+  }
+  return Date.parse(String(createdAt || ""));
+}
+
 /** Tanggal paling awal yang masih boleh dicocokkan (tanggal order − 60 hari). */
 function earliestMatchDate(orderDateWib: string): string {
   const base = new Date(`${orderDateWib}T00:00:00Z`);
@@ -343,7 +355,8 @@ export async function syncLeadOnOrderEdited(
  * Dipakai saat admin mencatat lead SETELAH transaksinya (urutan yang dulu tidak pernah
  * bertaut). Syaratnya:
  *   - nomor HP sama setelah normalisasi,
- *   - transaksi dibuat maksimal 24 jam SEBELUM lead (`LEAD_MATCH_LATE_TOLERANCE_MS`),
+ *   - transaksi dibuat antara 24 jam SEBELUM lead (`LEAD_MATCH_LATE_TOLERANCE_MS`) sampai 60 hari
+ *     sesudahnya; waktu lead = `tanggal` + `jam` yang diisi admin (lead sering dicatat mundur tanggal),
  *   - transaksi tidak dibatalkan,
  *   - transaksi belum terhubung ke lead lain.
  *
@@ -355,7 +368,7 @@ export async function syncLeadOnLeadSaved(
 ): Promise<{ linked: boolean; orderNumber?: string }> {
   const { data: lead, error: leadError } = await admin
     .from("leads")
-    .select("id, kontak, status, order_id, created_at")
+    .select("id, kontak, status, order_id, created_at, tanggal, jam")
     .eq("id", input.leadId)
     .maybeSingle();
 
@@ -370,19 +383,21 @@ export async function syncLeadOnLeadSaved(
   const target = normalizeLeadPhone(lead.kontak);
   if (!target) return { linked: false };
 
-  const leadAt = new Date(lead.created_at as string).getTime();
+  // Patokan = tanggal + jam yang diisi admin (WIB), bukan waktu input: lead sering dicatat mundur tanggal.
+  const leadAt = leadMoment(lead.tanggal, lead.jam, lead.created_at);
   if (!Number.isFinite(leadAt)) return { linked: false };
 
-  // Transaksi yang mungkin: dibuat dalam 24 jam sebelum lead. Ambil rentang lebar lalu
-  // disaring di aplikasi (nomor HP tidak punya fungsi normalisasi di SQL).
+  // Transaksi yang mungkin: 24 jam sebelum lead sampai 60 hari sesudahnya (sama dengan jendela arah
+  // transaksi → lead). Disaring nomor 9 digit terakhir di SQL, dicocokkan persis di aplikasi.
   const since = new Date(leadAt - LEAD_MATCH_LATE_TOLERANCE_MS).toISOString();
+  const until = new Date(Math.min(Date.now(), leadAt + LEAD_MATCH_WINDOW_DAYS * 24 * 60 * 60 * 1000)).toISOString();
 
   const { data: orders, error: orderError } = await admin
     .from("orders")
     .select("id, order_number, customer_whatsapp, total, shipping_cost, status, created_at")
     .gte("created_at", since)
-    .lte("created_at", new Date(leadAt).toISOString())
-    .order("created_at", { ascending: false })
+    .lte("created_at", until)
+    .ilike("customer_whatsapp", `%${target.slice(-9)}%`)
     .limit(500);
 
   if (orderError) {
@@ -420,8 +435,9 @@ export async function syncLeadOnLeadSaved(
   const free = candidates.filter((o) => !takenOrderIds.has(o.id));
   if (free.length === 0) return { linked: false };
 
-  // Paling dekat waktunya dengan lead (query sudah desc, jadi ambil yang terakhir cocok).
-  const order = free[free.length - 1];
+  // Paling dekat waktunya dengan lead (sebelum atau sesudah).
+  const gap = (o: { created_at: string }) => Math.abs(Date.parse(o.created_at) - leadAt);
+  const order = free.reduce((best, o) => (gap(o) < gap(best) ? o : best));
   // Harga produk saja (total setelah diskon, tanpa ongkir) — sama dengan sinkron saat order disimpan.
   const nominal = orderRevenue(order);
 

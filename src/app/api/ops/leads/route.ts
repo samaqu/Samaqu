@@ -194,7 +194,8 @@ export async function POST(req: NextRequest) {
      *
      * Admin kadang menyimpan transaksi lebih dulu, baru mencatat lead-nya. Dulu arah ini
      * tidak pernah tertaut. Sekarang setiap lead baru dicoba dipasangkan ke transaksi
-     * dengan nomor sama yang dibuat maksimal 24 jam sebelumnya (lihat ops-lead-sync).
+     * dengan nomor sama, dihitung dari tanggal + jam di lead: 24 jam sebelum sampai 60 hari
+     * sesudahnya (lihat ops-lead-sync).
      * Kegagalan di sini TIDAK boleh menggagalkan penyimpanan lead.
      */
     if (data && data.length > 0) {
