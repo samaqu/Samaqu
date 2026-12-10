@@ -77,6 +77,8 @@ const RESI_CHECK = "/api/ops/resi-check";
  * — guard-nya `isOpsAdmin`, sama dengan route ops lain, jadi tidak perlu route kedua.
  */
 const ADMIN_ORDERS = "/api/admin/orders";
+/** Void resi J&T tanpa membatalkan pesanan (resi terbuat padahal paket diambil sendiri). */
+const VOID_RESI = "/api/ops/void-resi";
 const CUSTOMERS = "/api/ops/customers";
 /** Trafik web dari pencatat sisi server (tabel `web_visits`) — bukan Web Analytics Vercel. */
 const ANALYTICS = "/api/ops/analytics";
@@ -434,6 +436,17 @@ export const base44 = {
           ADMIN_ORDERS,
           { orderNumber, action: "gosendDone" },
         );
+      },
+
+      /**
+       * Void RESI J&T saja (pesanan tidak dibatalkan, stok tidak berubah). `markDone` → status jadi selesai.
+       * Server menolak kalau resi sudah dijemput/dikirim atau bukan resi API J&T.
+       */
+      async voidResi(orderNumber: string, markDone = false) {
+        return call<{ success: boolean; awb_no: string; status: string }>("POST", VOID_RESI, {
+          order_number: orderNumber,
+          mark_done: markDone,
+        });
       },
 
       /** Detail pesanan + item (dipakai form pengajuan retur). */

@@ -96,6 +96,10 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
   const [packagingWarning, setPackagingWarning] = useState(false);
   const [manualError, setManualError] = useState("");
   const [shippingBusy, setShippingBusy] = useState(false);
+  // Void resi saja (tanpa membatalkan pesanan): konfirmasi dua langkah, tombol hanya untuk resi API J&T yang belum dijemput.
+  const [voidStep, setVoidStep] = useState(false);
+  const [voidBusy, setVoidBusy] = useState(false);
+  const [voidError, setVoidError] = useState("");
   // ── GoSend (tanpa resi J&T): konfirmasi "ship" / "done", hasil terbaru, dan pesan galat ──
   const [goBusy, setGoBusy] = useState(false);
   const [goError, setGoError] = useState("");
@@ -393,6 +397,21 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
     setGoError("");
     setGoConfirm(kind);
     if (kind === "ship") void loadPackaging();
+  };
+
+  const submitVoidResi = async () => {
+    if (voidBusy) return;
+    setVoidBusy(true);
+    setVoidError("");
+    try {
+      await base44.entities.Transaction.voidResi(order.order_number, true);
+      setVoidStep(false);
+      onResiCreated?.({ status: "selesai", shipping_status: "selesai", jnt_void_status: "voided" });
+    } catch (error) {
+      setVoidError(error instanceof Error ? error.message : "Gagal void resi. Coba lagi.");
+    } finally {
+      setVoidBusy(false);
+    }
   };
 
   /** GoSend: "Tandai Dikirim" / "Tandai Selesai". Server idempoten: klik ulang tidak mengulang efek samping. */
@@ -701,6 +720,32 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
               {isCustom ? "Cetak Label" : "Cetak Resi"}
             </button>
           ) : null}
+
+          {/* Void resi saja: untuk resi API J&T yang terbuat padahal paket diambil sendiri. Pesanan TIDAK dibatalkan,
+              stok tidak berubah, status jadi Selesai. Server menolak kalau resi sudah dijemput. */}
+          {order?.jnt_order_id && awb && !voided && !resiFinal && !isDikirim && shippingStatus === "menunggu_pickup" ? (
+            voidStep ? (
+              <div className="rounded-xl border-2 border-red-200 p-3 space-y-2">
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Void resi {awb} di J&amp;T, lalu tandai pesanan Selesai (diambil sendiri)? Pesanan tidak dibatalkan dan stok tidak berubah.
+                </p>
+                <div className="flex gap-2">
+                  <button type="button" disabled={voidBusy} onClick={() => { setVoidStep(false); setVoidError(""); }} className="flex-1 px-3 py-2 border-2 border-slate-200 rounded-xl text-sm font-bold">
+                    Batal
+                  </button>
+                  <button type="button" disabled={voidBusy} onClick={submitVoidResi} className="flex-1 px-3 py-2 bg-red-600 text-white rounded-xl text-sm font-bold disabled:opacity-60">
+                    {voidBusy ? "Memproses…" : "Ya, void resi"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setVoidStep(true)} className="od-link-hbo">
+                <span>Void resi saja (diambil sendiri)</span>
+                <ChevronRight size={12} />
+              </button>
+            )
+          ) : null}
+          {voidError ? <p className="text-xs font-semibold text-red-600 dark:text-red-400">{voidError}</p> : null}
 
           {/* Resi HBO: dibuat manual di J&T VIP — admin bisa mengedit nomornya dan menandai
               paket sudah dikirim (notifikasi menyusul lewat jalur yang sama dengan EZ/ECO). */}
