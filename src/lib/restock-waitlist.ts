@@ -25,12 +25,17 @@ export const SEND_UNTIL_HOUR = 21;
 const effKey = (p: string, c: string | null | undefined, s: string) =>
   `${String(p).trim().toLowerCase()}|${String(c ?? "").trim().toLowerCase()}|${String(s).trim().toLowerCase()}`;
 
-/** Stok efektif satu baris tunggu: warna persis → warna "default" → terbesar dari semua warna produk itu. */
+/**
+ * Stok efektif satu baris tunggu: warna persis → warna "default" → (hanya kalau warna kosong) terbesar
+ * dari semua warna produk itu. Warna terisi tapi tidak ada di produk = 0, supaya customer tidak dikabari
+ * barang yang warnanya beda (mis. bot salah pasang product_id).
+ */
 export function stockFor(row: Pick<WaitRow, "product_id" | "warna" | "size">, stock: Map<string, number>): number {
   const exact = stock.get(effKey(row.product_id, row.warna, row.size));
   if (exact !== undefined) return exact;
   const def = stock.get(effKey(row.product_id, "default", row.size));
   if (def !== undefined) return def;
+  if (String(row.warna ?? "").trim()) return 0;
   const prefix = `${row.product_id.trim().toLowerCase()}|`;
   const suffix = `|${row.size.trim().toLowerCase()}`;
   let best = 0;
@@ -68,11 +73,14 @@ export const inSendWindow = (nowMs = Date.now()) => wibHour(nowMs) >= SEND_FROM_
 
 export function restockMessage(row: Pick<WaitRow, "nama" | "produk" | "warna" | "size">): string {
   const sapa = row.nama ? `Halo Ka ${row.nama.split(/\s+/)[0]}, ada kabar baik nih!` : "Halo Ka, ada kabar baik nih!";
-  const barang = `${row.produk}${row.warna ? ` ${row.warna}` : ""} size ${row.size}`;
+  const warna = String(row.warna ?? "").trim();
+  // warna tidak ditempel lagi kalau sudah ada di nama produk (hindari "putih Putih")
+  const pakaiWarna = warna && !row.produk.toLowerCase().includes(warna.toLowerCase());
+  const barang = `${row.produk}${pakaiWarna ? ` ${warna}` : ""} size ${row.size}`;
   return (
     `${sapa}\n\n` +
-    `Sesuai permintaan Kakak sebelumnya, kami mau mengabari kalau ${barang} sudah tersedia kembali.\n\n` +
-    "Kalau Kakak masih berminat, boleh langsung kabari saya ya. Nanti saya bantu amankan stoknya sekaligus proses pesanannya.\n\n" +
+    `Sesuai permintaan Ka sebelumnya, saya mau mengabari kalau ${barang} sudah tersedia kembali.\n\n` +
+    "Kalau Ka masih berminat, boleh langsung kabari saya ya. Nanti saya bantu amankan stoknya sekaligus proses pesanannya.\n\n" +
     "Terima kasih sudah menunggu, Ka. Ditunggu kabarnya!"
   );
 }
