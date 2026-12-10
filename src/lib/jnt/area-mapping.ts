@@ -130,6 +130,22 @@ for (const r of JNT_AREAS) {
   else if (prev && prev.receiverArea !== r.receiverArea) byJntDistrictAndLocalCity.set(key, null);
 }
 
+// Kecamatan yang namanya DIAWALI "Kota" (mis. "KOTA BARU", "KOTA AGUNG", "KOTA SOE"). Dropdown alamat
+// (`prettifyDistrict` di kota.ts) membuang awalan itu lewat `stripCityPrefix`, sehingga yang tersimpan di pesanan
+// adalah "Baru" — tidak cocok dengan "KOTA BARU" di data J&T dan pembuatan resi gagal ("Kecamatan belum dikenali J&T").
+// Peta ini dipakai HANYA sebagai langkah terakhir `findRow` (nama tanpa awalan + kota tanpa awalan). `null` = nama itu
+// menunjuk lebih dari satu kode area dalam kota yang sama (mis. "MANNA" dan "KOTA MANNA"), jadi tidak ditebak.
+const byStrippedDistrictAndCity = new Map<string, JntAreaRow | null>(); // "KEC-TANPA-PREFIX|KOTA-TANPA-PREFIX"
+for (const r of JNT_AREAS) {
+  const kecamatan = stripCityPrefix(normDistrict(r.localDistrict));
+  const kota = stripCityPrefix(r.localCity);
+  if (!kecamatan || !kota) continue;
+  const key = `${kecamatan}|${kota}`;
+  const prev = byStrippedDistrictAndCity.get(key);
+  if (prev === undefined) byStrippedDistrictAndCity.set(key, r);
+  else if (prev && prev.receiverArea !== r.receiverArea) byStrippedDistrictAndCity.set(key, null);
+}
+
 /**
  * Banyak pesanan menyimpan kota sebagai "Kecamatan, Kota" (mis. "Caringin, Bogor"). Format itu tidak cocok dengan
  * dataset ("KAB. BOGOR"), dan untuk nama kecamatan yang ada di lebih dari satu kabupaten (Caringin: Bogor, Garut,
@@ -173,7 +189,13 @@ function findRow(city: string, district: string): JntAreaRow | null {
   }
 
   // 4. Paling akhir supaya hasil langkah 1-3 yang sudah jalan tidak berubah.
-  if (d && c) return byJntDistrictAndLocalCity.get(`${d}|${stripCityPrefix(c)}`) ?? null;
+  if (d && c) {
+    const sejenis = byJntDistrictAndLocalCity.get(`${d}|${stripCityPrefix(c)}`);
+    if (sejenis) return sejenis;
+    // 5. Paling akhir: kecamatan tersimpan tanpa awalan "Kota" ("Baru" untuk "KOTA BARU"). Hanya mengisi hasil yang
+    //    sebelumnya KOSONG — langkah 1-4 tidak berubah.
+    return byStrippedDistrictAndCity.get(`${stripCityPrefix(d)}|${stripCityPrefix(c)}`) ?? null;
+  }
 
   // Kota saja tidak cukup untuk menentukan kecamatan → jangan menebak.
   return null;
