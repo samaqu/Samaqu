@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
+import { isOpsAdmin, opsActorEmail, unauthorized } from "@/lib/ops-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +93,7 @@ export async function POST(req: NextRequest) {
 
   // Catat pergantian mode ke log bot (`wa_agent_runs`), supaya terlihat di tab Log Bot.
   if (previous !== mode) {
+    const actor = await opsActorEmail(req);
     try {
       await fetch(`${cfg.base}/rest/v1/wa_agent_runs`, {
         method: "POST",
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest) {
         },
         body: JSON.stringify({
           mode: "switch",
-          note: `mode: ${previous || "?"} → ${mode}`,
+          note: `mode: ${previous || "?"} → ${mode} (oleh ${actor})`,
           handled: 0,
           replied: 0,
           held: 0,

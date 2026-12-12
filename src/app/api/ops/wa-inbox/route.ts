@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getFonnteConfigs, normalizeWhatsappTarget, sendFonnteMessage } from "@/lib/fonnte";
 import { waMediaSignedUrl } from "@/lib/wa-media";
 import { HISTORY_SCAN, mergeAdminReplies, pickHistory, type AdminReplyRow, type HistoryRow } from "@/lib/wa-history";
+import { readBotMode } from "@/lib/wa-bot-mode";
 
 /**
  * Kotak masuk WhatsApp untuk balasan manual/Claude (tabel `wa_inbox`).
@@ -25,6 +26,12 @@ const STALE_MS = 10 * 60 * 1000;
 
 const ACADEMY_URL = (process.env.ACADEMY_SUPABASE_URL || "").replace(/\/+$/, "");
 const ACADEMY_KEY = process.env.ACADEMY_SERVICE_ROLE_KEY || "";
+
+/** Bot pemanggil dari header `x-bot-source` ("local" | "server"); kosong untuk admin manusia. */
+function botSourceOf(req: NextRequest): "local" | "server" | "" {
+  const header = (req.headers.get("x-bot-source") || "").toLowerCase();
+  return header === "local" || header === "server" ? header : "";
+}
 
 /**
  * Catat bot mana yang mengklaim pesan (`local`/`server`) ke tabel `wa_handled`
@@ -51,8 +58,7 @@ async function recordHandled(ids: string[], source: string) {
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
 
-  const sourceHeader = (req.headers.get("x-bot-source") || "").toLowerCase();
-  const source = sourceHeader === "local" || sourceHeader === "server" ? sourceHeader : "";
+  const source = botSourceOf(req);
 
   const limit = Math.min(
     Math.max(parseInt(new URL(req.url).searchParams.get("limit") || "5", 10) || 5, 1),
@@ -290,6 +296,26 @@ export async function POST(req: NextRequest) {
       .update({ status: "pending", claimed_at: null, updated_at: new Date().toISOString() })
       .eq("id", inboxId);
   };
+
+  // Kill switch di titik kirim: bot (lokal/server, bertanda `x-bot-source`) tidak boleh membalas customer
+  // saat mode "off", walau run-nya sudah jalan sebelum tombol ditekan. Mode tak terbaca juga menahan.
+  // Admin manusia (tanpa `x-bot-source`) dan kabar ke admin (tanpa inbox_id) tidak terkena.
+  if (inboxId && botSourceOf(req)) {
+    const mode = await readBotMode();
+    if (mode === null || mode === "off") {
+      await releaseClaim();
+      return NextResponse.json(
+        {
+          error:
+            mode === "off"
+              ? "Bot WhatsApp sedang Mati total. Balasan tidak dikirim."
+              : "Mode bot tidak terbaca. Balasan ditahan.",
+          bot_mode: mode ?? "unknown",
+        },
+        { status: mode === "off" ? 409 : 503 },
+      );
+    }
+  }
 
   if (sinceLast < gapSeconds * 1000) {
     await releaseClaim();
