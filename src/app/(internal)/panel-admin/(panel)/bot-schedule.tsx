@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import { validateAdminHours, type BotScheduleSettings, type BotScheduleStatus } from "@/lib/wa-bot-schedule";
+import { DaySelect, TimeSelect24 } from "./schedule-pickers";
 
 /**
  * Bagian "Jadwal bot" di dalam kartu "Bot WhatsApp" (Beranda panel admin).
@@ -31,18 +32,17 @@ const TONES = {
 const box: CSSProperties = { border: "1px solid #dbe5ee", borderRadius: 12, padding: "12px 14px", background: "#fff", display: "grid", gap: 10, alignContent: "start" };
 const title: CSSProperties = { fontWeight: 800, fontSize: 13, color: "#2a1a22" };
 const hint: CSSProperties = { fontSize: 12, color: "#6b7785", lineHeight: 1.45 };
-const input: CSSProperties = { height: 40, border: "1px solid #dbe5ee", borderRadius: 10, padding: "0 10px", fontSize: 14, color: "#2a1a22", background: "#fff", width: "100%", boxSizing: "border-box" };
 const label: CSSProperties = { display: "grid", gap: 4, fontSize: 11, fontWeight: 700, color: "#6b7785" };
 const primary: CSSProperties = { height: 40, border: "none", borderRadius: 10, padding: "0 14px", fontSize: 13, fontWeight: 700, background: "#2f6f9e", color: "#fff", cursor: "pointer" };
 const ghost: CSSProperties = { height: 40, border: "1px solid #dbe5ee", borderRadius: 10, padding: "0 14px", fontSize: 13, fontWeight: 700, background: "#fff", color: "#2a1a22", cursor: "pointer" };
 const chip: CSSProperties = { height: 32, border: "1px solid #dbe5ee", borderRadius: 999, padding: "0 12px", fontSize: 12, fontWeight: 700, background: "#f5f8fb", color: "#2f6f9e", cursor: "pointer" };
 
-/** ms epoch -> nilai input datetime-local dalam WIB ("2026-12-14T08:00"). */
+/** ms epoch -> teks "YYYY-MM-DDTHH:MM" dalam WIB (nilai internal pemilih hari + jam). */
 const toWibInput = (ms: number) => new Date(ms + WIB_MS).toISOString().slice(0, 16);
-/** nilai input datetime-local (dianggap WIB) -> ISO UTC. */
+/** teks "YYYY-MM-DDTHH:MM" (dianggap WIB) -> ISO UTC. */
 const fromWibInput = (value: string) => new Date(`${value}:00+07:00`).toISOString();
 
-/** Waktu WIB hari ke-`plusDays` dari sekarang pada jam `hm` ("08:00"), sebagai nilai input datetime-local. */
+/** Waktu WIB hari ke-`plusDays` dari sekarang pada jam `hm` ("08:00"), sebagai teks "YYYY-MM-DDTHH:MM". */
 function wibDayAt(plusDays: number, hm: string): string {
   const w = new Date(Date.now() + WIB_MS);
   const [h, m] = hm.split(":").map(Number);
@@ -145,6 +145,7 @@ export default function BotScheduleSection({ mode }: { mode: string }) {
   const hoursProblem = validateAdminHours(start, end);
   const hoursChanged = start !== data.settings.adminStart || end !== data.settings.adminEnd;
   const untilMs = until ? Date.parse(`${until}:00+07:00`) : NaN;
+  const [untilDate, untilTime = "08:00"] = until.split("T");
   const untilProblem = !until ? "Pilih tanggal dan jam." : !Number.isFinite(untilMs) || untilMs <= Date.now() ? "Waktunya harus di masa depan." : "";
 
   const openHolidayEditor = () => {
@@ -177,32 +178,28 @@ export default function BotScheduleSection({ mode }: { mode: string }) {
           <div style={title}>Jam kerja admin</div>
           <p style={{ ...hint, margin: 0 }}>Senin sampai Sabtu. Di jam ini bot diam dan chat ditangani admin. Di luar jam ini dan hari Minggu, bot aktif sendiri.</p>
           <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr" }}>
-            <label style={label}>
+            <div style={label}>
               Mulai
-              <input
-                type="time"
-                step={300}
+              <TimeSelect24
+                label="Jam mulai"
                 value={start}
-                onChange={(e) => {
-                  setStart(e.target.value);
+                onChange={(next) => {
+                  setStart(next);
                   hoursDirty.current = true;
                 }}
-                style={input}
               />
-            </label>
-            <label style={label}>
+            </div>
+            <div style={label}>
               Selesai
-              <input
-                type="time"
-                step={300}
+              <TimeSelect24
+                label="Jam selesai"
                 value={end}
-                onChange={(e) => {
-                  setEnd(e.target.value);
+                onChange={(next) => {
+                  setEnd(next);
                   hoursDirty.current = true;
                 }}
-                style={input}
               />
-            </label>
+            </div>
           </div>
           {hoursChanged && hoursProblem ? <div style={{ fontSize: 12, color: "#b3261e" }}>{hoursProblem}</div> : null}
           <button
@@ -247,16 +244,17 @@ export default function BotScheduleSection({ mode }: { mode: string }) {
             )
           ) : (
             <>
-              <label style={label}>
-                Aktif sampai (WIB)
-                <input type="datetime-local" step={300} min={toWibInput(Date.now())} value={until} onChange={(e) => setUntil(e.target.value)} style={input} />
-              </label>
+              <div style={label}>
+                Aktif sampai (WIB, format 24 jam)
+                <DaySelect label="Hari berakhirnya mode libur" value={untilDate} onChange={(day) => setUntil(`${day}T${untilTime}`)} />
+                <TimeSelect24 label="Jam berakhirnya mode libur" value={untilTime} onChange={(hm) => setUntil(`${untilDate}T${hm}`)} />
+              </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button type="button" style={chip} onClick={() => setUntil(wibDayAt(1, data.settings.adminStart))}>
-                  Besok {data.settings.adminStart}
+                  Besok {data.settings.adminStart.replace(":", ".")}
                 </button>
                 <button type="button" style={chip} onClick={() => setUntil(wibDayAt(daysToNextMonday(), data.settings.adminStart))}>
-                  Senin {data.settings.adminStart}
+                  Senin {data.settings.adminStart.replace(":", ".")}
                 </button>
               </div>
               {untilProblem ? <div style={{ fontSize: 12, color: "#b3261e" }}>{untilProblem}</div> : null}
