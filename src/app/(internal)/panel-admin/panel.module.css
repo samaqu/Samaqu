@@ -498,6 +498,19 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .listRow:last-child { border-bottom: 0; }
 .listMain { min-width: 0; }
 .listMain b { display: block; font-size: 13px; }
+/* Penanda kecil "PO" di samping nomor pesanan; warna diisi inline dari palet pill Pre-Order. */
+.poTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
 .listMain small {
   display: block;
   color: var(--mut);

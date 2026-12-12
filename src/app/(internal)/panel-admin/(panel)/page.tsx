@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { statusLabel, SALE_BASIS_NOTE, SALE_STATUSES, saleCount, orderRevenue } from "@/lib/transaksi";
-import { orderStatusKey } from "@/lib/order-flow";
+import { orderStatusKey, ORDER_STAGE_STYLE } from "@/lib/order-flow";
 import { varianPensiun, varianKomponen } from "@/lib/ops-variants";
 import { opsGet } from "../panel-api";
 import BotSwitchCard from "./bot-switch";
@@ -84,7 +84,12 @@ type TxRow = {
   tracking_status_code?: number | null;
   item_summary?: string;
   items?: TxItem[];
+  /** Pre-order: penanda dari API transaksi (`preorder_waiting` = belum ready, belum bisa dikirim). */
+  is_preorder?: boolean;
+  preorder_waiting?: boolean;
 };
+/** Warna penanda Pre-Order = pill "Menunggu Stok" di daftar pesanan, supaya satu bahasa visual. */
+const PO_TONE = ORDER_STAGE_STYLE.menunggu_stok;
 type VariantRow = {
   id: string;
   product_name?: string;
@@ -108,6 +113,8 @@ type MetricCard = {
   valueColor?: string;
   /** Tooltip untuk memperjelas arti angka. */
   hint?: string;
+  /** Chip kecil Pre-Order di kaki kartu (mis. "15 Pre-Order"); kosong = tidak ditampilkan. */
+  poChip?: string;
   /** Keterangan kecil di bawah angka — dipakai untuk basis hitung (mis. omzet tanpa ongkir). */
   note?: string;
 };
@@ -252,7 +259,11 @@ export default function PanelAdminHome() {
   const deltaMasuk =
     transaksiYest > 0 ? Math.round(((transaksiToday - transaksiYest) / transaksiYest) * 100) : transaksiToday > 0 ? 100 : 0;
 
-  const perluDikirim = orders.filter((o) => o.status === "diproses" && !o.awb_no).length;
+  const perluResi = orders.filter((o) => o.status === "diproses" && !o.awb_no);
+  const perluDikirim = perluResi.length;
+  /** Pre-order yang barangnya belum ready: ikut terhitung di angka besar, tapi belum bisa dikirim. */
+  const poMenunggu = perluResi.filter((o) => o.preorder_waiting === true).length;
+  const siapKirim = perluDikirim - poMenunggu;
   // "Stok menipis" — varian pensiun (is_sellable = false) TIDAK dihitung, dan varian
   // berkomponen tidak ikut (stoknya milik komponen). Harus sama dengan Daftar Produk.
   const lowStock = variants.filter((v) => {
@@ -294,9 +305,15 @@ export default function PanelAdminHome() {
     {
       label: "Perlu dikirim",
       value: String(perluDikirim),
-      caption: "Menunggu resi",
+      // Ada Pre-Order yang belum ready: keterangan memisahkan "siap kirim" dari chip Pre-Order.
+      caption: poMenunggu > 0 ? `${siapKirim} siap kirim` : "Menunggu resi",
+      poChip: poMenunggu > 0 ? `${poMenunggu} Pre-Order` : undefined,
       icon: "truck",
       iconColor: "var(--panel-metric-shipping, currentColor)",
+      hint:
+        poMenunggu > 0
+          ? `${perluDikirim} pesanan menunggu resi: ${siapKirim} siap kirim + ${poMenunggu} Pre-Order yang barangnya belum ready`
+          : undefined,
     },
     {
       label: "Varian menipis",
@@ -355,6 +372,14 @@ export default function PanelAdminHome() {
                   {m.delta}
                 </span>
               ) : null}
+              {m.poChip ? (
+                <span
+                  className={styles.delta}
+                  style={{ background: PO_TONE.bg, color: PO_TONE.color, border: `1px solid ${PO_TONE.border}` }}
+                >
+                  {m.poChip}
+                </span>
+              ) : null}
               <span>{m.caption}</span>
             </div>
           </div>
@@ -395,7 +420,18 @@ export default function PanelAdminHome() {
               {latest.map((o) => (
                 <div key={o.order_number} className={styles.listRow}>
                   <div className={styles.listMain}>
-                    <b>{o.order_number}</b>
+                    <b>
+                      {o.order_number}
+                      {o.is_preorder ? (
+                        <span
+                          className={styles.poTag}
+                          style={{ background: PO_TONE.bg, color: PO_TONE.color, borderColor: PO_TONE.border }}
+                          title="Pre-Order"
+                        >
+                          PO
+                        </span>
+                      ) : null}
+                    </b>
                     <small>
                       {o.customer_name || "-"}
                       {o.item_summary ? ` · ${o.item_summary}` : ""}
