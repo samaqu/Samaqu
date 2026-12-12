@@ -4,7 +4,7 @@ import { isOpsAdmin, opsActorEmail, unauthorized } from "@/lib/ops-auth";
 import { waMediaSignedUrl } from "@/lib/wa-media";
 import { POTONG_PANJANG_ID, POTONG_PANJANG_NAME, POTONG_PANJANG_PRICE } from "@/lib/layanan";
 import { hitungPromoUntukPesanan } from "@/lib/promo/ongkir-promo-server";
-import { applyCoverDiscount, COVER_DISCOUNT } from "@/lib/draft-cover-discount";
+import { applyCoverDiscount, COVER_DISCOUNT, markPaidCoverLines } from "@/lib/draft-cover-discount";
 
 /**
  * Menu "Perlu Review".
@@ -524,7 +524,7 @@ export async function POST(req: NextRequest) {
     if (addressIssue) return bad(addressIssue);
     // Harga dari AI tidak dipakai: semua baris dihitung ulang dari master produk,
     // sama seperti saat admin mengedit draft.
-    const priced = await normalizeItems(admin, payload.items);
+    const priced = await normalizeItems(admin, markPaidCoverLines(payload).items);
     if (priced.error) return bad(priced.error);
     const normalizedPayload = { ...payload, items: priced.rows, ...(await promoOngkirDraft(payload)) };
     const sourceInboxId = body?.source_inbox_id ? String(body.source_inbox_id) : null;

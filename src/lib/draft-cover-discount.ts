@@ -12,6 +12,23 @@
 export const COVER_DISCOUNT = 35000;
 
 /**
+ * Draft baru dari bot yang tidak menyatakan `free_cover_hanger: true`: baris Cover & Hanger di dalamnya
+ * DIBELI customer (bonus gratis selalu ditambahkan server, bukan bot). Beri tanda `cover_berbayar` di sini supaya
+ * pengirim draft yang lupa mengirim tandanya (mis. MCP lokal) tidak membuat cover berbayar ikut didiskon.
+ * Kalau `free_cover_hanger` true, perilaku lama dipertahankan (baris cover tetap dianggap bonus).
+ */
+export function markPaidCoverLines(payload: any) {
+  if (payload?.free_cover_hanger === true) return payload;
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  return {
+    ...payload,
+    items: items.map((item: any) =>
+      String(item?.product_id || "") === "cover-hanger" ? { ...item, cover_berbayar: true } : item,
+    ),
+  };
+}
+
+/**
  * Samakan diskon draft dengan promo cover hanger. Dipakai saat draft dibuat, dibaca,
  * diedit, dan disetujui supaya angka di layar = angka yang dibukukan.
  * Diskon yang lebih besar dari promo (diisi admin) tidak diturunkan.
