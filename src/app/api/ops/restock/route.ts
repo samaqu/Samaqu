@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isOpsAdmin, opsActorEmail, unauthorized } from "@/lib/ops-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { notifyCustomerRestock } from "@/lib/fonnte";
-import { restockMessage, stockFor, waitlistRest, type WaitRow } from "@/lib/restock-waitlist";
+import { barangRestock, restockMessage, stockFor, waitlistRest, type WaitRow } from "@/lib/restock-waitlist";
+import { seriesByProductId } from "@/lib/restock-series";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,13 @@ export async function GET(req: NextRequest) {
   const res = await waitlistRest("?select=*&order=created_at.desc&limit=500");
   if (!res.ok) return NextResponse.json({ error: res.json?.message || "Gagal membaca daftar tunggu" }, { status: 500 });
   const stock = await stockMap();
-  const rows = (res.json as WaitRow[]).map((r) => ({ ...r, stok: r.status === "menunggu" ? stockFor(r, stock) : null }));
+  const list = res.json as WaitRow[];
+  // Series dibaca dari master produk lewat product_id (bot sudah menyimpan id lengkap per series); kolom Barang = "Thobe Superblack (Karim)".
+  const series = await seriesByProductId(list.map((r) => r.product_id));
+  const rows = list.map((r) => {
+    const { barang, seriesBelumTercatat } = barangRestock(r, series.get(r.product_id));
+    return { ...r, stok: r.status === "menunggu" ? stockFor(r, stock) : null, barang, series_belum_tercatat: seriesBelumTercatat };
+  });
   return NextResponse.json({ rows });
 }
 

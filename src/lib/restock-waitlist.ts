@@ -62,6 +62,33 @@ export function pickToNotify(rows: WaitRow[], stock: Map<string, number>): WaitR
   return out;
 }
 
+const bersih = (v: unknown) => {
+  const t = String(v ?? "").trim();
+  return !t || /^(null|undefined|-)$/i.test(t) ? "" : t;
+};
+
+/**
+ * Label kolom "Barang" di halaman Menunggu Restock, mis. "Thobe Superblack (Karim)".
+ * `series` = nama series dari master produk (dicari lewat `product_id`, yang sudah memuat series):
+ *  - string  -> ditulis dalam kurung (tidak diulang kalau nama produk sudah memuatnya, mis. data admin lama)
+ *  - null    -> produk memang tanpa series (Koko, Kandora, ...): tidak ada kurung
+ *  - undefined -> produk tidak ditemukan di master: JANGAN ditebak, ditandai `seriesBelumTercatat`
+ * Warna hanya ditambahkan kalau belum ada di nama produk (hindari "Thobe Superblack · Superblack"); nilai "null" dari data lama diabaikan.
+ */
+export function barangRestock(
+  row: Pick<WaitRow, "produk" | "warna">,
+  series: string | null | undefined,
+): { barang: string; seriesBelumTercatat: boolean } {
+  const produk = String(row.produk ?? "").trim();
+  const sudahAda = (nilai: string) => produk.toLowerCase().includes(nilai.toLowerCase());
+  const seri = bersih(series);
+  const warna = bersih(row.warna);
+  return {
+    barang: `${produk}${seri && !sudahAda(seri) ? ` (${seri})` : ""}${warna && !sudahAda(warna) ? ` · ${warna}` : ""}`,
+    seriesBelumTercatat: series === undefined,
+  };
+}
+
 export function isExpired(row: Pick<WaitRow, "created_at">, nowMs = Date.now()): boolean {
   const t = Date.parse(row.created_at);
   return Number.isFinite(t) && nowMs - t > WAIT_EXPIRE_DAYS * 86400000;

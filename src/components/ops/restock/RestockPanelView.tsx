@@ -24,6 +24,10 @@ type Row = {
   status: "menunggu" | "dikabari" | "batal" | "kedaluwarsa";
   notified_at: string | null;
   stok: number | null;
+  /** Label dari API: "Thobe Superblack (Karim)". */
+  barang?: string;
+  /** Produknya tidak ditemukan di master, jadi series tidak bisa ditampilkan (tidak ditebak). */
+  series_belum_tercatat?: boolean;
 };
 type Variant = { product_id: string; product_name: string; series_name?: string; category?: string | null; jenis_kain_name?: string | null; color: string; service?: boolean; stock_efektif?: Record<string, number> };
 type Group = { key: string; name: string; kain: string; category: string; rows: Variant[]; twin?: Group; isTwin?: boolean };
@@ -155,7 +159,10 @@ export default function RestockPanelView() {
                         <div style={{ fontWeight: 700, color: "#0f172a" }}>{r.nama || "Tanpa nama"}</div>
                         <div style={{ fontSize: 12.5, color: "#64748b" }}>{r.nomor} · {r.sumber === "bot" ? "dicatat bot" : "dicatat admin"}</div>
                       </td>
-                      <td style={{ padding: "12px 16px", color: "#0f172a" }}>{r.produk}{r.warna ? ` · ${r.warna}` : ""}</td>
+                      <td style={{ padding: "12px 16px", color: "#0f172a" }}>
+                        <div>{r.barang ?? `${r.produk}${r.warna ? ` · ${r.warna}` : ""}`}</div>
+                        {r.series_belum_tercatat ? <div style={{ fontSize: 12.5, color: "#b45309" }}>Series belum tercatat</div> : null}
+                      </td>
                       <td style={{ padding: "12px 16px", fontWeight: 700 }}>{r.size}</td>
                       <td style={{ padding: "12px 16px", color: "#475569" }}>{dateText(r.created_at)}</td>
                       <td style={{ padding: "12px 16px" }}>
