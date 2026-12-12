@@ -60,6 +60,25 @@ export function variantName(color?: string | null): string {
   return nama;
 }
 
+/** Bentuk pembanding nama: huruf kecil, spasi ganda dirapatkan, spasi di ujung dibuang. */
+const titleKey = (value?: string | null): string => String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Akhiran varian untuk judul produk: `${separator}${varian}`, atau "" kalau varian kosong ("default"/"-") ATAU nama
+ * produk sudah memuatnya (tanpa peduli huruf besar/kecil dan spasi di ujung). Mencegah judul dobel seperti
+ * "Vest Duha Series Light Greige — Light Greige" ketika nama di data sudah memuat nama warna.
+ */
+export function variantTitleSuffix(name?: string | null, variant?: string | null, separator = " — "): string {
+  const nama = variantName(variant);
+  if (!nama) return "";
+  return titleKey(name).includes(titleKey(nama)) ? "" : `${separator}${nama}`;
+}
+
+/** Judul produk + varian: nama saja kalau varian kosong atau sudah ada di nama (lihat `variantTitleSuffix`). */
+export function titleWithVariant(name?: string | null, variant?: string | null, separator = " — "): string {
+  return `${String(name ?? "").trim()}${variantTitleSuffix(name, variant, separator)}`;
+}
+
 /**
  * Baris varian untuk ditampilkan di bawah nama produk:
  *  - paket (Cover & Hanger) → nama paket saja, tanpa ukuran;

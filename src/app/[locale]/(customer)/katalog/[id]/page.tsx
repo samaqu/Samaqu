@@ -23,7 +23,7 @@ import { getWhatsAppLink, useStoreSettings } from "@/lib/store-settings";
 import { supabase } from "@/lib/supabase";
 import { useWishlist } from "@/lib/use-wishlist";
 import { useSafeLocale } from "@/lib/safe-i18n";
-import { PAKET_SIZE, isPaketKategori, variantName as paketName } from "@/lib/item-label";
+import { PAKET_SIZE, isPaketKategori, variantName as paketName, variantTitleSuffix } from "@/lib/item-label";
 import { metaCatalogItemId, metaCatalogItemIds } from "@/lib/meta-catalog";
 import { trackViewContent, trackAddToCart, trackWhatsAppClick, sendCAPIEvent } from "@/lib/meta-pixel";
 
@@ -771,6 +771,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   // Jangan tampilkan label kategori kalau sama dengan nama produk (mis. Kabak).
   // Dulu judul "Kabak" dan baris meta "Kabak · 100 g" tampil dua kali.
   const showCategory = Boolean(product.category) && product.category.trim().toLowerCase() !== product.name.trim().toLowerCase();
+  // Akhiran judul produk (Kain / series / warna). Warna HANYA ditambahkan kalau nama produk belum memuatnya
+  // (lib/item-label.ts `variantTitleSuffix`), supaya tidak tampil dobel: "Vest Duha Series Light Greige — Light Greige".
+  const colorTitleSuffix = (separator: string) => {
+    const text = variantTitleSuffix(product.name, selectedColor, separator);
+    return text ? <span style={{ color: "#000000" }}>{text}</span> : null;
+  };
+  const titleSuffix = isPaket ? null : product.category === "Koko" ? colorTitleSuffix(" - ") : product.jenis_kain?.name ? <span style={{ color: "#000000" }}> — Kain {product.jenis_kain.name}</span> : product.kain ? <span style={{ color: "#000000" }}> — Kain {product.kain}</span> : product.series ? <span style={{ color: "#000000" }}> — {product.series}</span> : colorTitleSuffix(" — ");
   const metaParts = [
     product.category !== "Koko" && (product.jenis_kain?.name || product.kain)
       ? `Jenis kain ${product.jenis_kain?.name || product.kain}`
@@ -880,7 +887,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           </p>
           <h1 className="text-[1.5rem] sm:text-[1.8rem] font-semibold leading-tight mb-1.5"
             style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#000000" }}>
-              {product.name}{isPaket ? null : product.category === "Koko" ? (selectedColor && selectedColor !== "default" && !String(product.name || "").toLowerCase().includes(String(selectedColor).toLowerCase()) ? <span style={{ color: "#000000" }}> - {selectedColor}</span> : null) : product.jenis_kain?.name ? <span style={{ color: "#000000" }}> — Kain {product.jenis_kain.name}</span> : product.kain ? <span style={{ color: "#000000" }}> — Kain {product.kain}</span> : product.series ? <span style={{ color: "#000000" }}> — {product.series}</span> : selectedColor && selectedColor !== "default" ? <span style={{ color: "#000000" }}> — {selectedColor}</span> : null}
+              {product.name}{titleSuffix}
           </h1>
           <p className="text-[13px] font-ui mb-5" style={{ color: "rgba(0,0,0,.55)" }}>
             {metaParts.join(" · ")}
@@ -1203,7 +1210,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </p>
             <h1 className="text-[2rem] sm:text-[2.5rem] lg:text-[2.8rem] font-semibold leading-tight mb-2"
               style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#000000" }}>
-            {product.name}{isPaket ? null : product.category === "Koko" ? (selectedColor && selectedColor !== "default" && !String(product.name || "").toLowerCase().includes(String(selectedColor).toLowerCase()) ? <span style={{ color: "#000000" }}> - {selectedColor}</span> : null) : product.jenis_kain?.name ? <span style={{ color: "#000000" }}> — Kain {product.jenis_kain.name}</span> : product.kain ? <span style={{ color: "#000000" }}> — Kain {product.kain}</span> : product.series ? <span style={{ color: "#000000" }}> — {product.series}</span> : selectedColor && selectedColor !== "default" ? <span style={{ color: "#000000" }}> — {selectedColor}</span> : null}
+            {product.name}{titleSuffix}
             </h1>
             <p className="text-[13px] font-ui mb-6" style={{ color: "rgba(0,0,0,.55)" }}>
               {metaParts.join(" · ")}
