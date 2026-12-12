@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import styles from "../panel.module.css";
+import BotScheduleSection from "./bot-schedule";
 
 /**
  * Kartu "Bot WhatsApp" di Beranda panel admin.
@@ -198,6 +199,8 @@ export default function BotSwitchCard() {
                 ? "Bot dimatikan. Pesan tetap masuk ke inbox, tapi tidak dibalas otomatis."
                 : `Heartbeat bot local: ${heartbeatLabel} · ${localAlive ? "terdeteksi aktif" : "tidak aktif"}`}
           </div>
+
+          <BotScheduleSection mode={mode} />
         </>
       )}
     </section>

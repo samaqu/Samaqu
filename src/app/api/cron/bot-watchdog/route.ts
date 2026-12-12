@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getFonnteConfigs, resolveAdminTargets, sendFonnteMessage } from "@/lib/fonnte";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { loadBotSchedule } from "@/lib/wa-bot-schedule-store";
+import { isBotActive } from "@/lib/wa-bot-schedule";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,6 +72,20 @@ function withinWorkingHours(now = new Date()): boolean {
   return minutes >= 16 * 60 + 30 || minutes <= 7 * 60 + 30;
 }
 
+/**
+ * Bot seharusnya aktif sekarang? Memakai jadwal dari pengaturan (jam admin + mode libur, lib/wa-bot-schedule.ts).
+ * Pengaturan tidak terbaca = jadwal lama (`withinWorkingHours`), jadi perilaku alert tidak berubah.
+ */
+async function botActiveNow(nowMs: number): Promise<boolean> {
+  try {
+    const schedule = await loadBotSchedule(getSupabaseAdmin());
+    if (schedule) return isBotActive(nowMs, schedule);
+  } catch {
+    // pakai jadwal lama
+  }
+  return withinWorkingHours(new Date(nowMs));
+}
+
 function jakartaClock(iso: string | null): string {
   if (!iso) return "-";
   return new Intl.DateTimeFormat("id-ID", {
@@ -135,7 +151,7 @@ export async function GET(req: NextRequest) {
   }
 
   const now = Date.now();
-  const inWindow = withinWorkingHours();
+  const inWindow = await botActiveNow(now);
   const notes: string[] = [];
 
   const control = await academy<{ mode: string; heartbeat: string | null }[]>(
