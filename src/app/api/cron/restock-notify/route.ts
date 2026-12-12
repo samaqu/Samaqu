@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { notifyCustomerRestock } from "@/lib/fonnte";
 import { inSendWindow, isExpired, pickToNotify, restockMessage, waitlistRest, type WaitRow } from "@/lib/restock-waitlist";
+import { seriesByProductId } from "@/lib/restock-series";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,13 +35,15 @@ export async function GET(request: NextRequest) {
 
   let sent = 0;
   let failed = 0;
-  for (const row of pickToNotify(active, stock).slice(0, 50)) {
+  const targets = pickToNotify(active, stock).slice(0, 50);
+  const series = await seriesByProductId(targets.map((r) => r.product_id));
+  for (const row of targets) {
     const claim = await waitlistRest(`?id=eq.${row.id}&status=eq.menunggu`, {
       method: "PATCH",
       body: JSON.stringify({ status: "dikabari", notified_at: new Date().toISOString() }),
     });
     if (!claim.ok || !claim.json?.length) continue;
-    if (await notifyCustomerRestock(row.nomor, restockMessage(row))) sent++;
+    if (await notifyCustomerRestock(row.nomor, restockMessage(row, series.get(row.product_id)))) sent++;
     else {
       failed++;
       await waitlistRest(`?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ status: "menunggu", notified_at: null }) });

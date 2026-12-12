@@ -85,7 +85,8 @@ export async function PATCH(req: NextRequest) {
     body: JSON.stringify({ status: "dikabari", notified_at: new Date().toISOString() }),
   });
   if (!claim.ok || !claim.json?.length) return NextResponse.json({ error: "Data sedang diproses" }, { status: 409 });
-  const sent = await notifyCustomerRestock(row.nomor, restockMessage(row));
+  const series = (await seriesByProductId([row.product_id])).get(row.product_id);
+  const sent = await notifyCustomerRestock(row.nomor, restockMessage(row, series));
   if (!sent) {
     await waitlistRest(`?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: "menunggu", notified_at: null }) });
     return NextResponse.json({ error: "Pesan WhatsApp gagal terkirim, coba lagi" }, { status: 502 });

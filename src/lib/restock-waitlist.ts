@@ -98,12 +98,18 @@ export function isExpired(row: Pick<WaitRow, "created_at">, nowMs = Date.now()):
 export const wibHour = (nowMs = Date.now()) => new Date(nowMs + 7 * 3600000).getUTCHours();
 export const inSendWindow = (nowMs = Date.now()) => wibHour(nowMs) >= SEND_FROM_HOUR && wibHour(nowMs) < SEND_UNTIL_HOUR;
 
-export function restockMessage(row: Pick<WaitRow, "nama" | "produk" | "warna" | "size">): string {
+/**
+ * `series` = nama series dari master produk (lihat `seriesByProductId`): ditulis dalam kurung setelah nama produk,
+ * mis. "Thobe Superblack (Karim) size XL". Kosong/tidak diketahui = kalimat persis seperti sebelumnya (tidak ditebak).
+ */
+export function restockMessage(row: Pick<WaitRow, "nama" | "produk" | "warna" | "size">, series?: string | null): string {
   const sapa = row.nama ? `Halo Ka ${row.nama.split(/\s+/)[0]}, ada kabar baik nih!` : "Halo Ka, ada kabar baik nih!";
   const warna = String(row.warna ?? "").trim();
   // warna tidak ditempel lagi kalau sudah ada di nama produk (hindari "putih Putih")
   const pakaiWarna = warna && !row.produk.toLowerCase().includes(warna.toLowerCase());
-  const barang = `${row.produk}${pakaiWarna ? ` ${warna}` : ""} size ${row.size}`;
+  const seri = bersih(series);
+  const pakaiSeri = seri && !row.produk.toLowerCase().includes(seri.toLowerCase());
+  const barang = `${row.produk}${pakaiSeri ? ` (${seri})` : ""}${pakaiWarna ? ` ${warna}` : ""} size ${row.size}`;
   return (
     `${sapa}\n\n` +
     `Sesuai permintaan Ka sebelumnya, saya mau mengabari kalau ${barang} sudah tersedia kembali.\n\n` +
