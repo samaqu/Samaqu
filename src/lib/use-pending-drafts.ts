@@ -38,7 +38,9 @@ async function fetchPendingDrafts(): Promise<number | null> {
 
       const json = await res.json().catch(() => null);
       const drafts = json?.counts?.drafts;
-      return typeof drafts === "number" ? drafts : null;
+      // Kasus "nominal beda" yang belum ditangani ikut dihitung di badge supaya tidak nyangkut diam-diam.
+      const nominalBeda = Number(json?.counts?.nominal_beda) || 0;
+      return typeof drafts === "number" ? drafts + nominalBeda : null;
     } catch {
       return null;
     } finally {

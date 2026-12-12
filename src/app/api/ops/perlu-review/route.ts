@@ -5,6 +5,7 @@ import { waMediaSignedUrl } from "@/lib/wa-media";
 import { POTONG_PANJANG_ID, POTONG_PANJANG_NAME, POTONG_PANJANG_PRICE } from "@/lib/layanan";
 import { hitungPromoUntukPesanan } from "@/lib/promo/ongkir-promo-server";
 import { applyCoverDiscount, COVER_DISCOUNT, markPaidCoverLines } from "@/lib/draft-cover-discount";
+import { countNominalBeda, loadNominalBedaCases } from "@/lib/nominal-beda";
 
 /**
  * Menu "Perlu Review".
@@ -392,7 +393,7 @@ export async function GET(req: NextRequest) {
       .from("order_drafts")
       .select("id", { count: "exact", head: true })
       .eq("status", "pending");
-    return NextResponse.json({ counts: { drafts: drafts.count || 0 } });
+    return NextResponse.json({ counts: { drafts: drafts.count || 0, nominal_beda: await countNominalBeda(admin) } });
   }
 
   const { data: drafts, error: draftError } = await admin
@@ -472,10 +473,14 @@ export async function GET(req: NextRequest) {
     };
   });
 
+  const nominalBeda = await loadNominalBedaCases(admin);
+
   return NextResponse.json({
     drafts: draftItems,
+    nominal_beda: nominalBeda,
     counts: {
       drafts: draftItems.length,
+      nominal_beda: nominalBeda.length,
     },
   });
 }

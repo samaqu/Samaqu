@@ -18,6 +18,8 @@ import DuplicateOrderWarning from "@/components/ops/transaksi/DuplicateOrderWarn
 import type { DuplicateMatch } from "@/lib/duplicate-order";
 import DraftEditor from "./DraftEditor";
 import DraftList from "./DraftList";
+import NominalBedaList from "./NominalBedaList";
+import type { NominalBedaCase } from "@/lib/nominal-beda";
 import DraftDetailHeader from "./DraftDetailHeader";
 import RecipientCard from "./RecipientCard";
 import PaymentProofCard from "./PaymentProofCard";
@@ -38,7 +40,9 @@ type Draft = {
 
 type Data = {
   drafts: Draft[];
-  counts: { drafts: number };
+  /** Eskalasi "nominal transfer beda" yang belum selesai (tanpa draft); lihat lib/nominal-beda.ts. */
+  nominal_beda?: NominalBedaCase[];
+  counts: { drafts: number; nominal_beda?: number };
 };
 
 const money = (value: unknown) => "Rp" + Number(value || 0).toLocaleString("id-ID");
@@ -238,6 +242,8 @@ export default function PerluReviewView() {
           {error}
         </div>
       ) : null}
+
+      {!loading ? <NominalBedaList cases={data.nominal_beda || []} /> : null}
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center rounded-2xl border bg-white text-sm" style={{ borderColor: "#E7E6E1", color: "#6B6A64" }}>
