@@ -161,6 +161,32 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Closing + draft atas persetujuan admin (dari kartu Asisten): dijalankan wa-agent, proses yang sama dengan bot.
+  if (String(rawBody?.action ?? "") === "closing") {
+    const { args } = (await req.json().catch(() => ({}))) as { args?: Record<string, unknown> };
+    const sender = String(args?.nomor ?? "");
+    if (!args || !/^\d{6,20}$/.test(sender)) return NextResponse.json({ ok: false, error: "Data closing tidak valid." }, { status: 400 });
+    const guard = await guardPic(sender, identity.userId, identity.role, { claim: true });
+    if (!guard.ok) return forbiddenJson(guard.error);
+    try {
+      const res = await fetch(`${ACADEMY_URL}/functions/v1/wa-agent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-samaqu-proxy": secret, "x-samaqu-admin": identity.email },
+        body: JSON.stringify({ args, dry: (rawBody as { dry?: unknown })?.dry === true }),
+        signal: AbortSignal.timeout(45_000),
+        cache: "no-store",
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; text?: string; error?: string } | null;
+      if (!res.ok || !data?.ok) {
+        return NextResponse.json({ ok: false, error: data?.text || data?.error || `Bot tidak merespons (HTTP ${res.status})` }, { status: 502 });
+      }
+      return NextResponse.json({ ok: true, text: data.text }, { headers: { "Cache-Control": "no-store, private" } });
+    } catch (error) {
+      console.error("[WA-PANEL] closing admin gagal:", error);
+      return NextResponse.json({ ok: false, error: "Tidak ada jawaban. Cek Perlu Review sebelum mengulang." }, { status: 502 });
+    }
+  }
+
   const body = (await req.json().catch(() => null)) as {
     action?: unknown;
     sender?: unknown;

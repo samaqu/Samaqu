@@ -25,7 +25,7 @@ import styles from "../../panel.module.css";
  * Beda dengan widget live chat di website:
  *  - memanggil `/api/panel-ai/chat` yang WAJIB sesi admin (server yang memverifikasi);
  *  - sesi & riwayat disimpan dengan kunci localStorage TERPISAH dari chat customer;
- *  - satu-satunya aksi: mengirim balasan WA dari kartu usulan, hanya setelah admin menyetujui.
+ *  - aksi (kirim balasan WA, catat closing + draft) hanya dari kartu usulan, setelah admin menyetujui.
  *
  * Pembatalan (R8): tombol Stop meng-abort request; jawaban yang terpotong ditandai
  * "belum lengkap" dan TIDAK ikut disimpan sebagai jawaban penuh.
@@ -33,6 +33,9 @@ import styles from "../../panel.module.css";
 
 /** Satu pesan percakapan — bentuknya sama dengan yang disimpan di riwayat. */
 type Msg = HistoryMsg;
+
+/** Kartu aksi dari server; dijalankan hanya setelah admin menyetujui. */
+type Usulan = { jenis: "balasan" | "closing"; sender: string; nama: string; pesan: string; args?: Record<string, unknown> };
 
 const SUGGESTIONS = [
   "Kasus apa yang menunggu?",
@@ -76,7 +79,7 @@ export default function AssistantPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [usulan, setUsulan] = useState<{ sender: string; nama: string; pesan: string } | null>(null);
+  const [usulan, setUsulan] = useState<Usulan | null>(null);
   const sendingRef = useRef(false);
   const sessionIdRef = useRef("");
   const keysRef = useRef<StorageKeys | null>(null);
@@ -224,17 +227,27 @@ export default function AssistantPage() {
       const res = await fetch("/api/ops/wa-panel", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: "reply", sender: usulan.sender, message: usulan.pesan }),
+        body: JSON.stringify(
+          usulan.jenis === "closing"
+            ? { action: "closing", args: usulan.args }
+            : { action: "reply", sender: usulan.sender, message: usulan.pesan },
+        ),
       });
-      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; text?: string } | null;
       if (!res.ok || !body?.ok) {
-        setError(`Belum terkirim: ${body?.error || res.status}`);
+        setError(`Belum ${usulan.jenis === "closing" ? "tercatat" : "terkirim"}: ${body?.error || res.status}`);
         return;
       }
       setMessages((prev) => [
         ...prev,
         ...(ketikan ? [{ role: "user" as const, content: ketikan }] : []),
-        { role: "assistant" as const, content: `Terkirim ke ${usulan.nama}:\n${usulan.pesan}\nBot sekarang diam untuk chat ini sampai dikembalikan dari menu chat.` },
+        {
+          role: "assistant" as const,
+          content:
+            usulan.jenis === "closing"
+              ? `Hasil untuk ${usulan.nama}: ${body.text}`
+              : `Terkirim ke ${usulan.nama}:\n${usulan.pesan}\nBot sekarang diam untuk chat ini sampai dikembalikan dari menu chat.`,
+        },
       ]);
       setUsulan(null);
       setInput("");
@@ -316,7 +329,7 @@ export default function AssistantPage() {
           const payload = trimmed.slice(5).trim();
           if (!payload) continue;
 
-          let evt: { delta?: string; reset?: boolean; error?: string; notice?: string; usulan?: { sender: string; nama: string; pesan: string } };
+          let evt: { delta?: string; reset?: boolean; error?: string; notice?: string; usulan?: Usulan };
           try {
             evt = JSON.parse(payload) as typeof evt;
           } catch {
@@ -365,7 +378,7 @@ export default function AssistantPage() {
         <div className={styles.aiHeadText}>
           <h1 className={styles.aiTitle}>Asisten Operasional</h1>
           <p className={styles.aiSub}>
-            Tanya kondisi toko dengan bahasa biasa. Asisten membaca data langsung dari database. Balasan ke customer baru terkirim setelah Anda setujui.
+            Tanya kondisi toko dengan bahasa biasa. Asisten membaca data langsung dari database. Balasan dan closing baru dijalankan setelah Anda setujui.
           </p>
         </div>
         <button
@@ -396,7 +409,9 @@ export default function AssistantPage() {
         {usulan && !busy ? (
           <div className={styles.aiRow}>
             <div className={`${styles.aiBubble} ${styles.aiBot}`}>
-              <RichText text={`**Balasan untuk ${usulan.nama} (belum terkirim)**\n${usulan.pesan}`} />
+              <RichText
+                text={`**${usulan.jenis === "closing" ? `Catat closing + draft: ${usulan.nama} (belum dicatat)` : `Balasan untuk ${usulan.nama} (belum terkirim)`}**\n${usulan.pesan}`}
+              />
               <button type="button" className={styles.aiSend} onClick={() => void jalankan()}>
                 Jalankan
               </button>{" "}
@@ -452,7 +467,7 @@ export default function AssistantPage() {
       </form>
 
       <p className={styles.aiNote}>
-        Jawaban bisa salah · baca isi kartu sebelum mengirim.
+        Jawaban bisa salah · baca isi kartu sebelum menyetujui.
       </p>
     </div>
   );
