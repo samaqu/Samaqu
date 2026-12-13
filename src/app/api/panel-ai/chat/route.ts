@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse, after } from "next/server";
-import { isOpsAdmin, opsActorEmail, unauthorized } from "@/lib/ops-auth";
+import { isOpsAdmin, opsActorEmail, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { getAdminProfile } from "@/lib/ai/config";
 import { consumeOpenAIStream, streamChatCompletion } from "@/lib/ai/provider";
 import { buildAdminSystemPrompt } from "@/lib/ai/admin-prompt";
@@ -90,7 +90,9 @@ export async function POST(req: NextRequest) {
 
   const sessionId = typeof body.sessionId === "string" ? body.sessionId.slice(0, 64) : null;
   const question = messages[messages.length - 1].content;
-  const system = buildAdminSystemPrompt(profile.extraInstructions);
+  // Prompt ditulis untuk "Lea"; ganti dengan nama admin yang sedang login.
+  const nama = (await opsIdentity(req))?.name?.split(" ")[0] || "Admin";
+  const system = buildAdminSystemPrompt(profile.extraInstructions).replaceAll("Lea", nama);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

@@ -12,8 +12,8 @@
  * SEKALI saja (tidak diulang saat refresh / pindah menu / memulihkan percakapan lama).
  * Jangan diubah tanpa permintaan eksplisit.
  */
-export const GREETING =
-  "Hai Lea! Aku Ara, partner kerja digital kamu di SAMAQU. Kalau ada pesanan yang bikin bingung atau stok yang perlu dicek, kita cari tahu bareng-bareng, ya.";
+export const greeting = (nama?: string | null) =>
+  `Hai${nama ? ` ${nama}` : ""}! Aku Ara. Mau cek kasus dari bot, pesanan, atau stok?`;
 
 /**
  * Indikator saat Ara bekerja. Dipilih dari kata kunci pertanyaan terakhir supaya benar-benar
@@ -31,7 +31,7 @@ const BUSY_LABELS: { re: RegExp; text: string }[] = [
   },
   {
     re: /stok|habis|menipis|varian|gudang|restock|barang/i,
-    text: "Sebentar ya, Lea. Ara cek stoknya dulu...",
+    text: "Sebentar ya, Ara cek stoknya dulu...",
   },
   {
     re: /omset|omzet|penjualan|pendapatan|revenue|keuntungan|laba|margin/i,
@@ -43,7 +43,7 @@ const BUSY_LABELS: { re: RegExp; text: string }[] = [
   },
 ];
 
-export const BUSY_FALLBACK = "Sebentar ya, Lea. Ara bantu cek dulu...";
+export const BUSY_FALLBACK = "Sebentar ya, Ara bantu cek dulu...";
 
 /** Label indikator untuk pertanyaan yang sedang diproses. */
 export function busyLabel(question: string): string {

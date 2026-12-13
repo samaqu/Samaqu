@@ -15,7 +15,7 @@ import {
   type HistoryMsg,
   type StorageKeys,
 } from "../../assistant-history";
-import { GREETING, busyLabel } from "../../assistant-copy";
+import { greeting, busyLabel } from "../../assistant-copy";
 import { isSetuju } from "../../assistant-confirm";
 import styles from "../../panel.module.css";
 
@@ -80,6 +80,7 @@ export default function AssistantPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [usulan, setUsulan] = useState<Usulan | null>(null);
+  const namaRef = useRef("");
   const sendingRef = useRef(false);
   const sessionIdRef = useRef("");
   const keysRef = useRef<StorageKeys | null>(null);
@@ -96,6 +97,14 @@ export default function AssistantPage() {
         email = await sessionEmail();
       } catch {
         // sesi tidak terbaca → namespace "anon"; halaman ini tetap di balik gerbang login panel
+      }
+      if (cancelled) return;
+      // Nama admin yang login, untuk sapaan. Gagal = sapaan tanpa nama.
+      try {
+        const res = await fetch("/api/ops/me", { headers: { Authorization: `Bearer ${await authToken()}` } });
+        namaRef.current = String(((await res.json()) as { name?: string })?.name || "").split(" ")[0];
+      } catch {
+        // diabaikan
       }
       if (cancelled) return;
       const keys = storageKeys(accountNs(email));
@@ -125,7 +134,7 @@ export default function AssistantPage() {
 
         // Percakapan lama dipakai apa adanya. Kalau kosong (percakapan baru), Ara menyapa
         // sekali — sapaan ikut tersimpan sehingga tidak berulang saat refresh/pindah menu.
-        setMessages(seedIfEmpty(parseHistory(raw), GREETING));
+        setMessages(seedIfEmpty(parseHistory(raw), greeting(namaRef.current)));
       } catch {
         // mode privat: sesi hanya hidup di memori
       }
@@ -208,7 +217,7 @@ export default function AssistantPage() {
       // mode privat: percakapan baru tetap jalan, hanya tidak tersimpan
     }
     // Percakapan baru dimulai lagi dengan sapaan Ara (sekali saja).
-    setMessages(seedIfEmpty([], GREETING));
+    setMessages(seedIfEmpty([], greeting(namaRef.current)));
     setUsulan(null);
     setInput("");
     setError(null);
@@ -408,16 +417,26 @@ export default function AssistantPage() {
         ) : null}
         {usulan && !busy ? (
           <div className={styles.aiRow}>
-            <div className={`${styles.aiBubble} ${styles.aiBot}`}>
-              <RichText
-                text={`**${usulan.jenis === "closing" ? `Catat closing + draft: ${usulan.nama} (belum dicatat)` : `Balasan untuk ${usulan.nama} (belum terkirim)`}**\n${usulan.pesan}`}
-              />
-              <button type="button" className={styles.aiSend} onClick={() => void jalankan()}>
-                Jalankan
-              </button>{" "}
-              <button type="button" className={styles.aiNew} onClick={() => setUsulan(null)}>
-                Batal
-              </button>
+            <div className={`${styles.aiBubble} ${styles.aiBot} ${styles.aiCard}`}>
+              <span className={styles.aiCardHead}>
+                {usulan.jenis === "closing" ? "Catat closing + draft" : "Balasan WhatsApp"}: {usulan.nama}
+                <small>{usulan.jenis === "closing" ? "Belum dicatat" : "Belum terkirim"} · ketik gas atau tekan Jalankan</small>
+              </span>
+              <div className={styles.aiCardBody}>
+                {usulan.pesan.split("\n").map((baris, i) => (
+                  <p key={i}>
+                    <RichText text={baris} />
+                  </p>
+                ))}
+              </div>
+              <div className={styles.aiCardBtns}>
+                <button type="button" className={styles.aiNew} onClick={() => setUsulan(null)}>
+                  Batal
+                </button>
+                <button type="button" className={styles.aiSend} onClick={() => void jalankan()}>
+                  Jalankan
+                </button>
+              </div>
             </div>
           </div>
         ) : null}

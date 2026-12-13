@@ -654,7 +654,6 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   align-items: center;
   justify-content: space-between;
   gap: 8px 14px;
-  flex-wrap: wrap;
   background: #fff;
   border: 1px solid var(--card-line);
   border-radius: 14px;
@@ -663,13 +662,11 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .aiHeadText {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
   column-gap: 12px;
-  row-gap: 1px;
   min-width: 0;
 }
-.aiTitle { margin: 0; font-size: 16.5px; line-height: 1.3; color: var(--plum); }
-.aiSub { margin: 0; color: var(--mut); font-size: 12px; line-height: 1.45; }
+.aiTitle { margin: 0; font-size: 16.5px; line-height: 1.3; color: var(--plum); white-space: nowrap; }
+.aiSub { margin: 0; min-width: 0; color: var(--mut); font-size: 12px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "+ Percakapan baru" — kecil, di kanan header, supaya tidak mengalahkan area percakapan. */
 .aiNew {
   flex: none;
@@ -715,12 +712,22 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .aiLog::-webkit-scrollbar-thumb:hover { background: rgba(194, 37, 92, 0.4); background-clip: content-box; }
 .aiRow { display: flex; flex: none; }
 .aiRowUser { justify-content: flex-end; }
+/* Percakapan pendek menempel di bawah (dekat kolom ketik); yang panjang tetap bisa digulir. */
+.aiLog > :first-child { margin-top: auto; }
+/* Kartu aksi: dibedakan dari balon chat, satu informasi per baris. Warna mengikuti tema lewat .aiBot. */
+.aiBubble.aiCard { width: min(520px, 100%); padding: 0; overflow: hidden; border-width: 1.5px; }
+.aiCardHead { display: block; padding: 9px 14px; font-weight: 700; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.aiCardHead small { display: block; font-weight: 500; font-size: 11px; opacity: 0.65; }
+.aiCardBody { background: #fff; }
+.aiCardBody p { margin: 0; padding: 6px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.05); white-space: pre-wrap; }
+.aiCardBody strong { color: #b42318; }
+.aiCardBtns { display: flex; gap: 8px; justify-content: flex-end; padding: 9px 14px; }
 .aiBubble {
   max-width: min(760px, 92%);
   border-radius: 14px;
-  padding: 11px 15px;
-  font-size: 13.5px;
-  line-height: 1.62;
+  padding: 8px 13px;
+  font-size: 13px;
+  line-height: 1.55;
   word-break: break-word;
   overflow-wrap: anywhere;
 }
@@ -729,8 +736,11 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .aiLine { display: block; min-height: 1px; }
 .aiBullet { display: block; padding-left: 14px; position: relative; }
 .aiBullet::before { content: "•"; position: absolute; left: 2px; color: var(--pink-d); }
-.aiChips { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.aiChips { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.aiChips::-webkit-scrollbar { display: none; }
 .aiChip {
+  flex: none;
+  white-space: nowrap;
   border: 1px solid #f7d3e4;
   background: #fdf3f7;
   color: var(--pink-d);
