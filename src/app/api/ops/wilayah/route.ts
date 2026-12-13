@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { WILAYAH_PROVINSI, citiesOfProvince, districtsOfCity } from "@/lib/kota";
 import { kodePosDariWilayah } from "@/lib/kodepos";
+import { kodePosDariKelurahan } from "@/lib/kodepos-kelurahan";
 
 /**
  * Daftar wilayah untuk isian alamat di menu Transaksi.
@@ -14,6 +15,7 @@ import { kodePosDariWilayah } from "@/lib/kodepos";
  *   GET /api/ops/wilayah?province=…       → { cities }
  *   GET /api/ops/wilayah?city=…           → { districts }
  *   GET /api/ops/wilayah?city=…&district=…→ { postal_codes } (bantuan isi kode pos)
+ *   GET …&district=…&village=…            → { postal_codes } tingkat kelurahan
  */
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
@@ -23,7 +25,10 @@ export async function GET(req: NextRequest) {
   const city = String(sp.get("city") || "").trim();
   const district = String(sp.get("district") || "").trim();
 
+  const village = String(sp.get("village") || "").trim();
+
   // Kode pos dari peta yang sama dengan fitur "tempel alamat" — tidak menebak kalau kosong.
+  if (district && village) return NextResponse.json({ postal_codes: kodePosDariKelurahan(city, district, village) });
   if (district) return NextResponse.json({ postal_codes: kodePosDariWilayah(city, district) });
   if (city) return NextResponse.json({ districts: districtsOfCity(city) });
   if (province) return NextResponse.json({ cities: citiesOfProvince(province) });

@@ -27,7 +27,7 @@ type PetaKodepos = {
 const PETA = data as PetaKodepos;
 
 /** Bentuk pembanding nama wilayah: huruf kecil, awalan administratif dibuang, tanda baca jadi spasi. */
-function normal(v: unknown): string {
+export function normal(v: unknown): string {
   return String(v ?? "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
