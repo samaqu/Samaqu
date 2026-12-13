@@ -166,8 +166,8 @@ export async function POST(req: NextRequest) {
     const { args } = (await req.json().catch(() => ({}))) as { args?: Record<string, unknown> };
     const sender = String(args?.nomor ?? "");
     if (!args || !/^\d{6,20}$/.test(sender)) return NextResponse.json({ ok: false, error: "Data closing tidak valid." }, { status: 400 });
-    // Mode uji (`dry`) tidak boleh menulis apa pun, termasuk klaim PIC.
-    const guard = await guardPic(sender, identity.userId, identity.role, { claim: (rawBody as { dry?: unknown })?.dry !== true });
+    // Mencatat closing bukan mengambil alih chat: PIC tidak berubah (chat bot tetap dipegang bot).
+    const guard = await guardPic(sender, identity.userId, identity.role, { claim: false });
     if (!guard.ok) return forbiddenJson(guard.error);
     try {
       const res = await fetch(`${ACADEMY_URL}/functions/v1/wa-agent`, {
