@@ -151,32 +151,17 @@ async function dbAdminConfig(): Promise<AdminStored | null> {
   }
 }
 
-/** Kredensial provider (key/base URL) — milik akun MiMo yang sama dengan chat customer. */
-async function providerCredentials(): Promise<{ apiKey: string; baseUrl: string }> {
-  const envKey = process.env.MIMO_API_KEY || "";
-  const envBase = process.env.MIMO_BASE_URL || "";
-  if (envKey) return { apiKey: envKey, baseUrl: envBase || "https://api.xiaomimimo.com/v1" };
-
-  // Cadangan terakhir: kredensial yang sudah diisi admin di `chat_settings`
-  // (hanya kredensialnya — flag enabled & prompt customer TIDAK diambil).
-  const customer = await getChatConfig();
-  return { apiKey: customer.apiKey, baseUrl: envBase || customer.baseUrl };
-}
-
 /**
- * Profil asisten admin. Urutan: tabel `ai_admin_settings` → ENV → default.
- * `MIMO_ADMIN_MODEL` menimpa model default kalau kolom DB kosong.
+ * Profil asisten admin. Penyedia AI (kunci, base URL, model) SAMA dengan live chat (`getChatConfig`,
+ * Command Code), supaya tidak ada jalur kedua yang bisa mati sendiri. `ai_admin_settings` hanya
+ * mengatur perilaku (aktif, sapaan, instruksi, batas).
  */
 export async function getAdminProfile(): Promise<AiProfile> {
   if (adminProfileCache && Date.now() - adminProfileCache.ts < ADMIN_CACHE_TTL_MS) {
     return adminProfileCache.value;
   }
 
-  const [stored, credentials] = await Promise.all([dbAdminConfig(), providerCredentials()]);
-
-  const apiKey = stored?.apiKey || credentials.apiKey;
-  const baseUrl = stored?.baseUrl || credentials.baseUrl;
-  const model = stored?.model || process.env.MIMO_ADMIN_MODEL || "mimo-v2.6-flash";
+  const [stored, { apiKey, baseUrl, model }] = await Promise.all([dbAdminConfig(), getChatConfig()]);
 
   const profile: AiProfile = {
     // Default dulu, baru nilai dari DB/ENV — supaya kolom DB benar-benar menimpa default.
