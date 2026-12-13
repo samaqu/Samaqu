@@ -4,6 +4,7 @@ import { getAdminProfile } from "@/lib/ai/config";
 import { consumeOpenAIStream, streamChatCompletion } from "@/lib/ai/provider";
 import { buildAdminSystemPrompt } from "@/lib/ai/admin-prompt";
 import { ADMIN_TOOLS, executeAdminTool } from "@/lib/ai/admin-tools";
+import { KASUS_TOOLS, executeKasusTool, isKasusTool } from "@/lib/ai/admin-kasus";
 import { parseAdminMessages } from "@/lib/ai/admin-input";
 import { checkRateLimit } from "@/lib/ai/rate-limit";
 import { logAdminAiUsage } from "@/lib/ai/admin-log";
@@ -41,8 +42,8 @@ const CANCELLED_MARK = "dibatalkan admin";
 //   - system prompt, tool, dan riwayat percakapannya sendiri;
 //   - model & batas token dari profil admin (`src/lib/ai/config.ts`).
 //
-// POST → balasan streaming (SSE) dengan konteks operasional. READ-ONLY: tidak ada tool yang
-// menulis ke database.
+// POST → balasan streaming (SSE) dengan konteks operasional. Tidak ada tool yang menulis ke database:
+// aksi hanya berupa kartu usulan yang dijalankan halaman setelah admin menyetujui.
 
 export async function POST(req: NextRequest) {
   // Otorisasi di server — bukan di UI. Panel admin hanya gerbang tampilan.
@@ -140,7 +141,7 @@ export async function POST(req: NextRequest) {
             apiKey: profile.apiKey,
             model: profile.model,
             messages: convo,
-            tools: ADMIN_TOOLS,
+            tools: [...ADMIN_TOOLS, ...KASUS_TOOLS],
             temperature: profile.temperature,
             maxTokens: profile.maxTokens,
             // Sisa anggaran total juga membatasi SATU panggilan model, supaya tidak ada
@@ -179,7 +180,11 @@ export async function POST(req: NextRequest) {
               if (!toolsUsed.includes(call.function.name)) toolsUsed.push(call.function.name);
               // Read-only: hasil tool hanya dibaca model, tidak ada penulisan ke database.
               // Panjangnya sudah dibatasi di `executeAdminTool` (R3).
-              const result = await executeAdminTool(call.function.name, call.function.arguments);
+              const name = call.function.name;
+              const result: { text: string; usulan?: unknown } = isKasusTool(name)
+                ? await executeKasusTool(name, call.function.arguments)
+                : await executeAdminTool(name, call.function.arguments);
+              if (result.usulan) send({ usulan: result.usulan });
               convo.push({ role: "tool", tool_call_id: call.id, content: result.text });
             }
             if (stopped) break;

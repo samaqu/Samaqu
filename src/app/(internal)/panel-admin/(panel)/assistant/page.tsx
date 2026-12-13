@@ -16,6 +16,7 @@ import {
   type StorageKeys,
 } from "../../assistant-history";
 import { GREETING, busyLabel } from "../../assistant-copy";
+import { isSetuju } from "../../assistant-confirm";
 import styles from "../../panel.module.css";
 
 /**
@@ -24,7 +25,7 @@ import styles from "../../panel.module.css";
  * Beda dengan widget live chat di website:
  *  - memanggil `/api/panel-ai/chat` yang WAJIB sesi admin (server yang memverifikasi);
  *  - sesi & riwayat disimpan dengan kunci localStorage TERPISAH dari chat customer;
- *  - read-only: hanya menampilkan data, tidak ada aksi yang mengubah database.
+ *  - satu-satunya aksi: mengirim balasan WA dari kartu usulan, hanya setelah admin menyetujui.
  *
  * Pembatalan (R8): tombol Stop meng-abort request; jawaban yang terpotong ditandai
  * "belum lengkap" dan TIDAK ikut disimpan sebagai jawaban penuh.
@@ -34,6 +35,7 @@ import styles from "../../panel.module.css";
 type Msg = HistoryMsg;
 
 const SUGGESTIONS = [
+  "Kasus apa yang menunggu?",
   "Bagaimana kondisi operasional hari ini?",
   "Omset bulan ini berapa?",
   "Pesanan mana yang perlu dikirim?",
@@ -74,6 +76,8 @@ export default function AssistantPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [usulan, setUsulan] = useState<{ sender: string; nama: string; pesan: string } | null>(null);
+  const sendingRef = useRef(false);
   const sessionIdRef = useRef("");
   const keysRef = useRef<StorageKeys | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -155,7 +159,7 @@ export default function AssistantPage() {
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, busy]);
+  }, [messages, busy, usulan]);
 
   /** Tandai jawaban terakhir sebagai belum lengkap + tampilkan alasannya. */
   function markIncomplete(why: string) {
@@ -202,15 +206,52 @@ export default function AssistantPage() {
     }
     // Percakapan baru dimulai lagi dengan sapaan Ara (sekali saja).
     setMessages(seedIfEmpty([], GREETING));
+    setUsulan(null);
     setInput("");
     setError(null);
     setNotice(null);
     inputRef.current?.focus();
   }
 
+  /** Kirim kartu usulan lewat jalur balas panel yang sudah ada (gembok PIC, catatan admin, kasus terjawab). */
+  async function jalankan(ketikan?: string) {
+    if (!usulan || sendingRef.current) return;
+    sendingRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const token = await authToken();
+      const res = await fetch("/api/ops/wa-panel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "reply", sender: usulan.sender, message: usulan.pesan }),
+      });
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !body?.ok) {
+        setError(`Belum terkirim: ${body?.error || res.status}`);
+        return;
+      }
+      setMessages((prev) => [
+        ...prev,
+        ...(ketikan ? [{ role: "user" as const, content: ketikan }] : []),
+        { role: "assistant" as const, content: `Terkirim ke ${usulan.nama}:\n${usulan.pesan}\nBot sekarang diam untuk chat ini sampai dikembalikan dari menu chat.` },
+      ]);
+      setUsulan(null);
+      setInput("");
+    } catch {
+      setError("Koneksi terputus. Cek menu chat dulu sebelum mengirim ulang.");
+    } finally {
+      sendingRef.current = false;
+      setBusy(false);
+    }
+  }
+
   async function send(text: string) {
     const question = text.trim();
     if (!question || busy) return;
+    if (usulan && isSetuju(question)) return jalankan(question);
+    // Arahan lain = kartu lama gugur, supaya "gas" berikutnya tidak mengirim usulan basi.
+    setUsulan(null);
 
     const history = [...messages, { role: "user" as const, content: question }];
     setMessages(history);
@@ -275,7 +316,7 @@ export default function AssistantPage() {
           const payload = trimmed.slice(5).trim();
           if (!payload) continue;
 
-          let evt: { delta?: string; reset?: boolean; error?: string; notice?: string };
+          let evt: { delta?: string; reset?: boolean; error?: string; notice?: string; usulan?: { sender: string; nama: string; pesan: string } };
           try {
             evt = JSON.parse(payload) as typeof evt;
           } catch {
@@ -283,6 +324,7 @@ export default function AssistantPage() {
           }
 
           if (evt.reset) acc = "";
+          if (evt.usulan) setUsulan(evt.usulan);
           if (typeof evt.notice === "string") serverNotice = evt.notice;
           if (typeof evt.delta === "string") {
             acc += evt.delta;
@@ -323,7 +365,7 @@ export default function AssistantPage() {
         <div className={styles.aiHeadText}>
           <h1 className={styles.aiTitle}>Asisten Operasional</h1>
           <p className={styles.aiSub}>
-            Tanya kondisi toko dengan bahasa biasa. Asisten membaca data langsung dari database dan hanya bisa melihat — tidak mengubah apa pun.
+            Tanya kondisi toko dengan bahasa biasa. Asisten membaca data langsung dari database. Balasan ke customer baru terkirim setelah Anda setujui.
           </p>
         </div>
         <button
@@ -349,6 +391,19 @@ export default function AssistantPage() {
         {busy ? (
           <div className={styles.aiRow}>
             <div className={`${styles.aiBubble} ${styles.aiBot}`}>{busyLabel(activeQuestion)}</div>
+          </div>
+        ) : null}
+        {usulan && !busy ? (
+          <div className={styles.aiRow}>
+            <div className={`${styles.aiBubble} ${styles.aiBot}`}>
+              <RichText text={`**Balasan untuk ${usulan.nama} (belum terkirim)**\n${usulan.pesan}`} />
+              <button type="button" className={styles.aiSend} onClick={() => void jalankan()}>
+                Jalankan
+              </button>{" "}
+              <button type="button" className={styles.aiNew} onClick={() => setUsulan(null)}>
+                Batal
+              </button>
+            </div>
           </div>
         ) : null}
       </div>
@@ -397,7 +452,7 @@ export default function AssistantPage() {
       </form>
 
       <p className={styles.aiNote}>
-        Read-only · jawaban bisa salah, periksa menu terkait sebelum mengambil keputusan.
+        Jawaban bisa salah · baca isi kartu sebelum mengirim.
       </p>
     </div>
   );
