@@ -10,6 +10,7 @@
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { fmtWibDateTime } from "@/lib/ops-followup";
+import { kelompokkanKasus, type Pesanan } from "@/lib/ai/kasus-kelompok";
 
 export interface UsulanBalasan {
   sender: string;
@@ -45,7 +46,34 @@ async function kasusMenunggu() {
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw new Error(error.message);
-  return data || [];
+  const rows = data || [];
+  if (!rows.length) return { menunggu: [], beres: [] };
+
+  // Closing bisa dicatat lewat jalur lain tanpa menandai kasusnya, jadi pesanan/draft sesudahnya = sudah beres.
+  const sejak = rows[rows.length - 1].created_at;
+  const admin = getSupabaseAdmin();
+  const [orders, drafts] = await Promise.all([
+    admin
+      .from("orders")
+      .select("order_number, customer_whatsapp, created_at, status")
+      .gte("created_at", sejak)
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    admin.from("order_drafts").select("customer_whatsapp, created_at").eq("status", "pending").gte("created_at", sejak).limit(200),
+  ]);
+  if (orders.error) throw new Error(orders.error.message);
+  if (drafts.error) throw new Error(drafts.error.message);
+  const pesanan: Pesanan[] = [
+    ...(orders.data || [])
+      .filter((o) => !/batal/i.test(String(o.status)))
+      .map((o) => ({ phone: String(o.customer_whatsapp || ""), nomor: String(o.order_number), at: o.created_at })),
+    ...(drafts.data || []).map((d) => ({
+      phone: String(d.customer_whatsapp || ""),
+      nomor: "draft di Perlu Review",
+      at: d.created_at,
+    })),
+  ];
+  return kelompokkanKasus(rows, pesanan);
 }
 
 const kodeKasus = (id: string) => String(id).slice(0, 8);
@@ -59,27 +87,32 @@ export async function executeKasusTool(name: string, argsJson: string): Promise<
     return { text: "Argumen tidak terbaca." };
   }
   try {
-    const rows = await kasusMenunggu();
+    const { menunggu, beres } = await kasusMenunggu();
     if (name === "daftar_kasus") {
       const cari = String(args.cari || "").trim().toLowerCase();
-      const hasil = cari
-        ? rows.filter((r) => `${r.sender_name || ""} ${r.sender}`.toLowerCase().includes(cari))
-        : rows;
-      if (!hasil.length) return { text: "Tidak ada kasus yang menunggu." };
+      const saring = <T extends { sender: string; sender_name?: string | null }>(list: T[]) =>
+        cari ? list.filter((r) => `${r.sender_name || ""} ${r.sender}`.toLowerCase().includes(cari)) : list;
+      const hasil = saring(menunggu);
+      const sudah = saring(beres);
+      const ringkasBeres = sudah.length
+        ? `\nSUDAH BERES, jangan ditawari tindakan (${sudah.length}): ` +
+          sudah.slice(0, 8).map((r) => `${r.sender_name || samarkan(r.sender)} → ${r.pesanan}`).join("; ")
+        : "";
+      if (!hasil.length) return { text: `Tidak ada kasus yang menunggu.${ringkasBeres}` };
       return {
         text: [
           `${hasil.length} kasus menunggu (ditampilkan maksimal 10):`,
           ...hasil.slice(0, 10).map(
             (r) =>
-              `- [${kodeKasus(r.id)}] ${r.sender_name || "-"} (${samarkan(r.sender)}), ${fmtWibDateTime(r.created_at)}: ` +
+              `- [${kodeKasus(r.id)}] ${r.sender_name || "-"} (${samarkan(r.sender)}), ${fmtWibDateTime(r.created_at)}${r.jumlah > 1 ? `, ${r.jumlah} laporan` : ""}: ` +
               String(r.summary || r.reason || "").replace(/\s+/g, " ").slice(0, 220),
           ),
-        ].join("\n"),
+        ].join("\n") + ringkasBeres,
       };
     }
 
     const kode = String(args.kode || "").trim().toLowerCase();
-    const cocok = kode.length >= 8 ? rows.filter((r) => String(r.id).startsWith(kode)) : [];
+    const cocok = kode.length >= 8 ? [...menunggu, ...beres].filter((r) => String(r.id).startsWith(kode)) : [];
     if (cocok.length !== 1) return { text: "Kode kasus tidak ditemukan. Panggil daftar_kasus dulu." };
     const kasus = cocok[0];
     const nama = kasus.sender_name || samarkan(kasus.sender);
