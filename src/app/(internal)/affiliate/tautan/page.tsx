@@ -17,6 +17,11 @@ import LinkFormModal from "@/components/affiliate/LinkFormModal";
 import { affiliateFetch } from "@/lib/affiliate/client";
 import { referralUrl } from "@/lib/affiliate/site";
 import { num, tgl } from "@/lib/affiliate/format";
+import {
+  compareProductsForPicker,
+  productLabel,
+  productVariantDetail,
+} from "@/lib/affiliate/product-label";
 
 /**
  * Tautan Affiliate — daftar tautan referral + formulir pembuatan tautan.
@@ -28,6 +33,8 @@ interface AffiliateLink {
   code: string;
   product_id: string | null;
   product_name: string | null;
+  product_series?: string | null;
+  product_kain?: string | null;
   product_image: string | null;
   campaign: string;
   source: string | null;
@@ -65,7 +72,15 @@ export default function AffiliateLinksPage() {
         affiliateFetch<{ products: CatalogProduct[] }>("/api/affiliate/products"),
       ]);
       setLinks(linkJson.links || []);
-      setProducts((productJson.products || []).map((p) => ({ id: p.id, name: p.name, rate: p.rate })));
+      setProducts(
+        (productJson.products || []).map((p) => ({
+          id: p.id,
+          name: p.name,
+          rate: p.rate,
+          series: p.series,
+          kain: p.kain,
+        })),
+      );
     } catch (e) {
       console.error("[AFFILIATE] Gagal memuat tautan:", e);
     } finally {
@@ -80,7 +95,7 @@ export default function AffiliateLinksPage() {
   const rows = useMemo(() => {
     const cutoff = date ? new Date(Date.now() - Number(date) * 24 * 60 * 60 * 1000) : null;
     return links.filter((l) => {
-      if (q && !`${l.campaign} ${l.product_name || ""} ${l.code}`.toLowerCase().includes(q.toLowerCase())) {
+      if (q && !`${l.campaign} ${l.product_name || ""} ${l.product_series || ""} ${l.product_kain || ""} ${l.code}`.toLowerCase().includes(q.toLowerCase())) {
         return false;
       }
       if (src && l.source !== src) return false;
@@ -187,7 +202,19 @@ export default function AffiliateLinksPage() {
               columns={[
                 {
                   label: "Produk",
-                  render: (l) => <div className="b dark">{l.product_name || l.campaign}</div>,
+                  render: (l) => {
+                    const detail = productVariantDetail({
+                      name: l.product_name || "",
+                      series: l.product_series,
+                      kain: l.product_kain,
+                    });
+                    return (
+                      <div>
+                        <div className="b dark">{l.product_name || l.campaign}</div>
+                        {detail ? <div className="small muted">{detail}</div> : null}
+                      </div>
+                    );
+                  },
                 },
                 {
                   label: "Tautan Affiliate",
@@ -287,11 +314,9 @@ function LinkFormInline({
           onChange={(e) => setProductId(e.target.value)}
         >
           <option value="">— Pilih produk —</option>
-          {products.map((p) => (
+          {[...products].sort(compareProductsForPicker).map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
-              {p.series ? ` · ${p.series}` : ""}
-              {p.kain ? ` · ${p.kain}` : ""} · {p.rate}%
+              {productLabel(p)} · {p.rate}%
             </option>
           ))}
         </select>

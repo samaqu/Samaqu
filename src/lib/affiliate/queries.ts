@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AffiliateCommissionRow, AffiliateLinkRow, AffiliateWithdrawalRow } from "./types";
+import { affiliateFabric } from "./product-label";
 
 /**
  * Query bersama untuk portal & admin Affiliate.
@@ -131,7 +132,15 @@ export async function loadAffiliateCommissions(
 export async function loadAffiliateLinks(
   supabase: SupabaseClient,
   affiliateId: string,
-): Promise<(AffiliateLinkRow & { product_name: string | null; product_image: string | null; product_price: number | null })[]> {
+): Promise<
+  (AffiliateLinkRow & {
+    product_name: string | null;
+    product_series: string | null;
+    product_kain: string | null;
+    product_image: string | null;
+    product_price: number | null;
+  })[]
+> {
   const { data } = await supabase
     .from("affiliate_links")
     .select("*")
@@ -142,14 +151,32 @@ export async function loadAffiliateLinks(
   if (links.length === 0) return [];
 
   const productIds = Array.from(new Set(links.map((l) => l.product_id).filter(Boolean))) as string[];
-  let productMap = new Map<string, { name: string; image: string | null; price: number | null }>();
+  const productMap = new Map<
+    string,
+    { name: string; series: string | null; kain: string | null; image: string | null; price: number | null }
+  >();
   if (productIds.length > 0) {
     const { data: products } = await supabase
       .from("products")
-      .select("id, name, price, image")
+      .select("id, name, category, series, kain, jenis_kain(name), price, image")
       .in("id", productIds);
-    for (const p of (products || []) as { id: string; name: string; price: number; image: string | null }[]) {
-      productMap.set(p.id, { name: p.name, image: p.image, price: p.price });
+    for (const p of (products || []) as {
+      id: string;
+      name: string;
+      category: string | null;
+      series: string | null;
+      kain: string | null;
+      jenis_kain: { name: string | null } | { name: string | null }[] | null;
+      price: number;
+      image: string | null;
+    }[]) {
+      productMap.set(p.id, {
+        name: p.name,
+        series: p.series,
+        kain: affiliateFabric(p.category, p.jenis_kain, p.kain),
+        image: p.image,
+        price: p.price,
+      });
     }
   }
 
@@ -158,6 +185,8 @@ export async function loadAffiliateLinks(
     return {
       ...link,
       product_name: product?.name ?? null,
+      product_series: product?.series ?? null,
+      product_kain: product?.kain ?? null,
       product_image: product?.image ?? null,
       product_price: product?.price ?? null,
     };

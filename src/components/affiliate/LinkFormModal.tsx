@@ -5,6 +5,7 @@ import { Icon } from "./icons";
 import { CopyButton, Field, Select, useModal, useToast } from "./ui";
 import { affiliateFetch } from "@/lib/affiliate/client";
 import { referralUrl } from "@/lib/affiliate/site";
+import { compareProductsForPicker, productLabel } from "@/lib/affiliate/product-label";
 
 /**
  * Formulir "Buat Tautan Affiliate" (dipakai di katalog, detail produk, dan
@@ -94,13 +95,9 @@ export default function LinkFormModal({ products, initialProductId }: {
           onChange={setProductId}
           options={[
             ["", "— Pilih produk —"],
-            ...products.map(
-              (p) =>
-                [
-                  p.id,
-                  `${p.name}${p.series ? ` · ${p.series}` : ""}${p.kain ? ` · ${p.kain}` : ""} · ${p.rate}%`,
-                ] as [string, string],
-            ),
+            ...[...products]
+              .sort(compareProductsForPicker)
+              .map((p) => [p.id, `${productLabel(p)} · ${p.rate}%`] as [string, string]),
           ]}
         />
       </Field>
