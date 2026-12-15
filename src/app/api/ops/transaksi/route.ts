@@ -1145,6 +1145,8 @@ export async function POST(req: NextRequest) {
           }
         : {}),
       source,
+      // Akun yang login saat mencatat (nama tampil di Barang Keluar). Pesanan lama tidak punya jejak ini; "admin" = identitas tak terbaca.
+      ...(actorEmail.includes("@") ? { created_by_admin: actorEmail } : {}),
       created_at: createdAt.toISOString(),
       updated_at: createdAt.toISOString(),
       ...(attribution ? attributionColumns(attribution, new Date().toISOString()) : {}),

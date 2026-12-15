@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   const admin = getSupabaseAdmin();
   const { data: orders, error } = await admin
     .from("orders")
-    .select("id, order_number, created_at, status, payment_method, total, source")
+    .select("id, order_number, created_at, status, payment_method, total, source, created_by_admin")
     .order("created_at", { ascending: !desc })
     .limit(Math.ceil(limit / 2));
 
@@ -54,11 +54,13 @@ export async function GET(req: NextRequest) {
 
   // Pesanan yang lahir dari draft bot (Perlu Review disetujui admin) tercatat di order_drafts.approved_order_number.
   // Dibaca per halaman 1000 baris (batas PostgREST). Gagal baca = daftar tetap tampil tanpa tanda Bot, bukan error.
-  const botOrders = new Set<string>();
+  // Nama yang tampil: draft bot -> penyetuju (`reviewed_by`); pesanan manual baru -> akun yang login saat mencatat
+  // (`orders.created_by_admin`). Pesanan manual lama tidak punya jejak, jadi tanpa nama.
+  const botOrders = new Map<string, string>();
   for (let from = 0; from < 20000; from += 1000) {
     const { data: drafts, error: draftsError } = await admin
       .from("order_drafts")
-      .select("approved_order_number")
+      .select("approved_order_number, reviewed_by")
       .not("approved_order_number", "is", null)
       .order("created_at", { ascending: true })
       .range(from, from + 999);
@@ -66,9 +68,22 @@ export async function GET(req: NextRequest) {
       console.error("[TRANSACTIONS] gagal membaca order_drafts untuk tanda Bot:", draftsError.message);
       break;
     }
-    for (const d of drafts || []) botOrders.add(String(d.approved_order_number));
+    for (const d of drafts || []) botOrders.set(String(d.approved_order_number), String(d.reviewed_by || ""));
     if ((drafts || []).length < 1000) break;
   }
+
+  // Email -> nama tampil (Tim Admin). Gagal baca = pakai bagian depan email.
+  const adminNames = new Map<string, string>();
+  const { data: adminRows, error: adminsError } = await admin.from("admins").select("email, display_name");
+  if (adminsError) console.error("[TRANSACTIONS] gagal membaca admins untuk nama pencatat:", adminsError.message);
+  for (const a of adminRows || []) {
+    const email = String(a.email || "").toLowerCase();
+    if (email) adminNames.set(email, String(a.display_name || "").trim() || email.split("@")[0]);
+  }
+  const nameOf = (email: string) => {
+    const key = String(email || "").trim().toLowerCase();
+    return key ? adminNames.get(key) || key.split("@")[0] : null;
+  };
 
   const byOrder: Record<string, any> = {};
   for (const o of orderList) byOrder[o.id] = o;
@@ -98,6 +113,7 @@ export async function GET(req: NextRequest) {
       ongkir: 0,
       platform: orderSourceLabel(o),
       dari_bot: botOrders.has(String(o.order_number)),
+      dicatat_oleh: nameOf(botOrders.get(String(o.order_number)) || o.created_by_admin || ""),
       status: cancelled ? "return" : unpaid ? "pending" : "completed",
       payment_method: o.payment_method || null,
       is_free_gift: false,

@@ -926,7 +926,7 @@ export default function MasterProduk() {
       const day = new Date(`${wibDayKey(t.created_date) || "1970-01-01"}T12:00:00+07:00`);
       return cocokKata([
         product?.name || t.product_name, t.series || product?.series, t.kain, displayVariantColor(t.variant_color, product), t.variant_size,
-        t.order_id, t.platform, STOCK_OUT_STATUS_LABEL[t.status], t.dari_bot ? "bot" : "",
+        t.order_id, t.platform, STOCK_OUT_STATUS_LABEL[t.status], t.dari_bot ? "bot" : "", t.dicatat_oleh,
         day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }),
         day.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }),
       ].filter(Boolean).join(" "), q);
@@ -2410,7 +2410,7 @@ export default function MasterProduk() {
                     type="text"
                     value={stockOutSearch}
                     onChange={(e) => { setStockOutSearch(e.target.value); setStockOutLimit(STOCK_OUT_PAGE_SIZE); }}
-                    placeholder="Cari produk, nomor pesanan, warna, ukuran, tanggal..."
+                    placeholder="Cari produk, nomor pesanan, warna, ukuran, tanggal, nama admin..."
                     aria-label="Cari data barang keluar"
                     className="w-full pl-10 pr-12 py-3 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm text-base sm:text-sm font-medium text-gray-900 dark:text-slate-100 placeholder:text-gray-400 font-inter"
                   />
@@ -2516,7 +2516,7 @@ export default function MasterProduk() {
                                         <span className="truncate text-[13px] font-bold leading-snug text-gray-900 dark:text-white">{product?.name || t.product_name || "-"}</span>
                                         {t.dari_bot && (
                                           <span
-                                            title="Pesanan dari draft bot yang disetujui admin"
+                                            title="Pesanan dari draft bot (Perlu Review)"
                                             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10.5px] font-bold text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
                                           >
                                             <Bot size={11} /> Bot
@@ -2533,6 +2533,14 @@ export default function MasterProduk() {
                                           <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t.order_id}</span>
                                         ) : null}
                                         <span className="truncate">{[t.series || product?.series, colorLabel === "-" ? "" : colorLabel, t.variant_size, t.platform].filter(Boolean).join(" · ")}</span>
+                                        {t.dicatat_oleh ? (
+                                          <span
+                                            title={t.dari_bot ? "Disetujui oleh" : "Dicatat oleh akun ini"}
+                                            className="shrink-0 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                                          >
+                                            oleh {t.dicatat_oleh}
+                                          </span>
+                                        ) : null}
                                       </div>
                                     </td>
                                     <td className="px-3.5 py-3 text-center align-middle max-sm:col-start-2 max-sm:row-start-1 max-sm:p-0">
