@@ -52,6 +52,24 @@ export async function GET(req: NextRequest) {
   if (itemsError) return NextResponse.json({ error: itemsError.message }, { status: 500 });
   const items = itemResults.flatMap((r) => r.data || []);
 
+  // Pesanan yang lahir dari draft bot (Perlu Review disetujui admin) tercatat di order_drafts.approved_order_number.
+  // Dibaca per halaman 1000 baris (batas PostgREST). Gagal baca = daftar tetap tampil tanpa tanda Bot, bukan error.
+  const botOrders = new Set<string>();
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data: drafts, error: draftsError } = await admin
+      .from("order_drafts")
+      .select("approved_order_number")
+      .not("approved_order_number", "is", null)
+      .order("created_at", { ascending: true })
+      .range(from, from + 999);
+    if (draftsError) {
+      console.error("[TRANSACTIONS] gagal membaca order_drafts untuk tanda Bot:", draftsError.message);
+      break;
+    }
+    for (const d of drafts || []) botOrders.add(String(d.approved_order_number));
+    if ((drafts || []).length < 1000) break;
+  }
+
   const byOrder: Record<string, any> = {};
   for (const o of orderList) byOrder[o.id] = o;
 
@@ -79,6 +97,7 @@ export async function GET(req: NextRequest) {
       total: qty * price,
       ongkir: 0,
       platform: orderSourceLabel(o),
+      dari_bot: botOrders.has(String(o.order_number)),
       status: cancelled ? "return" : unpaid ? "pending" : "completed",
       payment_method: o.payment_method || null,
       is_free_gift: false,

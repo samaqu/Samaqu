@@ -47,7 +47,8 @@ import {
   XCircle,
   Shield,
   History,
-  ArrowUpDown
+  ArrowUpDown,
+  Bot,
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth, subMonths, subDays } from "date-fns";
 import ConfirmDeleteModal from "@/components/ops/ConfirmDeleteModal";
@@ -925,7 +926,7 @@ export default function MasterProduk() {
       const day = new Date(`${wibDayKey(t.created_date) || "1970-01-01"}T12:00:00+07:00`);
       return cocokKata([
         product?.name || t.product_name, t.series || product?.series, t.kain, displayVariantColor(t.variant_color, product), t.variant_size,
-        t.order_id, t.platform, STOCK_OUT_STATUS_LABEL[t.status],
+        t.order_id, t.platform, STOCK_OUT_STATUS_LABEL[t.status], t.dari_bot ? "bot" : "",
         day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }),
         day.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }),
       ].filter(Boolean).join(" "), q);
@@ -2513,6 +2514,14 @@ export default function MasterProduk() {
                                     <td className="px-3.5 py-3 align-middle font-inter overflow-hidden max-sm:col-start-1 max-sm:row-start-1 max-sm:p-0">
                                       <div className="flex min-w-0 items-center gap-2">
                                         <span className="truncate text-[13px] font-bold leading-snug text-gray-900 dark:text-white">{product?.name || t.product_name || "-"}</span>
+                                        {t.dari_bot && (
+                                          <span
+                                            title="Pesanan dari draft bot yang disetujui admin"
+                                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10.5px] font-bold text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
+                                          >
+                                            <Bot size={11} /> Bot
+                                          </span>
+                                        )}
                                         {status !== "completed" && (
                                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${STOCK_OUT_STATUS_STYLE[status] || "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
                                             {STOCK_OUT_STATUS_LABEL[status] || status}
