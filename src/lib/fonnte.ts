@@ -1730,7 +1730,7 @@ export function katalogNotifikasi(): NotifikasiInfo[] {
       label: "Pre-order dicatat (DP)",
       ke: "Pembeli",
       aktif: true,
-      kapan: "Admin mencatat pre-order dengan DP 50% di menu Transaksi atau Pre-Order; dikirim sekali. Menyebut DP yang diterima dan sisa pembayaran",
+      kapan: "Admin mencatat pre-order dengan DP di menu Transaksi atau Pre-Order; dikirim sekali. Menyebut DP yang diterima dan sisa pembayaran",
       isi: buildPreorderDpCreatedMessage({
         ...pembeli,
         items: SAMPEL_ITEM,

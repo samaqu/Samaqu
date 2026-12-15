@@ -16,7 +16,7 @@ import {
   parsePreorderCancelReason,
   parsePreorderDeadline,
   preorderBalanceDue,
-  preorderDpFor,
+  parsePreorderDpAmount,
   preorderDpLabel,
   preorderReadyLinesUnchanged,
   PREORDER_MIXED_READY_LOCKED_MESSAGE,
@@ -833,7 +833,7 @@ export async function GET(req: NextRequest) {
       reseller_payment: resellerPaymentByOrder.get(String(order.id)) || null,
       show_reseller_name_on_label: order.show_reseller_name_on_label === true,
       status,
-      // PO yang baru DP tampil "DP 50%" (bukan "Lunas") sampai pelunasan dicatat.
+      // PO yang baru DP tampil "DP" (bukan "Lunas") sampai pelunasan dicatat.
       status_label: preorderDpLabel(order) ?? statusLabel(status),
       subtotal: Number(order.subtotal) || 0,
       discount: Number(order.discount) || 0,
@@ -1026,11 +1026,14 @@ export async function POST(req: NextRequest) {
     // Deadline wajib diisi untuk PO baru — dipakai PDF "Export PDF Produksi" per pesanan.
     const deadlineResult = wantsPreorder ? parsePreorderDeadline(body?.preorder_deadline) : null;
     if (deadlineResult && !deadlineResult.ok) return bad(deadlineResult.error);
-    // DP pre-order: nominalnya DIHITUNG SERVER (50% dari total), bukan angka dari browser. `preorder_dp`
-    // hanya penanda "pilih DP". Hanya berlaku untuk pre-order; pesanan reguler mengabaikannya.
-    const dpAmount = wantsPreorder && body?.preorder_dp === true ? preorderDpFor(total) : 0;
-    if (wantsPreorder && body?.preorder_dp === true && dpAmount <= 0) {
-      return bad("Total pesanan belum terisi, DP 50% belum bisa dihitung.");
+    // DP pre-order: `preorder_dp` = penanda "pilih DP". Nominal boleh diisi admin (`preorder_dp_amount`), kosong =
+    // bawaan 50% dari total. Total dihitung server di atas, jadi angka browser SELALU divalidasi terhadap total server
+    // (bulat, > 0, < total). Hanya berlaku untuk pre-order; pesanan reguler mengabaikannya.
+    let dpAmount = 0;
+    if (wantsPreorder && body?.preorder_dp === true) {
+      const dp = parsePreorderDpAmount(body?.preorder_dp_amount, total);
+      if (!dp.ok) return bad(dp.error);
+      dpAmount = dp.value;
     }
 
     // Pengaman order dobel: nomor HP / nama yang sama dengan pesanan yang masih terbuka (14 hari).

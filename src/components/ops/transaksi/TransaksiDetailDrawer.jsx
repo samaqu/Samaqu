@@ -33,7 +33,7 @@ import RefundModal from "@/components/ops/transaksi/RefundModal";
 import ResellerOrderBlock from "@/components/reseller/admin/ResellerOrderBlock";
 import { describePayment } from "@/lib/order-shared";
 import { lenganModelLabel } from "@/lib/lengan-pendek";
-import { PREORDER_CUSTOMER_DAYS, PREORDER_DP_PERCENT, addDaysToDate, daysToDeadline, deadlineText } from "@/lib/preorder";
+import { PREORDER_CUSTOMER_DAYS, addDaysToDate, daysToDeadline, deadlineText } from "@/lib/preorder";
 
 /** "2026-12-10" → "10 Des 2026". Deadline tersimpan sebagai tanggal (date) saja, tanpa jam. */
 function formatDeadlineID(value) {
@@ -581,7 +581,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
                 {order.is_preorder && order.preorder_dp_amount ? (
                   order.dp_pending ? (
                     <div className="dp-warning" role="status" data-testid="preorder-dp-info">
-                      <b>DP {PREORDER_DP_PERCENT}% sudah diterima Rp {formatRupiah(order.preorder_dp_amount)}.</b> Sisa{" "}
+                      <b>DP sudah diterima Rp {formatRupiah(order.preorder_dp_amount)}.</b> Sisa{" "}
                       <b>Rp {formatRupiah(order.balance_due)}</b> belum dibayar. Resi dan pengiriman dibuka setelah pelunasan dicatat.
                     </div>
                   ) : (

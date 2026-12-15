@@ -52,7 +52,7 @@ import { OPS_STOCK_SIZES } from "@/lib/ops-stock";
 import { categoryRank, seriesRank, variantSortKey } from "@/lib/ops-order";
 import { formatWeightExact } from "@/lib/shipping-weight";
 import { LENGAN_PANJANG, LENGAN_PENDEK, isLenganPendekRow } from "@/lib/lengan-pendek";
-import { PREORDER_CUSTOMER_DAYS, PREORDER_PRODUCTION_DAYS, addDaysToDate, PREORDER_DP_PERCENT, preorderDpFor } from "@/lib/preorder";
+import { PREORDER_CUSTOMER_DAYS, PREORDER_PRODUCTION_DAYS, addDaysToDate, PREORDER_DP_PERCENT, parsePreorderDpAmount, preorderDpFor } from "@/lib/preorder";
 import { formatRupiah, isoToWibInput, itemSummaryLabel, itemSummaryParts, wibNow, wibToIso } from "@/components/ops/transaksi/transaksi-format";
 import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
 import DuplicateOrderWarning from "@/components/ops/transaksi/DuplicateOrderWarning";
@@ -624,6 +624,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
         is_preorder: initialData.is_preorder === true,
         // Mode Ubah: hanya penanda (nominal DP milik pesanan, dibaca dari `initialData`, tidak dihitung ulang).
         preorder_dp: Number(initialData.preorder_dp_amount) > 0,
+        dp_amount: "",
         preorder_estimate: initialData.preorder_estimate || "",
         preorder_deadline: initialData.preorder_deadline || "",
         notes: initialData.notes || "",
@@ -658,6 +659,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
         is_preorder: presetPreorder === true,
         // Pre-Order baru: bawaan DP 50% (admin tinggal pilih "Lunas" kalau customer bayar penuh).
         preorder_dp: presetPreorder === true,
+        // Nominal DP (angka saja). Kosong = bawaan 50% dari total; diisi = nominal pilihan admin.
+        dp_amount: "",
         // Bawaan PO: stok tidak dipotong. `true` = pakai stok yang ada dulu (pecah ready + PO).
         po_use_stock: false,
         preorder_estimate: "",
@@ -1137,6 +1140,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
       ? promoOngkir
       : null;
   const total = Math.max(0, subtotal - Math.min(discountValue, subtotal)) + shippingValue;
+  // DP pre-order baru: aturan yang sama dengan server (kosong = 50% total; diisi = bulat, > 0, < total).
+  const dpParsed = parsePreorderDpAmount(form?.dp_amount, total);
 
   /**
    * Item yang dikirim ke server saat Simpan (bentuknya sama persis). Dipakai juga untuk Cek
@@ -1942,6 +1947,12 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
       return setSaveError('Minimal satu barang harus ditandai "PO" (stok kosong). Kalau semua barang sudah ready, matikan toggle Pre-Order.');
     }
 
+    // DP pre-order baru: nominalnya harus sah sebelum dikirim (server memeriksa ulang terhadap totalnya sendiri).
+    if (isPo && !isEdit && form.preorder_dp && !dpParsed.ok) {
+      setScrollKick((count) => count + 1);
+      return setSaveError(dpParsed.error);
+    }
+
     setDupMatches(null);
     const payload = {
       customer_id: form.customer_mode === "existing" ? form.customer_id || null : null,
@@ -1972,8 +1983,10 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
             is_preorder: true,
             preorder_estimate: String(form.preorder_estimate || "").trim(),
             preorder_deadline: String(poDeadline).trim(),
-            // Hanya penanda "pilih DP": server menghitung sendiri 50% dari total, bukan dari angka di sini.
+            // `preorder_dp` = penanda "pilih DP". Nominal hanya dikirim bila admin mengisinya (transaksi baru);
+            // kosong = server memakai 50% dari totalnya sendiri. Server tetap memvalidasi nominal ini.
             ...(form.preorder_dp ? { preorder_dp: true } : {}),
+            ...(form.preorder_dp && !isEdit && String(form.dp_amount || "") !== "" ? { preorder_dp_amount: Number(digits(form.dp_amount)) } : {}),
             // Bawaan (tanpa flag): semua baris tetap PO, stok TIDAK dipotong. Baru dipecah/dipotong
             // otomatis kalau admin memilih "Pakai stok yang ada dulu".
             ...(form.po_use_stock ? { use_stock: true } : {}),
@@ -2951,7 +2964,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                         <span className="block text-sm font-bold text-slate-900 dark:text-white">Pre-Order (stok kosong, customer transfer dulu)</span>
                         <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                           {isPo
-                            ? "Customer bayar Lunas atau DP 50% (pilih di Status Pembayaran). Pesanan tidak bisa dibatalkan ke customer. Customer otomatis dikabari lewat 1 WA."
+                            ? "Customer bayar Lunas atau DP (pilih di Status Pembayaran). Pesanan tidak bisa dibatalkan ke customer. Customer otomatis dikabari lewat 1 WA."
                             : "Nyalakan kalau ukuran/warna yang dipesan stoknya kosong dan customer sudah transfer."}
                         </span>
                       </span>
@@ -4438,9 +4451,9 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                   <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
                     {(isPo
                       ? [
-                          // Pre-order: customer sudah transfer, entah penuh (Lunas) atau DP 50%. "Belum Lunas" tidak ada.
+                          // Pre-order: customer sudah transfer, entah penuh (Lunas) atau DP. "Belum Lunas" tidak ada.
                           { value: "lunas", label: "Lunas", icon: Check },
-                          { value: "dp", label: `DP ${PREORDER_DP_PERCENT}%`, icon: Clock },
+                          { value: "dp", label: "DP", icon: Clock },
                         ]
                       : [
                           { value: "paid", label: "Lunas", icon: Check },
@@ -4476,12 +4489,12 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       );
                     })}
                   </div>
-                  {/* Pre-order DP: rincian nominal supaya admin tahu persis berapa yang harus diterima SEKARANG
-                      dan berapa sisanya. Nominal dihitung server (50% dari total); di sini hanya pratinjau. */}
+                  {/* Pre-order DP: admin mengisi nominal DP yang BENAR-BENAR diterima (kosong = 50% dari total), lalu
+                      rincian menunjukkan sisanya. Server memvalidasi ulang terhadap totalnya sendiri. */}
                   {isPo && form.preorder_dp ? (
                     <div
                       data-testid="preorder-dp-box"
-                      className="rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-3 space-y-1.5 dark:border-purple-900 dark:bg-purple-950/30"
+                      className="rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-3 space-y-2 dark:border-purple-900 dark:bg-purple-950/30"
                     >
                       {total > 0 ? (
                         <>
@@ -4489,18 +4502,53 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                             <span>Total pesanan</span>
                             <span>Rp {formatRupiah(total)}</span>
                           </div>
-                          <div className="flex items-center justify-between text-sm font-black text-purple-900 dark:text-purple-100">
-                            <span>DP {PREORDER_DP_PERCENT}% yang diterima sekarang</span>
-                            <span data-testid="preorder-dp-amount">Rp {formatRupiah(preorderDpFor(total))}</span>
+                          <div>
+                            <label htmlFor="preorder-dp-input" className="mb-1 block text-sm font-black text-purple-900 dark:text-purple-100">
+                              DP yang diterima sekarang
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 font-semibold text-sm">Rp</span>
+                              <input
+                                id="preorder-dp-input"
+                                data-testid="preorder-dp-input"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                value={form.dp_amount ? formatRupiah(Number(form.dp_amount)) : ""}
+                                onChange={(event) => updateForm({ dp_amount: digits(event.target.value).replace(/^0+/, "").slice(0, 12) })}
+                                placeholder={formatRupiah(preorderDpFor(total))}
+                                className={`${inputClass} pl-10`}
+                              />
+                            </div>
+                            <p className="mt-1 text-[11px] font-semibold text-purple-800/80 dark:text-purple-200/80">
+                              {form.dp_amount ? (
+                                <button
+                                  type="button"
+                                  data-testid="preorder-dp-reset"
+                                  onClick={() => updateForm({ dp_amount: "" })}
+                                  className="underline underline-offset-2 hover:text-purple-950 dark:hover:text-white"
+                                >
+                                  Pakai {PREORDER_DP_PERCENT}% dari total (Rp {formatRupiah(preorderDpFor(total))})
+                                </button>
+                              ) : (
+                                `Dikosongkan = ${PREORDER_DP_PERCENT}% dari total. Isi nominal kalau customer transfer DP dengan jumlah lain.`
+                              )}
+                            </p>
                           </div>
-                          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            <span>Sisa, dilunasi sebelum dikirim</span>
-                            <span data-testid="preorder-dp-balance">Rp {formatRupiah(Math.max(0, total - preorderDpFor(total)))}</span>
-                          </div>
+                          {dpParsed.ok ? (
+                            <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
+                              <span>Sisa, dilunasi sebelum dikirim</span>
+                              <span data-testid="preorder-dp-balance">Rp {formatRupiah(Math.max(0, total - dpParsed.value))}</span>
+                            </div>
+                          ) : (
+                            <p role="alert" data-testid="preorder-dp-error" className="text-xs font-bold text-red-600 dark:text-red-400">
+                              {dpParsed.error}
+                            </p>
+                          )}
                         </>
                       ) : (
                         <p className="text-xs font-semibold text-purple-800 dark:text-purple-200">
-                          Isi produk dulu, nominal DP {PREORDER_DP_PERCENT}% akan tampil di sini.
+                          Isi produk dulu, lalu isi nominal DP di sini (kosong = {PREORDER_DP_PERCENT}% dari total).
                         </p>
                       )}
                       <p className="text-[11px] font-semibold text-purple-800/80 dark:text-purple-200/80">
@@ -4533,7 +4581,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 dark:text-white">
                         {initialData?.dp_pending
-                          ? `DP ${PREORDER_DP_PERCENT}% · sisa Rp ${formatRupiah(initialData.balance_due)} belum dibayar`
+                          ? `DP · sisa Rp ${formatRupiah(initialData.balance_due)} belum dibayar`
                           : form.payment_status === "unpaid"
                             ? "Belum Lunas"
                             : "Lunas"}

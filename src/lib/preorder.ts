@@ -44,10 +44,10 @@ export const PREORDER_NOT_READY_MESSAGE =
   "Pesanan pre-order ini masih menunggu stok. Tandai \"Stok sudah ready\" dulu sebelum membuat resi atau mengubah status pengiriman.";
 
 export const PREORDER_MUST_BE_PAID_MESSAGE =
-  "Pre-order wajib Lunas atau DP saat dicatat (customer transfer dulu). Pilih Lunas atau DP 50%.";
+  "Pre-order wajib Lunas atau DP saat dicatat (customer transfer dulu). Pilih Lunas atau DP.";
 
 /* ── DP (uang muka) ─────────────────────────────────────────────────────────────
- * PO boleh dicatat dengan DP 50% dari total pesanan (pilihan lain: Lunas penuh).
+ * PO boleh dicatat dengan DP (bawaan 50% dari total, nominalnya boleh diisi admin sendiri; pilihan lain: Lunas penuh).
  *  - `orders.preorder_dp_amount` = nominal DP yang diterima (null = PO Lunas penuh / bukan PO).
  *  - `orders.preorder_settled_at` = waktu admin mencatat pelunasan sisa (null = sisa belum dibayar).
  *  - Status pesanan TETAP `diproses` + `payment_status = "paid"` (DP sudah masuk), jadi omset dan
@@ -58,7 +58,7 @@ export const PREORDER_MUST_BE_PAID_MESSAGE =
  *  - Uang tidak diurus sistem: kalau PO ber-DP dibatalkan, pengembalian DP dilakukan manual di
  *    luar sistem (dialog batal memberi peringatan). */
 
-/** Persen DP tetap. Satu angka di satu tempat; UI dan server memakai fungsi di bawah. */
+/** Persen DP bawaan (saat admin tidak mengisi nominal sendiri). Satu angka di satu tempat; UI dan server memakai fungsi di bawah. */
 export const PREORDER_DP_PERCENT = 50;
 
 /** Kolom minimum untuk membaca status DP dari baris `orders`. */
@@ -73,6 +73,35 @@ export function preorderDpFor(total: unknown): number {
   const value = Math.round(Number(total) || 0);
   if (value <= 0) return 0;
   return Math.round((value * PREORDER_DP_PERCENT) / 100);
+}
+
+export type PreorderDpResult = { ok: true; value: number } | { ok: false; error: string };
+
+/**
+ * Nominal DP yang akan disimpan. Satu sumber untuk server (yang menentukan) dan form (pratinjau/validasi).
+ * `raw` kosong (undefined/null/"") = pakai bawaan 50% dari total; selain itu harus angka rupiah bulat > 0.
+ * DP wajib LEBIH KECIL dari total: DP sama dengan total berarti Lunas, dan sisa 0 tidak bisa dicatat pelunasan.
+ */
+export function parsePreorderDpAmount(raw: unknown, total: unknown): PreorderDpResult {
+  const totalInt = Math.round(Number(total) || 0);
+  if (totalInt <= 0) return { ok: false, error: "Total pesanan belum terisi, DP belum bisa dihitung." };
+  const empty = raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "");
+  let value: number;
+  if (empty) {
+    value = preorderDpFor(totalInt);
+  } else if (typeof raw === "number" ? Number.isInteger(raw) : typeof raw === "string" && /^\d+$/.test(raw.trim())) {
+    value = Number(raw);
+  } else {
+    return { ok: false, error: "Nominal DP harus berupa angka rupiah bulat, tanpa koma atau huruf." };
+  }
+  if (!Number.isSafeInteger(value) || value <= 0) return { ok: false, error: "Nominal DP harus lebih dari Rp 0." };
+  if (value >= totalInt) {
+    return {
+      ok: false,
+      error: `DP harus lebih kecil dari total pesanan (Rp ${totalInt.toLocaleString("id-ID")}). Kalau customer bayar penuh, pilih Lunas.`,
+    };
+  }
+  return { ok: true, value };
 }
 
 /** PO ini dicatat dengan DP (bukan Lunas penuh): ada nominal DP yang tersimpan. */
@@ -98,9 +127,9 @@ export function preorderUnsettledMessage(order?: PreorderDpFlags | null): string
   return `Pre-order ini baru DP. Sisa ${rupiahText(preorderBalanceDue(order))} belum dibayar. Catat pelunasan dulu di menu Pre-Order sebelum membuat resi atau mengirim.`;
 }
 
-/** Label singkat DP di tabel/drawer: "DP 50%" sampai lunas. Null = bukan PO ber-DP atau sudah lunas. */
+/** Label singkat DP di tabel/drawer: "DP" sampai lunas (nominalnya bebas, jadi tanpa persen). Null = bukan PO ber-DP atau sudah lunas. */
 export function preorderDpLabel(order?: PreorderDpFlags | null): string | null {
-  return isPreorderDpPending(order) ? `DP ${PREORDER_DP_PERCENT}%` : null;
+  return isPreorderDpPending(order) ? "DP" : null;
 }
 
 /** Estimasi untuk customer: teks bebas pendek; kosong → bawaan "21 hari". */
