@@ -104,6 +104,9 @@ function shiftDay(dateStr: string, days: number) {
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
 
+/** Selisih jam perangkat vs server yang masih dimaklumi untuk transaksi baru. */
+const FUTURE_TIME_TOLERANCE_MS = 15 * 60 * 1000;
+
 function newOrderNumber(createdAt: Date) {
   return `OPS-${createdAt.toISOString().slice(0, 10).replace(/-/g, "")}-${String(Math.floor(Math.random() * 900) + 100)}`;
 }
@@ -982,6 +985,12 @@ export async function POST(req: NextRequest) {
     if (!customerWhatsapp) return bad("Nomor HP pelanggan wajib diisi");
     if (!MANUAL_SOURCE_KEYS.includes(source)) return bad("Sumber transaksi tidak valid");
     if (Number.isNaN(createdAt.getTime())) return bad("Tanggal/jam transaksi tidak valid");
+    // Jam datang dari perangkat admin (default form = jam perangkat). Jam perangkat yang maju beberapa jam pernah membuat
+    // pesanan tercatat di masa depan (laporan dan urutan "terbaru" kacau), jadi transaksi baru tidak boleh lebih maju dari jam server.
+    if (createdAt.getTime() > Date.now() + FUTURE_TIME_TOLERANCE_MS) {
+      const jam = createdAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).replace(":", ".");
+      return bad(`Jam transaksi (${jam} WIB) lebih maju dari jam sekarang. Cek jam dan tanggal di komputer/HP, atau ubah jam di form.`);
+    }
 
     const shippingResult = readShipping(body);
     if (shippingResult.error || !shippingResult.shipping) return bad(shippingResult.error || "Alamat belum lengkap");
@@ -1339,7 +1348,7 @@ export async function PATCH(req: NextRequest) {
     const admin = getSupabaseAdmin();
     const { data: order, error } = await admin
       .from("orders")
-      .select("id, order_number, status, source, awb_no, jnt_order_id, stock_reserved, promo_bonus_given, customer_name, customer_whatsapp, customer_id, shipping_status, weight, subtotal, total, discount, shipping_cost, paid_at, reseller_id, shipping_method, is_preorder, preorder_ready_at, shipping_address, shipping_city, shipping_kecamatan, shipping_province, shipping_postal_code, affiliate_id, customer_email")
+      .select("id, order_number, created_at, status, source, awb_no, jnt_order_id, stock_reserved, promo_bonus_given, customer_name, customer_whatsapp, customer_id, shipping_status, weight, subtotal, total, discount, shipping_cost, paid_at, reseller_id, shipping_method, is_preorder, preorder_ready_at, shipping_address, shipping_city, shipping_kecamatan, shipping_province, shipping_postal_code, affiliate_id, customer_email")
       .eq("order_number", orderNumber)
       .maybeSingle();
 
@@ -1587,6 +1596,14 @@ export async function PATCH(req: NextRequest) {
       if (!customerWhatsapp) return bad("Nomor HP pelanggan wajib diisi");
       if (!MANUAL_SOURCE_KEYS.includes(source)) return bad("Sumber transaksi tidak valid");
       if (Number.isNaN(parsedCreatedAt.getTime())) return bad("Tanggal/jam transaksi tidak valid");
+      // Pesanan lama yang jamnya sudah telanjur maju tetap boleh diedit selama jamnya tidak diubah lebih maju lagi.
+      const oldCreatedMs = new Date(String(order.created_at || "")).getTime();
+      if (
+        parsedCreatedAt.getTime() > Date.now() + FUTURE_TIME_TOLERANCE_MS &&
+        !(Number.isFinite(oldCreatedMs) && parsedCreatedAt.getTime() <= oldCreatedMs + 60_000)
+      ) {
+        return bad("Jam transaksi lebih maju dari jam sekarang. Cek jam dan tanggal di komputer/HP, atau ubah jam di form.");
+      }
       createdAt = parsedCreatedAt;
       const shippingResult = readShipping(body);
       if (shippingResult.error || !shippingResult.shipping) return bad(shippingResult.error || "Alamat belum lengkap");

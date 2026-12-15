@@ -806,6 +806,8 @@ export default function MasterProduk() {
   const [stockInDetail, setStockInDetail] = useState(null);
   const [stockOutDetail, setStockOutDetail] = useState(null);
   const [stockOutSearch, setStockOutSearch] = useState("");
+  // "current" = bulan berjalan (WIB), "all" = semua bulan, selain itu "YYYY-MM".
+  const [stockOutMonth, setStockOutMonth] = useState("current");
   const [stockOutLimit, setStockOutLimit] = useState(STOCK_OUT_PAGE_SIZE);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -894,11 +896,31 @@ export default function MasterProduk() {
     ),
     [transactions],
   );
+  const currentMonthKey = wib.today.slice(0, 7);
+  const stockOutMonthKey = stockOutMonth === "current" ? currentMonthKey : stockOutMonth;
+  // Pilihan bulan: semua bulan yang punya data + bulan berjalan, terbaru di atas.
+  const stockOutMonthOptions = useMemo(() => {
+    const keys = new Set([currentMonthKey]);
+    for (const t of stockOutRows) {
+      const key = wibDayKey(t.created_date).slice(0, 7);
+      if (key) keys.add(key);
+    }
+    return [...keys].sort().reverse().map((key) => ({
+      key,
+      label: new Date(`${key}-15T12:00:00+07:00`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" }),
+    }));
+  }, [stockOutRows, currentMonthKey]);
+  const stockOutMonthLabel = stockOutMonthKey === currentMonthKey
+    ? "bulan ini"
+    : stockOutMonthOptions.find((o) => o.key === stockOutMonthKey)?.label || stockOutMonthKey;
   const stockOutFiltered = useMemo(() => {
     const q = stockOutSearch.trim();
-    if (!q) return stockOutRows;
+    const inMonth = stockOutMonthKey === "all"
+      ? stockOutRows
+      : stockOutRows.filter((t) => wibDayKey(t.created_date).startsWith(stockOutMonthKey));
+    if (!q) return inMonth;
     const productById = new Map((products || []).map((p) => [p.id, p]));
-    return stockOutRows.filter((t) => {
+    return inMonth.filter((t) => {
       const product = productById.get(t.product_id);
       const day = new Date(`${wibDayKey(t.created_date) || "1970-01-01"}T12:00:00+07:00`);
       return cocokKata([
@@ -908,7 +930,7 @@ export default function MasterProduk() {
         day.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }),
       ].filter(Boolean).join(" "), q);
     });
-  }, [stockOutRows, stockOutSearch, products]);
+  }, [stockOutRows, stockOutSearch, stockOutMonthKey, products]);
   // Jumlah baris per hari dihitung dari hasil penyaringan penuh (bukan hanya yang sedang tampil).
   const stockOutDayCounts = useMemo(() => {
     const counts = new Map();
@@ -2402,6 +2424,18 @@ export default function MasterProduk() {
                     </button>
                   )}
                 </div>
+                <select
+                  value={stockOutMonth}
+                  onChange={(e) => { setStockOutMonth(e.target.value); setStockOutLimit(STOCK_OUT_PAGE_SIZE); }}
+                  aria-label="Filter bulan barang keluar"
+                  className="w-full sm:w-auto py-3 pl-3.5 pr-9 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm text-base sm:text-sm font-semibold text-gray-900 dark:text-slate-100 font-inter cursor-pointer"
+                >
+                  <option value="current">Bulan ini · {stockOutMonthOptions.find((o) => o.key === currentMonthKey)?.label}</option>
+                  <option value="all">Semua bulan</option>
+                  {stockOutMonthOptions.filter((o) => o.key !== currentMonthKey).map((o) => (
+                    <option key={o.key} value={o.key}>{o.label}</option>
+                  ))}
+                </select>
                 <p className="whitespace-nowrap font-inter text-sm text-gray-600 dark:text-slate-400">
                   Menampilkan{" "}
                   <span className="font-bold text-blue-600 dark:text-blue-400">
@@ -2442,7 +2476,9 @@ export default function MasterProduk() {
                           {tampil.length === 0 ? (
                             <tr>
                               <td colSpan={5} className="px-4 py-12 text-center font-inter text-sm text-gray-400 dark:text-slate-500">
-                                {stockOutSearch.trim() ? `Tidak ada data yang cocok dengan "${stockOutSearch.trim()}"` : "Belum ada data barang keluar"}
+                                {stockOutSearch.trim()
+                                  ? `Tidak ada data yang cocok dengan "${stockOutSearch.trim()}"${stockOutMonthKey === "all" ? "" : ` di ${stockOutMonthLabel}. Coba pilih Semua bulan.`}`
+                                  : stockOutMonthKey === "all" ? "Belum ada data barang keluar" : `Belum ada barang keluar di ${stockOutMonthLabel}`}
                               </td>
                             </tr>
                           ) : (
