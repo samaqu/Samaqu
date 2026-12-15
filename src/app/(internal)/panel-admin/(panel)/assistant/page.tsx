@@ -35,7 +35,7 @@ import styles from "../../panel.module.css";
 type Msg = HistoryMsg;
 
 /** Kartu aksi dari server; dijalankan hanya setelah admin menyetujui. */
-type Usulan = { jenis: "balasan" | "closing"; sender: string; nama: string; pesan: string; args?: Record<string, unknown> };
+type Usulan = { jenis: "balasan" | "closing"; sender: string; nama: string; pesan: string; args?: Record<string, unknown>; bukti?: string };
 
 const SUGGESTIONS = [
   "Kasus apa yang menunggu?",
@@ -429,6 +429,12 @@ export default function AssistantPage() {
                   </p>
                 ))}
               </div>
+              {usulan.bukti ? (
+                <a href={usulan.bukti} target="_blank" rel="noreferrer" className={styles.aiCardProof}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- tautan bertanda tangan sementara */}
+                  <img src={usulan.bukti} alt="Gambar terakhir dari customer (cocokkan dengan bukti transfer)" />
+                </a>
+              ) : null}
               <div className={styles.aiCardBtns}>
                 <button type="button" className={styles.aiNew} onClick={() => setUsulan(null)}>
                   Batal

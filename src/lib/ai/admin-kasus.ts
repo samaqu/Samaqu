@@ -12,10 +12,17 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { fmtWibDateTime } from "@/lib/ops-followup";
 import { kelompokkanKasus, type Pesanan } from "@/lib/ai/kasus-kelompok";
 import { susunClosing, type Produk, type Varian } from "@/lib/ai/kartu-closing";
+import { waMediaSignedUrl } from "@/lib/wa-media";
+import { variasiNomor } from "@/lib/ai/nomor-wa";
 
 export type Usulan =
   | { jenis: "balasan"; sender: string; nama: string; pesan: string }
-  | { jenis: "closing"; sender: string; nama: string; pesan: string; args: Record<string, unknown> };
+  | { jenis: "closing"; sender: string; nama: string; pesan: string; args: Record<string, unknown>; bukti?: string };
+
+const SIAPA = {
+  kode: { type: "string", description: "Kode kasus. Kosongkan kalau customer tidak punya kasus." },
+  nomor: { type: "string", description: "Nomor WA customer, dipakai kalau tidak ada kasus (mis. chat sedang dipegang admin)." },
+};
 
 const fungsi = (name: string, description: string, properties: Record<string, unknown>, required: string[] = []) => ({
   type: "function" as const,
@@ -26,12 +33,12 @@ export const KASUS_TOOLS = [
   fungsi("daftar_kasus", "Kasus dari bot WhatsApp yang menunggu keputusan admin, terbaru dulu, dengan kode kasus.", {
     cari: { type: "string", description: "Saring berdasarkan nama atau nomor customer (opsional)" },
   }),
-  fungsi("chat_kasus", "Percakapan WhatsApp terakhir customer pada satu kasus.", { kode: { type: "string" } }, ["kode"]),
+  fungsi("chat_kasus", "Percakapan WhatsApp terakhir satu customer (pakai kode kasus ATAU nomor).", SIAPA),
   fungsi(
     "usul_balasan",
-    "Siapkan balasan WhatsApp ke customer pada satu kasus. BELUM terkirim: admin yang menyetujui.",
-    { kode: { type: "string" }, pesan: { type: "string", description: "Isi pesan persis yang akan diterima customer" } },
-    ["kode", "pesan"],
+    "Siapkan balasan WhatsApp ke satu customer (kode kasus ATAU nomor). BELUM terkirim: admin yang menyetujui.",
+    { ...SIAPA, pesan: { type: "string", description: "Isi pesan persis yang akan diterima customer" } },
+    ["pesan"],
   ),
   fungsi("cari_produk_closing", "Cari product_id, harga, warna, dan ukuran untuk usul_closing.", { nama: { type: "string" } }, ["nama"]),
   fungsi(
@@ -39,7 +46,7 @@ export const KASUS_TOOLS = [
     "Siapkan catat closing + draft pesanan untuk kasus yang customernya SUDAH kirim bukti transfer. BELUM dicatat: admin yang menyetujui. " +
       "Ambil data dari chat_kasus; nominal = angka yang benar-benar ditransfer.",
     {
-      kode: { type: "string" },
+      ...SIAPA,
       nama: { type: "string" },
       alamat: { type: "string", description: "Jalan/RT-RW/patokan" },
       kelurahan: { type: "string" },
@@ -59,7 +66,7 @@ export const KASUS_TOOLS = [
       ongkir: { type: "integer" },
       kurir: { type: "string" },
     },
-    ["kode", "nama", "alamat", "kecamatan", "kota", "provinsi", "kode_pos", "barang", "nominal", "ongkir"],
+    ["nama", "alamat", "kecamatan", "kota", "provinsi", "kode_pos", "barang", "nominal", "ongkir"],
   ),
 ];
 
@@ -156,9 +163,21 @@ export async function executeKasusTool(name: string, argsJson: string): Promise<
     }
 
     const kode = String(args.kode || "").trim().toLowerCase();
-    const cocok = kode.length >= 8 ? [...menunggu, ...beres].filter((r) => String(r.id).startsWith(kode)) : [];
-    if (cocok.length !== 1) return { text: "Kode kasus tidak ditemukan. Panggil daftar_kasus dulu." };
-    const kasus = cocok[0];
+    let kasus: { sender: string; sender_name?: string | null } | undefined =
+      kode.length >= 8 ? [...menunggu, ...beres].find((r) => String(r.id).startsWith(kode)) : undefined;
+    const nomor = variasiNomor(args.nomor);
+    if (!kasus && nomor.length) {
+      const { data, error } = await getSupabaseAdmin()
+        .from("wa_inbox")
+        .select("sender, sender_name")
+        .in("sender", nomor)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      kasus = data ?? undefined;
+    }
+    if (!kasus) return { text: "Customer tidak ditemukan. Minta nomor WA-nya, atau panggil daftar_kasus." };
     const nama = kasus.sender_name || samarkan(kasus.sender);
 
     if (name === "chat_kasus") {
@@ -183,7 +202,7 @@ export async function executeKasusTool(name: string, argsJson: string): Promise<
       // Bukti = gambar terakhir customer ini, dipilih server (model tidak memegang id pesan).
       const { data: bukti, error: buktiError } = await db
         .from("wa_inbox")
-        .select("id, created_at")
+        .select("id, created_at, media_key, media_url")
         .eq("sender", kasus.sender)
         .or("media_key.not.is.null,media_url.not.is.null")
         .order("created_at", { ascending: false })
@@ -208,6 +227,7 @@ export async function executeKasusTool(name: string, argsJson: string): Promise<
           nama,
           pesan: `${hasil.ringkas}\nBukti: gambar ${fmtWibDateTime(bukti.created_at)}`,
           args: { ...hasil.args, nomor: kasus.sender, inbox_id: bukti.id },
+          bukti: waMediaSignedUrl(bukti.media_key) || String(bukti.media_url || "") || undefined,
         },
       };
     }

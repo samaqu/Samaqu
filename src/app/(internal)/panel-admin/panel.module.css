@@ -721,6 +721,8 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .aiCardBody { background: #fff; }
 .aiCardBody p { margin: 0; padding: 6px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.05); white-space: pre-wrap; }
 .aiCardBody strong { color: #b42318; }
+.aiCardProof { display: block; padding: 8px 14px 0; background: #fff; }
+.aiCardProof img { max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid rgba(0, 0, 0, 0.1); }
 .aiCardBtns { display: flex; gap: 8px; justify-content: flex-end; padding: 9px 14px; }
 .aiBubble {
   max-width: min(760px, 92%);
