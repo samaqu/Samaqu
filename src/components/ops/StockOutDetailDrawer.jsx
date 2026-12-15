@@ -6,14 +6,14 @@ import { ArrowUpFromLine, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { formatRupiah, formatTanggalJamID } from "@/components/ops/transaksi/transaksi-format";
 
-const STATUS_LABEL = {
+export const STATUS_LABEL = {
   completed: "Terjual",
   pending: "Belum bayar",
   return: "Dibatalkan",
   retur: "Retur",
   tukar_size: "Tukar size",
 };
-const STATUS_STYLE = {
+export const STATUS_STYLE = {
   completed: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
   pending: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
   return: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",

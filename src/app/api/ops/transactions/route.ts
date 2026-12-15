@@ -35,10 +35,22 @@ export async function GET(req: NextRequest) {
   const orderList = orders || [];
   if (orderList.length === 0) return NextResponse.json({ items: [] });
 
-  const { data: items } = await admin
-    .from("order_items")
-    .select("id, order_id, product_id, product_name, color, size, series, kain, quantity, price")
-    .in("order_id", orderList.map((o) => o.id));
+  // Item diambil per kelompok: `.in()` dengan ratusan id membuat URL kelewat panjang (gagal di sekitar 400 pesanan)
+  // dan sebelumnya errornya diabaikan sehingga seluruh penjualan hilang dari daftar. Error sekarang dibalas, bukan disembunyikan.
+  const ITEM_CHUNK = 150;
+  const idChunks: string[][] = [];
+  for (let i = 0; i < orderList.length; i += ITEM_CHUNK) idChunks.push(orderList.slice(i, i + ITEM_CHUNK).map((o) => o.id));
+  const itemResults = await Promise.all(
+    idChunks.map((ids) =>
+      admin
+        .from("order_items")
+        .select("id, order_id, product_id, product_name, color, size, series, kain, quantity, price")
+        .in("order_id", ids),
+    ),
+  );
+  const itemsError = itemResults.find((r) => r.error)?.error;
+  if (itemsError) return NextResponse.json({ error: itemsError.message }, { status: 500 });
+  const items = itemResults.flatMap((r) => r.data || []);
 
   const byOrder: Record<string, any> = {};
   for (const o of orderList) byOrder[o.id] = o;

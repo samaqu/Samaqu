@@ -1,7 +1,7 @@
 "use client";
 
 import { cocokKata } from "@/lib/cari-kata";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/lib/ops-api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
@@ -10,7 +10,7 @@ import { formatWeightExact } from "@/lib/shipping-weight";
 import { resolveColorName } from "@/lib/sku";
 import StockMovementsPanel from "@/components/ops/StockMovementsPanel";
 import StockInDetailDrawer from "@/components/ops/StockInDetailDrawer";
-import StockOutDetailDrawer from "@/components/ops/StockOutDetailDrawer";
+import StockOutDetailDrawer, { STATUS_LABEL as STOCK_OUT_STATUS_LABEL, STATUS_STYLE as STOCK_OUT_STATUS_STYLE } from "@/components/ops/StockOutDetailDrawer";
 import OrderEditHistoryPanel from "@/components/ops/OrderEditHistoryPanel";
 import {
   Package,
@@ -159,6 +159,28 @@ function formatJamWIB(value) {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "Asia/Jakarta",
+  });
+}
+
+/**
+ * Tanggal kalender WIB ("YYYY-MM-DD") dari timestamp. `created_at` server berupa UTC, jadi `.slice(0, 10)` menggeser
+ * pesanan 00.00-07.00 WIB ke hari sebelumnya; Barang Keluar mengelompokkan per hari memakai ini.
+ */
+function wibDayKey(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+}
+
+/** Baris Barang Keluar yang tampil per halaman; tombol "Tampilkan lagi" menambah sebanyak ini. */
+const STOCK_OUT_PAGE_SIZE = 100;
+
+/** "Hari ini" / "Kemarin" / "Senin, 14 Des 2026" untuk judul kelompok per hari. */
+function dayHeading(key, todayKey) {
+  if (!key) return "Tanggal tidak diketahui";
+  if (key === todayKey) return "Hari ini";
+  if (key === wibDayKey(new Date(`${todayKey}T12:00:00+07:00`).getTime() - 86400000)) return "Kemarin";
+  return new Date(`${key}T12:00:00+07:00`).toLocaleDateString("id-ID", {
+    weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta",
   });
 }
 
@@ -783,6 +805,8 @@ export default function MasterProduk() {
   const [activeTab, setActiveTab] = useState('produk');
   const [stockInDetail, setStockInDetail] = useState(null);
   const [stockOutDetail, setStockOutDetail] = useState(null);
+  const [stockOutSearch, setStockOutSearch] = useState("");
+  const [stockOutLimit, setStockOutLimit] = useState(STOCK_OUT_PAGE_SIZE);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'descending' });
@@ -858,10 +882,42 @@ export default function MasterProduk() {
   );
   const stockOutTodayUnits = useMemo(
     () => (transactions || [])
-      .filter((t) => t.date === wib.today)
+      .filter((t) => wibDayKey(t.created_date) === wib.today)
       .reduce((s, t) => s + (Number(t.qty) || 0), 0),
     [transactions, wib],
   );
+  // Daftar Barang Keluar: terbaru di atas (ISO UTC bisa dibandingkan sebagai teks), lalu disaring pencarian
+  // dan dipotong per halaman supaya ribuan baris tidak dirender sekaligus.
+  const stockOutRows = useMemo(
+    () => [...(transactions || [])].sort(
+      (a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")) || String(b.id).localeCompare(String(a.id)),
+    ),
+    [transactions],
+  );
+  const stockOutFiltered = useMemo(() => {
+    const q = stockOutSearch.trim();
+    if (!q) return stockOutRows;
+    const productById = new Map((products || []).map((p) => [p.id, p]));
+    return stockOutRows.filter((t) => {
+      const product = productById.get(t.product_id);
+      const day = new Date(`${wibDayKey(t.created_date) || "1970-01-01"}T12:00:00+07:00`);
+      return cocokKata([
+        product?.name || t.product_name, t.series || product?.series, t.kain, displayVariantColor(t.variant_color, product), t.variant_size,
+        t.order_id, t.platform, STOCK_OUT_STATUS_LABEL[t.status],
+        day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }),
+        day.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }),
+      ].filter(Boolean).join(" "), q);
+    });
+  }, [stockOutRows, stockOutSearch, products]);
+  // Jumlah baris per hari dihitung dari hasil penyaringan penuh (bukan hanya yang sedang tampil).
+  const stockOutDayCounts = useMemo(() => {
+    const counts = new Map();
+    for (const t of stockOutFiltered) {
+      const key = wibDayKey(t.created_date);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return counts;
+  }, [stockOutFiltered]);
   const stockOutProductCount = useMemo(
     () => new Set((transactions || []).map((t) => t.product_id || t.product_name).filter(Boolean)).size,
     [transactions],
@@ -2315,99 +2371,168 @@ export default function MasterProduk() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
             >
-              {/* Info Box */}
-              <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700/50 rounded-xl p-4 mb-4 flex items-start gap-3 transition-colors duration-300">
-                <Info size={20} className="text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">Informasi Barang Keluar</p>
-                  <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                    Data barang keluar diambil otomatis dari transaksi penjualan, ditambah pergerakan stok dari Tukar Size/Return. Untuk menambah barang keluar penjualan, buat transaksi baru di halaman Transaksi.
-                  </p>
-                </div>
+              {/* Info ringkas */}
+              <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 transition-colors duration-300 dark:border-blue-700/40 dark:bg-blue-900/20">
+                <Info size={16} className="mt-0.5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+                <p className="text-xs leading-relaxed text-blue-700 dark:text-blue-300">
+                  <span className="font-bold">Diambil otomatis</span> dari transaksi penjualan, ditambah pergerakan stok Tukar Size/Return. Untuk menambah barang keluar penjualan, buat transaksi baru di halaman Transaksi.
+                </p>
               </div>
 
-              {/* Info count */}
-              <p className="text-sm text-gray-600 dark:text-slate-400 mb-3 font-inter">
-                Menampilkan <span className="text-blue-600 dark:text-blue-400 font-bold">{transactions.length}</span> data barang keluar
-              </p>
+              {/* Pencarian + jumlah data */}
+              <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-4">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" size={17} />
+                  <input
+                    type="text"
+                    value={stockOutSearch}
+                    onChange={(e) => { setStockOutSearch(e.target.value); setStockOutLimit(STOCK_OUT_PAGE_SIZE); }}
+                    placeholder="Cari produk, nomor pesanan, warna, ukuran, tanggal..."
+                    aria-label="Cari data barang keluar"
+                    className="w-full pl-10 pr-12 py-3 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm text-base sm:text-sm font-medium text-gray-900 dark:text-slate-100 placeholder:text-gray-400 font-inter"
+                  />
+                  {stockOutSearch && (
+                    <button
+                      type="button"
+                      onClick={() => { setStockOutSearch(""); setStockOutLimit(STOCK_OUT_PAGE_SIZE); }}
+                      aria-label="Hapus pencarian"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 grid place-items-center rounded-full text-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                <p className="whitespace-nowrap font-inter text-sm text-gray-600 dark:text-slate-400">
+                  Menampilkan{" "}
+                  <span className="font-bold text-blue-600 dark:text-blue-400">
+                    {Math.min(stockOutLimit, stockOutFiltered.length).toLocaleString("id-ID")}
+                    {stockOutFiltered.length > stockOutLimit || stockOutSearch.trim() ? ` dari ${stockOutFiltered.length.toLocaleString("id-ID")}` : ""}
+                  </span>{" "}
+                  data barang keluar
+                </p>
+              </div>
 
-              {/* Table - Google Sheet Style */}
-              <div className="bg-white dark:bg-[#1a1d28] rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden transition-colors duration-300">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse table-fixed">
-                    <colgroup>
-                      <col style={{ width: "18%" }} />
-                      <col style={{ width: "48%" }} />
-                      <col style={{ width: "8%" }} />
-                      <col style={{ width: "16%" }} />
-                      <col style={{ width: "10%" }} />
-                    </colgroup>
-                    <thead>
-                      <tr className="bg-[#f8fafc] dark:bg-slate-800/60 border-b border-[#e2e8f0] dark:border-slate-700">
-                        <th className="px-3.5 py-3 text-left font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300 whitespace-nowrap">Tanggal &amp; Jam</th>
-                        <th className="px-3.5 py-3 text-left font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300">Produk</th>
-                        <th className="px-3.5 py-3 text-center font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300">Qty</th>
-                        <th className="px-3.5 py-3 text-right font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300 whitespace-nowrap">Total</th>
-                        <th className="px-3.5 py-3 text-center font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {transactions.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="px-4 py-10 text-center font-inter text-sm text-gray-400 dark:text-slate-500">
-                            Belum ada data barang keluar
-                          </td>
-                        </tr>
-                      ) : (
-                        transactions.map((t) => {
-                          const product = products.find((p) => p.id === t.product_id);
-                          const sku = displayVariantSku(variants, product, t.product_id, t.variant_color, t.variant_size, t.sku);
-                          const colorLabel = displayVariantColor(t.variant_color, product);
-                          return (
-                            <tr
-                              key={t.id}
-                              onClick={() => setStockOutDetail({ item: t, product, sku, colorLabel })}
-                              className="cursor-pointer hover:bg-[#eff6ff] dark:hover:bg-slate-800/70 transition-colors border-b border-[#e2e8f0] dark:border-slate-800/60"
-                            >
-                              <td className="px-3.5 py-2.5 pr-5 align-middle font-inter text-[13px] leading-snug text-gray-600 dark:text-slate-300 whitespace-nowrap border-r border-slate-100 dark:border-slate-800">
-                                {format(new Date(t.date), "dd MMM yyyy")}
-                                {formatJamWIB(t.created_date) ? ` · ${formatJamWIB(t.created_date)}` : ""}
-                              </td>
-                              <td className="px-3.5 pl-4 py-2.5 align-middle font-inter text-[13px] leading-snug font-semibold text-gray-900 dark:text-white overflow-hidden">
-                                <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
-                                  <span className="truncate">{product?.name || t.product_name || "-"}</span>
-                                  <span className="truncate text-[11px] font-medium text-gray-500 dark:text-slate-400">
-                                    {[t.order_id, t.series || product?.series, colorLabel, t.variant_size].filter(Boolean).join(" · ")}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="px-3.5 py-2.5 text-center align-middle">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-400 text-[12px] font-bold">
-                                  -{t.qty}
-                                </span>
-                              </td>
-                              <td className="px-3.5 py-2.5 text-right align-middle font-inter text-[13px] leading-snug font-semibold whitespace-nowrap">
-                                {t.is_stock_movement ? (
-                                  <span className="text-slate-500 dark:text-slate-400 text-[11px] font-bold">Stok keluar</span>
-                                ) : product?.product_type === "free_gift" || t.is_free_gift ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-pink-100 dark:bg-pink-900/50 text-pink-600 dark:text-pink-400 rounded-full text-[11px] font-bold border border-pink-200 dark:border-pink-700">
-                                    <Gift size={11} /> Free Gift
-                                  </span>
-                                ) : (
-                                  <span className="text-emerald-600 dark:text-emerald-400">Rp {(t.total || 0).toLocaleString("id-ID")}</span>
-                                )}
-                              </td>
-                              <td className="px-3.5 py-2.5 text-center align-middle">
-                                <Eye size={15} className="mx-auto text-slate-400 dark:text-slate-500" />
+              {/* Daftar: dikelompokkan per hari (WIB), terbaru di atas */}
+              {(() => {
+                const productById = new Map((products || []).map((p) => [p.id, p]));
+                const tampil = stockOutFiltered.slice(0, stockOutLimit);
+                const sisa = stockOutFiltered.length - tampil.length;
+                let lastDay = null;
+                return (
+                  <div className="bg-white dark:bg-[#1a1d28] rounded-2xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden transition-colors duration-300">
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse table-fixed max-sm:block">
+                        <colgroup>
+                          <col style={{ width: "11%" }} />
+                          <col style={{ width: "55%" }} />
+                          <col style={{ width: "9%" }} />
+                          <col style={{ width: "18%" }} />
+                          <col style={{ width: "7%" }} />
+                        </colgroup>
+                        <thead className="max-sm:hidden">
+                          <tr className="bg-[#f8fafc] dark:bg-slate-800/60 border-b border-[#e2e8f0] dark:border-slate-700">
+                            <th className="px-4 py-3 text-left font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300 whitespace-nowrap">Jam</th>
+                            <th className="px-3.5 py-3 text-left font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300">Produk</th>
+                            <th className="px-3.5 py-3 text-center font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300">Qty</th>
+                            <th className="px-3.5 py-3 text-right font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300 whitespace-nowrap">Total</th>
+                            <th className="px-3.5 py-3 text-center font-inter text-[11px] font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-300">Aksi</th>
+                          </tr>
+                        </thead>
+                        <tbody className="max-sm:block">
+                          {tampil.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="px-4 py-12 text-center font-inter text-sm text-gray-400 dark:text-slate-500">
+                                {stockOutSearch.trim() ? `Tidak ada data yang cocok dengan "${stockOutSearch.trim()}"` : "Belum ada data barang keluar"}
                               </td>
                             </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                          ) : (
+                            tampil.map((t) => {
+                              const product = productById.get(t.product_id);
+                              const sku = displayVariantSku(variants, product, t.product_id, t.variant_color, t.variant_size, t.sku);
+                              const colorLabel = displayVariantColor(t.variant_color, product);
+                              const dayKey = wibDayKey(t.created_date);
+                              const newDay = dayKey !== lastDay;
+                              lastDay = dayKey;
+                              const status = String(t.status || "completed");
+                              const batal = status === "return";
+                              return (
+                                <Fragment key={t.id}>
+                                  {newDay && (
+                                    <tr className="max-sm:block">
+                                      <td colSpan={5} className="max-sm:block bg-slate-50/90 dark:bg-slate-800/50 px-4 py-2 border-y border-[#e2e8f0] dark:border-slate-800">
+                                        <div className="flex items-center justify-between gap-3">
+                                          <span className="font-inter text-[12px] font-extrabold tracking-wide text-slate-700 dark:text-slate-200">{dayHeading(dayKey, wib.today)}</span>
+                                          <span className="font-inter text-[11px] font-semibold text-slate-400 dark:text-slate-500">{(stockOutDayCounts.get(dayKey) || 0).toLocaleString("id-ID")} item</span>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )}
+                                  <tr
+                                    onClick={() => setStockOutDetail({ item: t, product, sku, colorLabel })}
+                                    className={`cursor-pointer hover:bg-[#eff6ff] dark:hover:bg-slate-800/70 transition-colors border-b border-[#eef2f7] dark:border-slate-800/60 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-center max-sm:gap-x-3 max-sm:px-3.5 max-sm:py-2.5 ${batal ? "opacity-60" : ""}`}
+                                  >
+                                    <td className="px-4 py-3 align-middle font-inter text-[12px] font-semibold tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap max-sm:col-start-1 max-sm:row-start-2 max-sm:p-0 max-sm:pt-1 max-sm:text-[11px]">
+                                      {formatJamWIB(t.created_date) || "-"}
+                                    </td>
+                                    <td className="px-3.5 py-3 align-middle font-inter overflow-hidden max-sm:col-start-1 max-sm:row-start-1 max-sm:p-0">
+                                      <div className="flex min-w-0 items-center gap-2">
+                                        <span className="truncate text-[13px] font-bold leading-snug text-gray-900 dark:text-white">{product?.name || t.product_name || "-"}</span>
+                                        {status !== "completed" && (
+                                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${STOCK_OUT_STATUS_STYLE[status] || "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
+                                            {STOCK_OUT_STATUS_LABEL[status] || status}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-gray-500 dark:text-slate-400">
+                                        {t.order_id && t.order_id !== "-" ? (
+                                          <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t.order_id}</span>
+                                        ) : null}
+                                        <span className="truncate">{[t.series || product?.series, colorLabel === "-" ? "" : colorLabel, t.variant_size, t.platform].filter(Boolean).join(" · ")}</span>
+                                      </div>
+                                    </td>
+                                    <td className="px-3.5 py-3 text-center align-middle max-sm:col-start-2 max-sm:row-start-1 max-sm:p-0">
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-400 text-[12px] font-bold">
+                                        -{t.qty}
+                                      </span>
+                                    </td>
+                                    <td className="px-3.5 py-3 text-right align-middle font-inter text-[13px] leading-snug font-semibold whitespace-nowrap max-sm:col-start-2 max-sm:row-start-2 max-sm:p-0 max-sm:pt-1">
+                                      {t.is_stock_movement ? (
+                                        <span className="text-slate-500 dark:text-slate-400 text-[11px] font-bold">Stok keluar</span>
+                                      ) : product?.product_type === "free_gift" || t.is_free_gift ? (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-pink-100 dark:bg-pink-900/50 text-pink-600 dark:text-pink-400 rounded-full text-[11px] font-bold border border-pink-200 dark:border-pink-700">
+                                          <Gift size={11} /> Free Gift
+                                        </span>
+                                      ) : (
+                                        <span className={batal ? "text-slate-400 line-through dark:text-slate-500" : "text-emerald-600 dark:text-emerald-400"}>Rp {(t.total || 0).toLocaleString("id-ID")}</span>
+                                      )}
+                                    </td>
+                                    <td className="px-3.5 py-3 text-center align-middle max-sm:hidden">
+                                      <Eye size={15} className="mx-auto text-slate-400 dark:text-slate-500" />
+                                    </td>
+                                  </tr>
+                                </Fragment>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    {sisa > 0 && (
+                      <div className="flex items-center justify-center border-t border-[#e2e8f0] bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/30">
+                        <button
+                          type="button"
+                          onClick={() => setStockOutLimit((n) => n + STOCK_OUT_PAGE_SIZE)}
+                          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 font-inter text-[13px] font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        >
+                          <ChevronDown size={15} />
+                          Tampilkan {Math.min(STOCK_OUT_PAGE_SIZE, sisa).toLocaleString("id-ID")} lagi
+                          <span className="font-medium text-slate-400">(sisa {sisa.toLocaleString("id-ID")})</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               <StockMovementsPanel direction="out" />
             </motion.div>
           )}
