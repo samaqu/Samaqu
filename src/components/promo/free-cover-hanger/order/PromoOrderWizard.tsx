@@ -27,6 +27,7 @@ import {
   OPEN_ORDER_PERIOD,
   resolveAddonWeightFromCatalog,
 } from "@/lib/open-order-config";
+import { batasJumlah, stokUkuran } from "@/lib/promo/fch-stok";
 import { sumWeightGramsBySize, variantWeightMapFromRows, FALLBACK_ITEM_WEIGHT_GRAMS } from "@/lib/shipping-weight";
 import {
   buildOpenOrderProducts,
@@ -547,6 +548,15 @@ export default function PromoOrderWizard({
     const product = products.find((item) =>
       item.variants.some((variant) => variant.productId === line.productId)
     );
+    const sisa = batasJumlah(lines, { ...line, key: undefined }, stokUkuran(product, line.color, line.series, line.size));
+    // Semua stoknya sudah ada di keranjang: jangan tambah, langsung tampilkan keranjang.
+    if (sisa <= 0) {
+      setDraft(null);
+      setStep(3);
+      return;
+    }
+    const jumlah = Math.min(line.quantity, sisa);
+    line = { ...line, quantity: jumlah };
     setLines((prev) => [...prev, { ...line, key: nextKey, category: product?.category ?? null }]);
     setNextKey((key) => key + 1);
     setDraft(null);
@@ -566,7 +576,14 @@ export default function PromoOrderWizard({
   }
 
   function updateQuantity(key: number, quantity: number) {
-    setLines((prev) => prev.map((line) => (line.key === key ? { ...line, quantity } : line)));
+    setLines((prev) =>
+      prev.map((line) => {
+        if (line.key !== key) return line;
+        const product = findOpenOrderProduct(products, line.productId) ?? products.find((item) => item.variants.some((v) => v.productId === line.productId));
+        const batas = batasJumlah(prev, line, stokUkuran(product, line.color, line.series, line.size));
+        return { ...line, quantity: Math.max(1, Math.min(quantity, batas)) };
+      }),
+    );
   }
 
   function removeLine(key: number) {

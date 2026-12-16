@@ -131,12 +131,19 @@ export default function PromoStepProduct({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.productId, draft.color, series?.name]);
 
-  // Ukuran terpilih harus tetap ada di varian yang baru.
+  // Stok 0 = ukuran dimatikan (sama dengan katalog). Terisi lagi → otomatis bisa dipilih.
+  const habis = (size: string) => variant?.sizeStock?.[size] === 0;
+  const stok = variant?.sizeStock?.[draft.size];
+  const stokHabis = habis(draft.size);
+
+  // Ukuran terpilih harus ada di varian ini, dan pindah ke yang masih ada kalau habis.
   useEffect(() => {
-    if (sizes.includes(draft.size)) return;
-    onChange({ size: sizes.includes("M") ? "M" : sizes[0] ?? "" });
+    const ada = sizes.filter((size) => !habis(size));
+    if (sizes.includes(draft.size) && (!stokHabis || ada.length === 0)) return;
+    const pilihan = ada.length ? ada : sizes;
+    onChange({ size: pilihan.includes("M") ? "M" : pilihan[0] ?? "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.productId, draft.color, series?.name, sizes.join("|")]);
+  }, [draft.productId, draft.color, series?.name, draft.size, stokHabis, sizes.join("|")]);
 
   if (!product) return null;
 
@@ -154,7 +161,7 @@ export default function PromoStepProduct({
   }
 
   function handleAdd() {
-    if (priceTooLow || phase !== "live") return;
+    if (priceTooLow || stokHabis || phase !== "live") return;
     onAdd({ ...draft, price: finalPrice, series: series?.name ?? "" });
   }
 
@@ -354,7 +361,7 @@ export default function PromoStepProduct({
                   >
                     <span className="font-medium">{option.name}</span>
                     <span className="ml-1.5" style={{ color: active ? "rgba(248,245,241,.75)" : "var(--gold)" }}>
-                      mulai dari {rupiah(option.price)}
+                      {openOrderVariantFor(product, draft.color, option.name)?.stock === 0 ? "Habis" : `mulai dari ${rupiah(option.price)}`}
                     </span>
                   </button>
                 );
@@ -416,10 +423,12 @@ export default function PromoStepProduct({
                 key={size}
                 type="button"
                 onClick={() => onChange({ size })}
-                className="w-10 h-10 md:w-auto md:h-auto flex items-center justify-center md:px-4 md:py-2 rounded-sm md:rounded-lg text-[12px] md:text-[12.5px] transition"
+                disabled={habis(size)}
+                title={habis(size) ? "Stok habis" : undefined}
+                className="w-10 h-10 md:w-auto md:h-auto flex items-center justify-center md:px-4 md:py-2 rounded-sm md:rounded-lg text-[12px] md:text-[12.5px] transition disabled:cursor-not-allowed disabled:line-through disabled:opacity-35"
                 style={{
-                  background: size === draft.size ? "var(--espresso)" : "var(--cream-bright)",
-                  color: size === draft.size ? "var(--cream)" : "var(--coffee)",
+                  background: size === draft.size && !habis(size) ? "var(--espresso)" : "var(--cream-bright)",
+                  color: size === draft.size && !habis(size) ? "var(--cream)" : "var(--coffee)",
                   border: `1px solid ${size === draft.size ? "var(--espresso)" : "rgba(0,0,0,.3)"}`,
                 }}
               >
@@ -494,7 +503,8 @@ export default function PromoStepProduct({
             <button
               type="button"
               onClick={() => onChange({ quantity: draft.quantity + 1 })}
-              className="w-9 h-9 flex items-center justify-center rounded-sm transition-all duration-200 hover:scale-105"
+              disabled={typeof stok === "number" && draft.quantity >= stok}
+              className="disabled:opacity-35 disabled:cursor-not-allowed w-9 h-9 flex items-center justify-center rounded-sm transition-all duration-200 hover:scale-105"
               style={{ border: "1px solid rgba(0,0,0,.3)", color: "var(--espresso)" }}
               aria-label="Tambah jumlah"
             >
@@ -546,11 +556,11 @@ export default function PromoStepProduct({
             <button
               type="button"
               onClick={handleAdd}
-              disabled={priceTooLow}
+              disabled={priceTooLow || stokHabis}
               className="w-full flex items-center justify-center gap-2.5 py-4 rounded-sm text-[12px] tracking-[0.08em] uppercase font-ui font-semibold transition-all duration-300 hover:scale-[1.01] hover:shadow-lg disabled:opacity-40 disabled:hover:scale-100"
               style={{ background: "var(--espresso)", color: "white", boxShadow: "0 8px 28px -8px rgba(0,0,0,.35)" }}
             >
-              Tambah ke Pesanan
+              {stokHabis ? "Stok Habis" : "Tambah ke Pesanan"}
             </button>
           )}
         </div>
@@ -632,11 +642,11 @@ export default function PromoStepProduct({
           <button
             type="button"
             onClick={handleAdd}
-            disabled={priceTooLow}
+            disabled={priceTooLow || stokHabis}
             className="shrink-0 h-12 px-6 rounded-full text-[14px] font-ui font-bold transition-all duration-300 active:scale-[.98] disabled:opacity-40"
             style={{ background: "var(--espresso)", color: "white" }}
           >
-            Tambah ke Pesanan
+            {stokHabis ? "Stok Habis" : "Tambah ke Pesanan"}
           </button>
         </div>
       )}
