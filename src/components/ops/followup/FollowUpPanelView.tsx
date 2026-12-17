@@ -7,10 +7,12 @@ import * as Lucide from "lucide-react";
 import {
   AlertTriangle,
   Clock,
+  Copy,
   Heart,
   Loader2,
   MessageCircle,
   RefreshCw,
+  Save,
   Search,
   ShoppingBag,
   Sparkles,
@@ -267,181 +269,6 @@ const CHOICES = [
   { code: "stop", title: "Jangan dihubungi lagi", hint: "Customer minta berhenti dihubungi", icon: IconBan, tone: "#5b6470", bg: "#eef0f3", schedule: false },
 ] as const;
 
-function ResultSheet({ lead, onClose, onSaved }: { lead: TaskLead; onClose: () => void; onSaved: () => void }) {
-  const { toast } = useToast();
-  const [code, setCode] = useState<string>("");
-  const [preset, setPreset] = useState<PresetKey>("1");
-  const [custom, setCustom] = useState("");
-  const [reason, setReason] = useState("");
-  const [note, setNote] = useState("");
-  const [showNote, setShowNote] = useState(false);
-  const [confirmStop, setConfirmStop] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [requestId] = useState(() => `fu-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
-
-  const choice = CHOICES.find((item) => item.code === code);
-
-  async function submit() {
-    if (!choice) {
-      setError("Pilih hasilnya dulu ya.");
-      return;
-    }
-    if (choice.code === "not_interested" && !reason) {
-      setError("Pilih alasannya dulu ya.");
-      return;
-    }
-    if (choice.code === "stop" && !confirmStop) {
-      setConfirmStop(true);
-      setError("");
-      return;
-    }
-    const nextSchedule = choice.schedule ? scheduleIso(preset, custom) : null;
-    if (choice.schedule && !nextSchedule) {
-      setError("Pilih kapan dihubungi lagi.");
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      await opsFetch("/api/ops/followups", {
-        method: "POST",
-        body: JSON.stringify({
-          action: "record",
-          leadId: lead.id,
-          outcome: choice.code,
-          note: note.trim() || null,
-          nextSchedule,
-          lostReason: choice.code === "not_interested" ? reason : null,
-          requestId,
-        }),
-      });
-      toast({ title: "Hasil tersimpan", description: "Daftar tugas sudah diperbarui.", variant: "success" });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan. Coba lagi.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Sheet title="Catat hasil" subtitle={lead.kontak} onClose={() => { if (!saving) onClose(); }}>
-      <p className="mb-3 text-sm font-black text-[#2a1a22]">Bagaimana hasilnya?</p>
-      <div className="grid gap-2">
-        {CHOICES.map((item) => {
-          const Icon = item.icon;
-          const active = code === item.code;
-          return (
-            <button
-              key={item.code}
-              type="button"
-              onClick={() => { setCode(item.code); setConfirmStop(false); setError(""); }}
-              aria-pressed={active}
-              className={`flex items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition-colors ${
-                active ? "border-[#2a1a22] bg-[#faf7f8]" : "border-[#e3ebf1] bg-white hover:border-[#c9d6df]"
-              }`}
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: item.bg, color: item.tone }}>
-                <Icon size={18} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-black text-[#2a1a22]">{item.title}</span>
-                <span className="block text-[11px] font-semibold leading-snug text-[#7c93a6]">{item.hint}</span>
-              </span>
-              {active ? <IconCheckCircle size={18} className="shrink-0 text-[#2a1a22]" /> : null}
-            </button>
-          );
-        })}
-      </div>
-
-      {choice?.schedule ? (
-        <div className="mt-5">
-          <SchedulePicker preset={preset} custom={custom} onPreset={setPreset} onCustom={setCustom} />
-        </div>
-      ) : null}
-
-      {choice?.code === "not_interested" ? (
-        <div className="mt-5">
-          <p className="mb-2 text-sm font-black text-[#2a1a22]">Kenapa tidak berminat?</p>
-          <div className="flex flex-wrap gap-2">
-            {LOST_REASONS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setReason(item)}
-                aria-pressed={reason === item}
-                className={`rounded-full border-2 px-3 py-1.5 text-xs font-bold ${
-                  reason === item ? "border-[#2a1a22] bg-[#faf7f8] text-[#2a1a22]" : "border-[#e3ebf1] text-slate-600"
-                }`}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {choice?.code === "buy" ? (
-        <div className="mt-5 rounded-2xl border border-[#cfe9da] bg-[#f1faf5] p-3.5 text-xs font-semibold leading-relaxed text-[#1f6b47]">
-          Order <b>tidak dibuat otomatis</b> dari sini. Buat transaksinya di menu{" "}
-          <a href="/panel-admin/transaksi" className="font-black underline">Transaksi</a>, lalu tulis nomor ordernya di catatan.
-        </div>
-      ) : null}
-
-      {choice?.code === "stop" ? (
-        <div className={`mt-5 rounded-2xl border p-3.5 text-xs font-semibold leading-relaxed ${confirmStop ? "border-red-300 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
-          {confirmStop
-            ? "Yakin? Semua tugas follow-up untuk pelanggan ini akan dihentikan dan tidak akan dibuat lagi."
-            : `${lead.kontak} akan ditandai "jangan dihubungi lagi".`}
-        </div>
-      ) : null}
-
-      {choice ? (
-        <div className="mt-5">
-          {showNote ? (
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              rows={3}
-              placeholder="Catatan singkat, misalnya: tanya ukuran L, mau lihat warna dulu"
-              className="w-full resize-none rounded-2xl border border-[#d5e3ee] px-3 py-2.5 text-sm text-[#2a1a22] outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
-            />
-          ) : (
-            <button type="button" onClick={() => setShowNote(true)} className="text-xs font-bold text-[#2f6f9e] underline">
-              Tambah catatan (boleh dilewati)
-            </button>
-          )}
-        </div>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">{error}</p>
-      ) : null}
-
-      <div className="mt-6 grid gap-2">
-        <button
-          type="button"
-          onClick={() => void submit()}
-          disabled={saving || !choice}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#2a1a22] text-sm font-black text-white disabled:opacity-40"
-        >
-          {saving ? <Loader2 size={16} className="animate-spin" /> : null}
-          {choice?.code === "stop" && confirmStop ? "Ya, hentikan follow-up" : "Simpan hasil"}
-        </button>
-        <button
-          type="button"
-          onClick={() => { if (!saving) onClose(); }}
-          className="inline-flex h-12 items-center justify-center rounded-2xl border border-[#d5e3ee] text-sm font-black text-slate-600"
-        >
-          Batal
-        </button>
-      </div>
-    </Sheet>
-  );
-}
-
 function SnoozeSheet({ lead, onClose, onSaved }: { lead: TaskLead; onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast();
   const [preset, setPreset] = useState<PresetKey>("1");
@@ -496,100 +323,6 @@ function SnoozeSheet({ lead, onClose, onSaved }: { lead: TaskLead; onClose: () =
           Batal
         </button>
       </div>
-    </Sheet>
-  );
-}
-
-function DraftSheet({ lead, onClose, onWa }: { lead: TaskLead; onClose: () => void; onWa: (text: string) => void }) {
-  const [text, setText] = useState("");
-  const [reasons, setReasons] = useState<string[]>([]);
-  const [chatRows, setChatRows] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  async function make() {
-    setLoading(true);
-    setError("");
-    setCopied(false);
-    try {
-      const json = await opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "draft", leadId: lead.id }) });
-      setText(json.draft.text);
-      setReasons(json.draft.reasons || []);
-      setChatRows(json.draft.chatRows ?? null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal membuat draf. Coba lagi.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <Sheet title="Draf pesan" subtitle={lead.kontak} onClose={() => { if (!loading) onClose(); }}>
-      <p className="mb-3 text-xs font-semibold leading-relaxed text-[#6b7f8f]">
-        Ini contoh pesan dari AI. Baca dan sesuaikan dulu sebelum dikirim, karena kamu yang paling tahu pelanggannya.
-      </p>
-      {!text ? (
-        <button
-          type="button"
-          onClick={() => void make()}
-          disabled={loading}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#2a1a22] text-sm font-black text-white disabled:opacity-50"
-        >
-          {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} Buat draf pesan
-        </button>
-      ) : (
-        <>
-          <textarea
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            rows={6}
-            className="w-full resize-y rounded-2xl border-2 border-[#c9d6df] bg-white p-3 text-[15px] leading-relaxed text-[#2a1a22] outline-none focus-visible:border-[#4a90c2]"
-          />
-          {chatRows === 0 ? (
-            <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
-              Riwayat chat pelanggan ini tidak ditemukan, jadi draf hanya dari data lead. Cek dulu isi chatnya di WhatsApp.
-            </p>
-          ) : null}
-          {reasons.length ? (
-            <div className="mt-3 rounded-2xl bg-[#eef4f9] p-3.5">
-              <p className="text-sm font-black text-[#2a1a22]">Kenapa begini?</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs font-semibold leading-relaxed text-[#3d5566]">
-                {reasons.map((reason) => <li key={reason}>{reason}</li>)}
-              </ul>
-            </div>
-          ) : null}
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard.writeText(text);
-                setCopied(true);
-                void opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "copy_draft", leadId: lead.id }) }).catch(() => {});
-              }}
-              className="inline-flex h-11 items-center justify-center rounded-xl border-2 border-[#9db8cb] text-sm font-black text-[#25506b]"
-            >
-              {copied ? "Tersalin" : "Salin"}
-            </button>
-            <button
-              type="button"
-              onClick={() => onWa(text)}
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1fa855] text-sm font-black text-white"
-            >
-              <MessageCircle size={16} /> Chat WA
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => void make()}
-            disabled={loading}
-            className="mt-2 inline-flex h-10 w-full items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e] disabled:opacity-50"
-          >
-            {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Buat ulang draf
-          </button>
-        </>
-      )}
-      {error ? <p role="alert" className="mt-3 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">{error}</p> : null}
     </Sheet>
   );
 }
@@ -650,145 +383,197 @@ function CoachingCard() {
   );
 }
 
-function LeadCard({
-  lead,
-  onWa,
-  onResult,
-  onSnooze,
-  onDraft,
-}: {
-  lead: TaskLead;
-  onWa: () => void;
-  onResult: () => void;
-  onSnooze: () => void;
-  onDraft: () => void;
-}) {
-  const info = [lead.produk || "Produk belum dicatat", lead.sumber, `PIC ${lead.pic || "-"}`].filter(Boolean).join(" · ");
-  return (
-    <div className="rounded-2xl border border-[#e3ebf1] bg-white p-3.5 shadow-sm">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-base font-black tracking-tight text-[#2a1a22]">{lead.kontak}</p>
-        <StatusChip lead={lead} />
-      </div>
-      <p className="mt-1 truncate text-[11px] font-semibold text-[#7c93a6]">{info}</p>
-      <p className="mt-0.5 text-[11px] font-semibold text-[#9aacb8]">
-        {lead.lastContactAt ? `Terakhir dihubungi ${agoText(lead.lastContactAt, "")}` : "Belum pernah dihubungi"}
-      </p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={onWa}
-          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1fa855] text-sm font-black text-white active:scale-[.99]"
-        >
-          <MessageCircle size={16} /> Chat WA
-        </button>
-        <button
-          type="button"
-          onClick={onResult}
-          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#2a1a22] text-sm font-black text-white active:scale-[.99]"
-        >
-          <IconCheckCircle size={16} /> Catat hasil
-        </button>
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <button type="button" onClick={onDraft} className="inline-flex h-9 items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e]">
-          <Sparkles size={14} /> Draf pesan
-        </button>
-        <button type="button" onClick={onSnooze} className="inline-flex h-9 items-center justify-center gap-1.5 text-xs font-black text-[#2f6f9e]">
-          <IconCalendarClock size={14} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
-        </button>
-      </div>
-    </div>
-  );
-}
+const FIELD = "h-10 rounded-xl border-2 bg-white px-3 text-[13px] font-semibold outline-none focus-visible:border-[#3b87b8]";
+const BTN = "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Desktop: satu baris per lead supaya banyak yang terlihat sekaligus. Di HP dipakai kartu ringkas (LeadCard). */
-function LeadTable({
-  leads,
-  onWa,
-  onResult,
-  onSnooze,
-  onDraft,
-}: {
-  leads: TaskLead[];
-  onWa: (lead: TaskLead) => void;
-  onResult: (lead: TaskLead) => void;
-  onSnooze: (lead: TaskLead) => void;
-  onDraft: (lead: TaskLead) => void;
-}) {
+/**
+ * Satu kartu per lead, semuanya di tempat (meniru kartu Follow-up Agent di AI Performance): info lead di kiri; di kanan
+ * draf pesan, tombol (Siapkan draf, Salin, Buka WA, Tunda) dan "Hasil follow-up" langsung di kartu, termasuk
+ * "Sudah closing" (nomor order atau nominal). Aturan status dan izin tetap dari server (`/api/ops/followups` dan
+ * `/api/ops/leads`): lead milik admin lain ditolak server, pesannya ditampilkan di kartu.
+ */
+function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa: (text?: string) => void; onSnooze: () => void; onSaved: () => void }) {
+  const { toast } = useToast();
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [reason, setReason] = useState<string>(LOST_REASONS[0]);
+  const [orderNo, setOrderNo] = useState("");
+  const [nominal, setNominal] = useState("");
+  const [preset, setPreset] = useState<PresetKey>("1");
+  const [custom, setCustom] = useState("");
+  const [confirmStop, setConfirmStop] = useState(false);
+  const [requestId] = useState(() => `fu-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+  const choice = CHOICES.find((item) => item.code === outcome);
+  const info = [lead.sumber, `PIC ${lead.pic || "-"}`].filter(Boolean).join(" · ");
+  const wa = waLink(lead.kontak);
+
+  async function run(label: string, fn: () => Promise<void>) {
+    setBusy(label);
+    setMsg("");
+    try {
+      await fn();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Gagal. Coba lagi.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const makeDraft = () =>
+    run("draf", async () => {
+      const json = await opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "draft", leadId: lead.id }) });
+      setDraft(json.draft.text);
+    });
+
+  const copyDraft = () => {
+    void navigator.clipboard.writeText(draft);
+    void opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "copy_draft", leadId: lead.id }) }).catch(() => {});
+  };
+
+  const save = () =>
+    run("simpan", async () => {
+      if (!outcome) throw new Error("Pilih hasilnya dulu ya.");
+      if (outcome === "closing") {
+        // Closing di luar WA (mis. IG) tidak tertaut lewat nomor HP. Dengan nomor order: lead ditautkan ke order (nominal =
+        // harga produk order). Tanpa nomor order: status Closing + nominal ketikan. Keduanya menutup follow-up.
+        const digits = nominal.replace(/\D/g, "");
+        if (!orderNo.trim() && !digits) throw new Error("Isi nomor order, atau nominal kalau ordernya belum ada.");
+        if (orderNo.trim()) {
+          await opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "link_order", leadId: lead.id, orderNumber: orderNo.trim() }) });
+        } else {
+          await opsFetch("/api/ops/leads", { method: "PATCH", body: JSON.stringify({ id: lead.id, status: "closing", nominal: Number(digits) || 0 }) });
+        }
+        toast({ title: "Closing tersimpan", description: "Lead ditandai closing dan follow-up ditutup.", variant: "success" });
+        onSaved();
+        return;
+      }
+      if (!choice) throw new Error("Pilih hasilnya dulu ya.");
+      if (choice.code === "not_interested" && !reason) throw new Error("Pilih alasannya dulu ya.");
+      if (choice.code === "stop" && !confirmStop) {
+        setConfirmStop(true);
+        throw new Error("Yakin pelanggan ini tidak mau dihubungi lagi? Klik Simpan hasil sekali lagi untuk memastikan.");
+      }
+      const nextSchedule = choice.schedule ? scheduleIso(preset, custom) : null;
+      if (choice.schedule && !nextSchedule) throw new Error("Pilih kapan dihubungi lagi.");
+      await opsFetch("/api/ops/followups", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "record",
+          leadId: lead.id,
+          outcome: choice.code,
+          note: null,
+          nextSchedule,
+          lostReason: choice.code === "not_interested" ? reason : null,
+          requestId,
+        }),
+      });
+      toast({ title: "Hasil tersimpan", description: "Daftar tugas sudah diperbarui.", variant: "success" });
+      onSaved();
+    });
+
   return (
-    <div className="hidden overflow-x-auto rounded-2xl border border-[#e3ebf1] bg-white shadow-sm md:block">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-[#f5f8fa]">
-          <tr className="text-[10px] font-bold uppercase tracking-wider text-[#7c93a6]">
-            <th className="px-4 py-3">Pelanggan</th>
-            <th className="hidden px-3 py-3 2xl:table-cell">Asal</th>
-            <th className="hidden px-3 py-3 2xl:table-cell">PIC</th>
-            <th className="px-3 py-3">Status</th>
-            <th className="hidden px-3 py-3 2xl:table-cell">Terakhir dihubungi</th>
-            <th className="px-4 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[#eef2f5]">
-          {leads.map((lead) => (
-            <tr key={lead.id} className="hover:bg-[#fafcfd]">
-              <td className="px-4 py-2.5">
-                <p className="font-black tracking-tight text-[#2a1a22]">{lead.kontak}</p>
-                <p className="max-w-[260px] truncate text-[11px] font-semibold text-[#7c93a6] 2xl:max-w-[320px]">
-                  {lead.produk || "Produk belum dicatat"}
-                  <span className="2xl:hidden"> · {lead.sumber || "-"} · PIC {lead.pic || "-"}</span>
-                </p>
-              </td>
-              <td className="hidden px-3 py-2.5 2xl:table-cell">
-                {lead.sumber ? (
-                  <span className="rounded-full bg-[#e8f3fb] px-2.5 py-1 text-[11px] font-bold text-[#2f6f9e]">{lead.sumber}</span>
-                ) : (
-                  <span className="text-[#9aacb8]">-</span>
-                )}
-              </td>
-              <td className="hidden px-3 py-2.5 2xl:table-cell">
-                <span className="rounded-full bg-[#f3eef9] px-2.5 py-1 text-[11px] font-bold text-[#7a4a8a]">{lead.pic || "-"}</span>
-              </td>
-              <td className="px-3 py-2.5"><StatusChip lead={lead} /></td>
-              <td className="hidden px-3 py-2.5 text-xs font-semibold text-[#7c93a6] 2xl:table-cell">
-                {lead.lastContactAt ? agoText(lead.lastContactAt, "") : "Belum pernah"}
-              </td>
-              <td className="whitespace-nowrap px-4 py-2.5">
-                <div className="flex justify-end gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onWa(lead)}
-                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1fa855] px-3 text-xs font-black text-white hover:brightness-95"
-                  >
-                    <MessageCircle size={14} /> Chat WA
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDraft(lead)}
-                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-black text-[#2f6f9e] hover:bg-[#f5f8fa]"
-                  >
-                    <Sparkles size={14} /> Draf
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onResult(lead)}
-                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2a1a22] px-3 text-xs font-black text-white hover:brightness-125"
-                  >
-                    <IconCheckCircle size={14} /> Catat hasil
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSnooze(lead)}
-                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#d5e3ee] bg-white px-3 text-xs font-black text-[#2f6f9e] hover:bg-[#f5f8fa]"
-                  >
-                    <IconCalendarClock size={14} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="grid shrink-0 overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3" }}>
+      <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "#e3ebf1", background: "#f6f9fc" }}>
+        <div><StatusChip lead={lead} /></div>
+        <p className="break-all text-lg font-black leading-tight" style={{ color: "#16293a" }}>{lead.kontak}</p>
+        <p className="text-sm font-semibold" style={{ color: "#3d5566" }}>{lead.produk || "Produk belum dicatat"}</p>
+        <p className="text-xs font-semibold" style={{ color: "#5b7080" }}>{info}</p>
+        <p className="flex items-center gap-1.5 text-xs" style={{ color: "#5b7080" }}>
+          <Clock size={13} /> {lead.lastContactAt ? `Terakhir dihubungi ${agoText(lead.lastContactAt, "")}` : "Belum pernah dihubungi"}
+        </p>
+        {lead.note ? <p className="line-clamp-2 text-xs" style={{ color: "#5b7080" }}>{lead.note}</p> : null}
+      </div>
+
+      <div className="flex flex-col gap-3 p-4">
+        <textarea
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          rows={3}
+          placeholder="Belum ada draf pesan. Klik “Siapkan draf” dan AI akan menuliskannya, lalu baca dan sesuaikan dulu."
+          className="w-full resize-y rounded-xl border-2 bg-white p-3 text-[15px] leading-relaxed outline-none placeholder:text-slate-400 focus-visible:border-[#3b87b8]"
+          style={{ borderColor: draft ? "#9db8cb" : "#d5e3ee", color: "#16293a" }}
+        />
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void makeDraft()} disabled={!!busy} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
+            {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
+          </button>
+          <button type="button" disabled={!draft.trim()} onClick={copyDraft} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
+            <Copy size={15} /> Salin
+          </button>
+          <button type="button" disabled={!wa || !!busy} onClick={() => onWa(draft.trim() || undefined)} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#1f8a58" }}>
+            <MessageCircle size={15} /> Buka WA
+          </button>
+          <button type="button" onClick={onSnooze} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
+            <IconCalendarClock size={15} /> {lead.nextFollowupAt ? "Tunda" : "Jadwalkan"}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-xl p-3" style={{ background: "#eef4f9" }}>
+          <span className="text-xs font-black" style={{ color: "#3d5566" }}>Hasil follow-up</span>
+          <select
+            value={outcome}
+            onChange={(event) => { setOutcome(event.target.value); setConfirmStop(false); setMsg(""); }}
+            className={`${FIELD} min-w-[190px]`}
+            style={{ borderColor: "#9db8cb", color: "#16293a" }}
+          >
+            <option value="">Pilih hasil…</option>
+            <option value="closing">Sudah closing</option>
+            {CHOICES.map((item) => <option key={item.code} value={item.code}>{item.title}</option>)}
+          </select>
+
+          {outcome === "closing" ? (
+            <>
+              <input
+                value={orderNo}
+                onChange={(event) => setOrderNo(event.target.value)}
+                placeholder="Nomor order, mis. OPS-20261129-393"
+                className={`${FIELD} w-[250px]`}
+                style={{ borderColor: "#9db8cb", color: "#16293a" }}
+              />
+              {!orderNo.trim() ? (
+                <input
+                  inputMode="numeric"
+                  value={nominal}
+                  onChange={(event) => setNominal(event.target.value)}
+                  placeholder="atau Nominal (kalau order belum ada)"
+                  className={`${FIELD} w-[250px]`}
+                  style={{ borderColor: "#9db8cb", color: "#16293a" }}
+                />
+              ) : (
+                <span className="w-full text-xs font-semibold" style={{ color: "#3d5566" }}>
+                  Nominal diambil dari order (harga produk tanpa ongkir), dan lead tertaut ke order itu.
+                </span>
+              )}
+            </>
+          ) : null}
+
+          {outcome === "not_interested" ? (
+            <select value={reason} onChange={(event) => setReason(event.target.value)} className={FIELD} style={{ borderColor: "#9db8cb", color: "#16293a" }}>
+              {LOST_REASONS.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          ) : null}
+
+          {choice?.schedule ? (
+            <>
+              <select value={preset} onChange={(event) => setPreset(event.target.value as PresetKey)} className={FIELD} style={{ borderColor: "#9db8cb", color: "#16293a" }}>
+                {PRESETS.map((item) => <option key={item.key} value={item.key}>Hubungi lagi: {item.label.toLowerCase()}</option>)}
+                <option value="custom">Hubungi lagi: pilih tanggal</option>
+              </select>
+              {preset === "custom" ? (
+                <input type="datetime-local" value={custom} onChange={(event) => setCustom(event.target.value)} className={FIELD} style={{ borderColor: "#9db8cb", color: "#16293a" }} />
+              ) : null}
+            </>
+          ) : null}
+
+          <button type="button" disabled={!outcome || !!busy} onClick={() => void save()} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
+            {busy === "simpan" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan hasil
+          </button>
+          {msg ? <span role="alert" className="w-full text-sm font-semibold" style={{ color: "#a52a1f" }}>{msg}</span> : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -803,9 +588,7 @@ export default function FollowUpPanelView() {
   const [sumber, setSumber] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [autoPicked, setAutoPicked] = useState(false);
-  const [resultLead, setResultLead] = useState<TaskLead | null>(null);
   const [snoozeLead, setSnoozeLead] = useState<TaskLead | null>(null);
-  const [draftLead, setDraftLead] = useState<TaskLead | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search.trim()), 300);
@@ -1037,25 +820,17 @@ export default function FollowUpPanelView() {
           {view === "overdue" && stats.overdue > items.length ? (
             <p className="text-xs font-semibold text-[#7c93a6]">Menampilkan {nfmt(items.length)} dari {nfmt(stats.overdue)} tugas.</p>
           ) : null}
-          <div className="grid gap-2.5 md:hidden">
+          <div className="flex flex-col gap-3">
             {visible.map((lead) => (
-              <LeadCard
+              <LeadWorkCard
                 key={lead.id}
                 lead={lead}
-                onWa={() => void openWa(lead)}
-                onResult={() => setResultLead(lead)}
+                onWa={(text) => void openWa(lead, text)}
                 onSnooze={() => setSnoozeLead(lead)}
-                onDraft={() => setDraftLead(lead)}
+                onSaved={refresh}
               />
             ))}
           </div>
-          <LeadTable
-            leads={visible}
-            onWa={(lead) => void openWa(lead)}
-            onResult={setResultLead}
-            onSnooze={setSnoozeLead}
-            onDraft={setDraftLead}
-          />
           {items.length > shown ? (
             <button
               type="button"
@@ -1068,17 +843,6 @@ export default function FollowUpPanelView() {
         </>
       )}
 
-      {resultLead ? (
-        <ResultSheet key={resultLead.id} lead={resultLead} onClose={() => setResultLead(null)} onSaved={refresh} />
-      ) : null}
-      {draftLead ? (
-        <DraftSheet
-          key={draftLead.id}
-          lead={draftLead}
-          onClose={() => setDraftLead(null)}
-          onWa={(text) => { void openWa(draftLead, text); }}
-        />
-      ) : null}
       {snoozeLead ? (
         <SnoozeSheet key={snoozeLead.id} lead={snoozeLead} onClose={() => setSnoozeLead(null)} onSaved={refresh} />
       ) : null}
