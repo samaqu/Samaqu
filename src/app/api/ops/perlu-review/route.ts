@@ -1,3 +1,4 @@
+import { terapkanKontak } from "@/lib/draft-kontak";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, opsActorEmail, unauthorized } from "@/lib/ops-auth";
@@ -611,10 +612,13 @@ export async function POST(req: NextRequest) {
       (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0),
       0,
     );
+    // Nama dan HP penerima boleh diedit (mis. customer minta kurir menghubungi nomor lain).
+    // Closing tetap tersambung lewat id pesan bukti, bukan nomor ini.
+    const kontak = terapkanKontak(draft, payload);
+    if ("error" in kontak) return bad(kontak.error);
     const nextPayload = {
       ...payload,
-      customer_name: draft.customer_name,
-      customer_whatsapp: draft.customer_whatsapp,
+      ...kontak.payload,
       shipping: {
         address: String(shipping.address).trim(),
         province: String(shipping.province).trim(),
@@ -631,7 +635,12 @@ export async function POST(req: NextRequest) {
     const checked = await guardFreeCoverStock(admin, nextPayload);
     const { data, error } = await admin
       .from("order_drafts")
-      .update({ payload: applyCoverDiscount(checked), updated_at: new Date().toISOString() })
+      .update({
+        payload: applyCoverDiscount(checked),
+        customer_name: kontak.nama,
+        customer_whatsapp: kontak.hp,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", id)
       .eq("status", "pending")
       .select()

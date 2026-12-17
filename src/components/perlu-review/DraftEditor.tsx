@@ -112,6 +112,8 @@ export default function DraftEditor({
     province: String(initialShipping.province || ""),
     postal_code: String(initialShipping.postal_code || ""),
   });
+  const [nama, setNama] = useState(String(draft.customer_name || ""));
+  const [hp, setHp] = useState(String(draft.customer_whatsapp || ""));
   const [items, setItems] = useState<Item[]>(
     (Array.isArray(draft.payload?.items) ? draft.payload.items : []).map((item: any) => ({
       product_id: String(item.product_id || ""),
@@ -336,7 +338,7 @@ export default function DraftEditor({
         body: JSON.stringify({
           action: "draft_update",
           id: draft.id,
-          payload: { ...draft.payload, shipping, items, discount },
+          payload: { ...draft.payload, customer_name: nama, customer_whatsapp: hp, shipping, items, discount },
         }),
       });
       const json = await res.json().catch(() => null);
@@ -377,16 +379,21 @@ export default function DraftEditor({
             <span>Boleh ubah alamat, ukuran, atau tambah produk. Total pesanan ikut menyesuaikan.</span>
           </div>
 
-          <div className="mt-4 flex items-center gap-3 rounded-2xl border px-4 py-3" style={{ borderColor: "#e3ebf1" }}>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-black" style={{ background: "#fdf0f4", color: "#2a1a22" }}>
-              {(draft.customer_name || "C").slice(0, 1).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-black" style={{ color: "#2a1a22" }}>{draft.customer_name || "Customer"}</p>
-              <p className="mt-0.5 truncate text-xs font-medium" style={{ color: "#8a7d83" }}>
-                {phone(draft.customer_whatsapp)} · {shipping.city || "-"}
+          <div className="mt-4 rounded-2xl border px-4 py-3" style={{ borderColor: "#e3ebf1" }}>
+            <p className="text-[10px] font-black uppercase tracking-wider" style={{ color: "#8a7d83" }}>Penerima · bisa diubah</p>
+            <label className="mt-2 block text-[11px] font-bold" style={{ color: "#5b4b52" }}>
+              Nama penerima
+              <input value={nama} onChange={(e) => setNama(e.target.value)} maxLength={80} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm font-semibold outline-none" style={{ borderColor: "#e3ebf1", color: "#2a1a22" }} />
+            </label>
+            <label className="mt-2 block text-[11px] font-bold" style={{ color: "#5b4b52" }}>
+              No. HP penerima (yang dihubungi kurir)
+              <input value={hp} onChange={(e) => setHp(e.target.value)} inputMode="tel" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm font-semibold outline-none" style={{ borderColor: "#e3ebf1", color: "#2a1a22" }} />
+            </label>
+            {phone(hp) !== phone(draft.customer_whatsapp) && (
+              <p className="mt-2 text-[11px] font-medium" style={{ color: "#856404" }}>
+                Chat dari {phone(draft.customer_whatsapp)} tetap tercatat di catatan pesanan.
               </p>
-            </div>
+            )}
           </div>
 
           <div className="mt-4 rounded-2xl border px-4 py-3" style={{ borderColor: "#e3ebf1" }}>
