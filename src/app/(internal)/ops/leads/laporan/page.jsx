@@ -37,7 +37,6 @@ import {
   AlertTriangle,
   Bot,
   Users,
-  Trophy,
   Handshake,
   UserCog,
 } from "lucide-react";
@@ -1065,111 +1064,80 @@ function buildAgentAdminHelper(totals, ai, leadList) {
   return { agent, admins, helper };
 }
 
-/** Kotak kecil di bawah kartu: label di atas, nilai di bawah. */
-function Tile({ label, value, hint }) {
+/** Satu stat di baris kelompok: label kecil di atas, nilai besar, keterangan kecil di bawah. */
+function RowStat({ label, value, sub, hint, big = false, strong = false }) {
   return (
-    /* Ukuran huruf mengikuti LEBAR KARTU (container query, kartu = container), jadi nilai tidak keluar kotak
-       di kartu sempit dan tetap terbaca di kartu lebar. */
-    <div style={{ minWidth: 0, background: "#F6F7F9", borderRadius: 12, padding: "9px clamp(8px, 3cqw, 12px)" }} title={hint}>
-      <p style={{ margin: 0, fontSize: "clamp(9px, 2.3cqw, 10.5px)", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: COLORS.faint, whiteSpace: "nowrap" }}>{label}</p>
-      <p className="tabular-nums" style={{ margin: "3px 0 0", fontSize: "clamp(12px, 3.8cqw, 15px)", fontWeight: 800, color: COLORS.ink, whiteSpace: "nowrap" }}>{value}</p>
+    <div className="lp-stat" title={hint}>
+      <p className="lp-stat-label">{label}</p>
+      <p className={`lp-stat-value tabular-nums${big ? " big" : ""}`} style={strong ? { color: COLORS.ink } : undefined}>{value}</p>
+      {sub ? <p className="lp-stat-sub tabular-nums">{sub}</p> : null}
     </div>
   );
 }
 
 /**
- * Kartu satu kelompok (ringkas), susunan SAMA untuk semua: ikon + nama + persen porsi closing, blok warna (closing dan
- * nominal PENUH, tidak disingkat), batang share nominal, lalu tiga kotak (leads, konversi, rata-rata). `noLeads` =
- * kelompok sisa: ketiga kotak tampil "—" dengan penjelasan di tooltip.
+ * Satu baris lebar per kelompok (Agent, tiap admin, Dibantu Surya): ikon + nama + keterangan penuh di kiri, lalu
+ * Closing, Nominal, Leads, Konversi, Rata-rata. Tiap angka punya label sendiri, jadi tetap terbaca saat baris
+ * melipat di layar sempit. `noLeads` = kelompok sisa: leads, konversi, dan rata-rata tampil "—" (alasan di tooltip).
  */
-function GroupCard({ title, caption, color, icon, data, shareClosing, shareNominal, heroLabel = "Closing", noLeads = false }) {
+function GroupRow({ title, caption, color, icon, data, shareClosing, shareNominal, heroLabel = "Closing", noLeads = false }) {
   const noLeadsHint = "Tidak ditampilkan: angka sisa tidak punya pembagi lead yang adil.";
   return (
-    <div
-      style={{
-        border: `1px solid ${COLORS.border}`,
-        borderRadius: 18,
-        padding: 16,
-        minWidth: 0,
-        background: "#FFFFFF",
-        boxShadow: "0 1px 2px rgba(16,24,40,0.04), 0 6px 18px rgba(16,24,40,0.04)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-        containerType: "inline-size",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <span
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              background: color,
-              backgroundImage: `linear-gradient(135deg, ${color}, ${shade(color, 28)})`,
-              color: "#FFFFFF",
-              display: "grid",
-              placeItems: "center",
-              flexShrink: 0,
-              boxShadow: `0 4px 10px ${tint(color, 30)}`,
-            }}
-          >
-            {icon}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, fontSize: 15, fontWeight: 800, color: COLORS.ink, lineHeight: 1.2, letterSpacing: "-0.01em" }}>{title}</p>
-            <p style={{ margin: "2px 0 0", fontSize: 12, color: COLORS.muted, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{caption}</p>
-          </div>
-        </div>
+    <div className="lp-row" style={{ "--c": color }}>
+      <div className="lp-row-id">
         <span
-          className="tabular-nums"
-          title="Porsi dari total closing bulan ini"
-          style={{ flexShrink: 0, fontSize: 12.5, fontWeight: 800, color: shade(color, 30), background: tint(color, 14), borderRadius: 999, padding: "5px 11px", whiteSpace: "nowrap" }}
+          className="lp-row-icon"
+          style={{
+            background: color,
+            backgroundImage: `linear-gradient(135deg, ${color}, ${shade(color, 28)})`,
+            boxShadow: `0 4px 10px ${tint(color, 30)}`,
+          }}
         >
-          {pct(shareClosing)}
+          {icon}
         </span>
-      </div>
-
-      <div
-        style={{
-          position: "relative",
-          borderRadius: 14,
-          padding: "12px 16px 14px",
-          color: "#FFFFFF",
-          background: color,
-          backgroundImage: `linear-gradient(135deg, ${color} 0%, ${shade(color, 34)} 100%)`,
-          overflow: "hidden",
-        }}
-      >
-        <Trophy size={24} strokeWidth={1.6} aria-hidden="true" style={{ position: "absolute", top: 12, right: 14, opacity: 0.85 }} />
-        <p style={{ margin: 0, fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", opacity: 0.92 }}>{heroLabel}</p>
-        <p className="tabular-nums" style={{ margin: "4px 0 0", fontSize: 38, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.03em" }}>{nfmt(data.closing)}</p>
-        <p className="tabular-nums" style={{ margin: "6px 0 0", fontSize: 17, fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap" }}>{rp(data.nominal)}</p>
-      </div>
-
-      <div>
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: COLORS.muted }}>Share nominal</span>
-          <span className="tabular-nums" style={{ fontSize: 13, fontWeight: 800, color: shade(color, 18) }}>{pct(shareNominal)}</span>
-        </div>
-        <div style={{ height: 8, borderRadius: 999, background: "#EEF0F3", overflow: "hidden" }} aria-hidden="true">
-          <div
-            style={{
-              height: "100%",
-              width: `${Math.max(0, Math.min(100, shareNominal))}%`,
-              borderRadius: 999,
-              background: color,
-              backgroundImage: `linear-gradient(90deg, ${color}, ${shade(color, 18)})`,
-            }}
-          />
+        <div style={{ minWidth: 0 }}>
+          <p className="lp-row-title">{title}</p>
+          <p className="lp-row-caption">{caption}</p>
         </div>
       </div>
+      <RowStat label={heroLabel} value={nfmt(data.closing)} sub={`${pct(shareClosing)} dari total`} big strong />
+      <RowStat label="Nominal" value={rp(data.nominal)} sub={`${pct(shareNominal)} dari total`} big strong />
+      <RowStat label="Leads" value={noLeads ? "—" : nfmt(data.leads)} hint={noLeads ? noLeadsHint : undefined} />
+      <RowStat label="Konversi" value={noLeads ? "—" : pct(convOf(data))} hint={noLeads ? noLeadsHint : "Closing dibagi leads"} />
+      <RowStat label="Rata-rata" value={noLeads ? "—" : data.closing ? rp(avgOf(data)) : "—"} hint={noLeads ? noLeadsHint : "Nominal dibagi jumlah closing"} />
+    </div>
+  );
+}
 
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(78px, 1fr))" }}>
-        <Tile label="Leads" value={noLeads ? "—" : nfmt(data.leads)} hint={noLeads ? noLeadsHint : undefined} />
-        <Tile label="Konversi" value={noLeads ? "—" : pct(convOf(data))} hint={noLeads ? noLeadsHint : undefined} />
-        <Tile label="Rata-rata" value={noLeads ? "—" : data.closing ? rp(avgOf(data)) : "—"} hint={noLeads ? noLeadsHint : "Nominal dibagi jumlah closing"} />
+/** Bar bertumpuk: porsi nominal tiap kelompok dalam satu garis, plus legenda. */
+function ShareBar({ items, totalNominal }) {
+  return (
+    <div className="lp-share">
+      <div className="lp-share-head">
+        <span>Porsi nominal bulan ini</span>
+        <span className="tabular-nums">{rp(totalNominal)}</span>
+      </div>
+      <div className="lp-share-bar" role="img" aria-label="Porsi nominal per kelompok">
+        {totalNominal > 0 ? (
+          items.map((it) => (
+            <span
+              key={it.name}
+              title={`${it.name}: ${rp(it.nominal)} (${pct(it.share)})`}
+              style={{ flexGrow: Math.max(it.nominal, 0), flexBasis: 0, minWidth: it.nominal > 0 ? 6 : 0, background: it.color, backgroundImage: `linear-gradient(90deg, ${it.color}, ${shade(it.color, 18)})` }}
+            />
+          ))
+        ) : (
+          <span style={{ flex: 1, background: "#EEF0F3" }} />
+        )}
+      </div>
+      <div className="lp-share-legend">
+        {items.map((it) => (
+          <span key={it.name} className="lp-share-item">
+            <i style={{ background: it.color }} />
+            {it.name}
+            <b className="tabular-nums">{pct(it.share)}</b>
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -1180,42 +1148,48 @@ function AgentAdminHelperSection({ data }) {
   const totalClosing = agent.closing + admins.reduce((s, a) => s + a.closing, 0) + helper.closing;
   const totalNominal = agent.nominal + admins.reduce((s, a) => s + a.nominal, 0) + helper.nominal;
   const share = (value, total) => (total > 0 ? (value / total) * 100 : 0);
-  /** Jumlah kartu = jumlah kelompok (Agent + admin + Dibantu Surya): semuanya satu baris, sidebar buka atau tutup. */
-  const groupCount = 2 + admins.length;
+  const helperTitle = `Dibantu ${HELPER_NAME}`;
+  const barItems = [
+    { name: "Agent", color: AGENT_COLOR, nominal: agent.nominal, share: share(agent.nominal, totalNominal) },
+    ...admins.map((a) => ({ name: a.name, color: a.color, nominal: a.nominal, share: share(a.nominal, totalNominal) })),
+    { name: helperTitle, color: HELPER_COLOR, nominal: helper.nominal, share: share(helper.nominal, totalNominal) },
+  ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div className={`lp-groups${groupCount > 4 ? " wrap" : ""}`} style={{ "--cols": groupCount }}>
-        <GroupCard
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <ShareBar items={barItems} totalNominal={totalNominal} />
+
+      <div className="lp-rows">
+        <GroupRow
           title="Agent"
           caption="AI agent WhatsApp"
           color={AGENT_COLOR}
-          icon={<Bot size={26} />}
+          icon={<Bot size={24} />}
           data={agent}
           shareClosing={share(agent.closing, totalClosing)}
           shareNominal={share(agent.nominal, totalNominal)}
         />
         {admins.map((a) => (
-          <GroupCard
+          <GroupRow
             key={a.name}
             title={a.name}
             caption="Admin · lead ber-PIC"
             color={a.color}
-            icon={<UserCog size={26} />}
+            icon={<UserCog size={24} />}
             data={a}
             shareClosing={share(a.closing, totalClosing)}
             shareNominal={share(a.nominal, totalNominal)}
           />
         ))}
-        <GroupCard
-          title={`Dibantu ${HELPER_NAME}`}
-          caption="Sisa closing manual"
+        <GroupRow
+          title={helperTitle}
+          caption="Sisa closing yang dibantu manual"
           color={HELPER_COLOR}
-          icon={<Handshake size={26} />}
+          icon={<Handshake size={24} />}
           data={helper}
           shareClosing={share(helper.closing, totalClosing)}
           shareNominal={share(helper.nominal, totalNominal)}
-          heroLabel="Closing · angka sisa"
+          heroLabel="Closing (sisa)"
           noLeads
         />
       </div>
@@ -1224,8 +1198,7 @@ function AgentAdminHelperSection({ data }) {
         <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 800, color: COLORS.ink }}>Cara membaca angka ini</summary>
         <ul style={{ margin: "10px 0 0", paddingLeft: 18, display: "grid", gap: 6, fontSize: 12.5, color: COLORS.muted, lineHeight: 1.5 }}>
           <li>
-            Persen di pojok kartu = porsi dari total closing ({nfmt(totalClosing)} closing, {rp(totalNominal)}). &quot;Share nominal&quot; = porsi dari total nominal.
-            Ketiga kartu selalu menjumlah ke total halaman.
+            Persen kecil di tiap baris = porsi dari total closing / nominal ({nfmt(totalClosing)} closing, {rp(totalNominal)}). Semua baris selalu menjumlah ke total halaman.
           </li>
           <li>
             <b style={{ color: COLORS.ink }}>Agent</b>: sama dengan AI Performance Center. &quot;Leads&quot; = lead yang nomornya ada di percakapan WhatsApp
@@ -1799,11 +1772,37 @@ export default function LaporanLeads() {
         @media (max-width: 640px) {
           .lp-page { padding: 14px !important; }
         }
-        /* Kartu Agent / admin / Dibantu Surya: satu baris dengan kolom sama lebar; 1 kolom di layar sempit. */
-        .lp-page .lp-groups { display: grid; gap: 16px; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
-        .lp-page .lp-groups.wrap { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-        @media (max-width: 820px) {
-          .lp-page .lp-groups, .lp-page .lp-groups.wrap { grid-template-columns: minmax(0, 1fr); }
+        /* Agent / admin / Dibantu Surya: bar porsi + satu baris lebar per kelompok; melipat di layar sempit. */
+        .lp-page .lp-share-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7280; }
+        .lp-page .lp-share-head span:last-child { font-size: 13px; letter-spacing: 0; color: #111827; font-weight: 800; }
+        .lp-page .lp-share-bar { display: flex; gap: 3px; height: 16px; border-radius: 999px; overflow: hidden; }
+        .lp-page .lp-share-bar > span { border-radius: 999px; }
+        .lp-page .lp-share-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12.5px; color: #4B5563; }
+        .lp-page .lp-share-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+        .lp-page .lp-share-item i { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+        .lp-page .lp-share-item b { color: #111827; font-weight: 800; }
+        .lp-page .lp-rows { display: grid; gap: 12px; }
+        .lp-page .lp-row { display: grid; align-items: center; gap: 14px 20px; padding: 16px 22px; border: 1px solid #E5E7EB; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 6px 18px rgba(16,24,40,0.04); position: relative; overflow: hidden; grid-template-columns: minmax(210px, 1.5fr) minmax(100px, 0.9fr) minmax(150px, 1.4fr) repeat(3, minmax(88px, 1fr)); }
+        .lp-page .lp-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); }
+        .lp-page .lp-row-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        .lp-page .lp-row-icon { width: 46px; height: 46px; border-radius: 14px; color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+        .lp-page .lp-row-title { margin: 0; font-size: 16px; font-weight: 800; color: #111827; line-height: 1.2; letter-spacing: -0.01em; }
+        .lp-page .lp-row-caption { margin: 3px 0 0; font-size: 12.5px; color: #6B7280; line-height: 1.35; }
+        .lp-page .lp-stat { min-width: 0; }
+        .lp-page .lp-stat-label { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #9CA3AF; white-space: nowrap; }
+        .lp-page .lp-stat-value { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: #374151; white-space: nowrap; letter-spacing: -0.01em; }
+        .lp-page .lp-stat-value.big { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+        .lp-page .lp-stat-sub { margin: 3px 0 0; font-size: 12px; color: #6B7280; white-space: nowrap; }
+        @media (max-width: 1180px) {
+          .lp-page .lp-row { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); }
+          .lp-page .lp-row-id { grid-column: 1 / -1; }
+        }
+        @media (max-width: 640px) {
+          /* HP: Closing (1 kolom) + Nominal (2 kolom) di baris pertama, tiga angka kecil di baris kedua. */
+          .lp-page .lp-row { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 14px 14px 20px; gap: 12px; }
+          .lp-page .lp-row > .lp-stat:nth-child(3) { grid-column: span 2; }
+          .lp-page .lp-stat-value.big { font-size: 21px; }
+          .lp-page .lp-stat-value { font-size: 15px; }
         }
         @media (max-width: 760px) {
           .lp-page .lp-pic-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
