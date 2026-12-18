@@ -464,7 +464,8 @@ export default function PanelShell({ children }: { children: ReactNode }) {
       }
     };
     void ping();
-    const id = setInterval(() => void ping(), 120_000);
+    // 150 dtk: tetap di bawah jendela online 5 menit (`ONLINE_WINDOW_MS`) walau timer tab latar tertunda browser.
+    const id = setInterval(() => void ping(), 150_000);
     // Kembali ke tab ini: kirim sinyal segera (timer latar belakang bisa tertunda oleh browser).
     const onVisible = () => {
       if (document.visibilityState === "visible") void ping();

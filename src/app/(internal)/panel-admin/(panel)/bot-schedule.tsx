@@ -93,10 +93,10 @@ export default function BotScheduleSection({ mode }: { mode: string }) {
 
   useEffect(() => {
     void load();
-    // Status ikut berubah seiring waktu (mis. jam admin mulai): segarkan tiap menit selama tab terlihat.
+    // Status ikut berubah seiring waktu (mis. jam admin mulai): segarkan tiap 2 menit selama tab terlihat.
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
-    }, 60_000);
+    }, 120_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") void load();
     };

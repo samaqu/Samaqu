@@ -616,6 +616,45 @@ async function restoreStock(admin: Admin, items: Snapshot[], orderId: string) {
   }
 }
 
+/**
+ * Tiga penanda per pesanan yang kolomnya datang dari migrasi terpisah (status WA, kurang bayar website, edit setelah resi).
+ * Satu query untuk ketiganya (hemat CPU: daftar id yang panjang tidak dikirim tiga kali). Kalau salah satu kolom belum
+ * ada (migrasi belum jalan), jatuh ke pembacaan satu per satu seperti dulu supaya halaman Transaksi tetap tampil.
+ */
+async function loadOrderFlags(admin: ReturnType<typeof getSupabaseAdmin>, orderIds: string[]) {
+  const waStatus = new Map<string, string>();
+  const extraDue = new Map<string, number>();
+  const editedAfterResi = new Map<string, boolean>();
+  let editReady = true;
+
+  const { data: all, error: allError } = await admin
+    .from("orders")
+    .select("id, created_notify_status, extra_balance_due, items_edited_after_resi")
+    .in("id", orderIds);
+  if (!allError) {
+    for (const row of (all || []) as any[]) {
+      const id = String(row.id);
+      waStatus.set(id, String(row.created_notify_status || ""));
+      extraDue.set(id, Number(row.extra_balance_due) || 0);
+      editedAfterResi.set(id, Boolean(row.items_edited_after_resi));
+    }
+    return { waStatus, extraDue, editedAfterResi, editReady };
+  }
+
+  const { data: waRows } = await admin.from("orders").select("id, created_notify_status").in("id", orderIds);
+  for (const row of (waRows || []) as any[]) waStatus.set(String(row.id), String(row.created_notify_status || ""));
+  const { data: dueRows } = await admin.from("orders").select("id, extra_balance_due").in("id", orderIds);
+  for (const row of (dueRows || []) as any[]) extraDue.set(String(row.id), Number(row.extra_balance_due) || 0);
+  try {
+    const { data: editFlags, error: editFlagsError } = await admin.from("orders").select("id, items_edited_after_resi").in("id", orderIds);
+    if (editFlagsError) editReady = false;
+    else for (const row of (editFlags || []) as any[]) editedAfterResi.set(String(row.id), Boolean(row.items_edited_after_resi));
+  } catch {
+    editReady = false;
+  }
+  return { waStatus, extraDue, editedAfterResi, editReady };
+}
+
 /** Daftar transaksi per PESANAN (bukan per item) untuk bulan terpilih. */
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
@@ -651,16 +690,7 @@ export async function GET(req: NextRequest) {
 
   const orderIds = list.map((order: any) => String(order.id));
 
-  // Kolom ini baru dibuat oleh migrasi 20261025_edit_order_items.sql. Dibaca terpisah
-  // supaya halaman Transaksi tetap jalan walau migrasi belum dijalankan.
-  const waStatus = new Map<string, string>();
-  const { data: waRows } = await admin.from("orders").select("id, created_notify_status").in("id", orderIds);
-  for (const row of (waRows || []) as any[]) waStatus.set(String(row.id), String(row.created_notify_status || ""));
-
-  // Kurang bayar sesudah ubah item pesanan website; null = kolomnya belum ada.
-  const extraDue = new Map<string, number>();
-  const { data: dueRows } = await admin.from("orders").select("id, extra_balance_due").in("id", orderIds);
-  for (const row of (dueRows || []) as any[]) extraDue.set(String(row.id), Number(row.extra_balance_due) || 0);
+  const { waStatus, extraDue, editedAfterResi, editReady } = await loadOrderFlags(admin, orderIds);
 
   // Refund yang sudah cair (retur type=return) per pesanan: total, jumlah barang, nama barang.
   const refundByOrder = new Map<string, { total: number; qty: number; names: string[] }>();
@@ -679,25 +709,6 @@ export async function GET(req: NextRequest) {
       cur.names.push(`${it.product_name}${it.size ? ` ${it.size}` : ""}`);
     }
     refundByOrder.set(String(row.order_id), cur);
-  }
-
-  const editedAfterResi = new Map<string, boolean>();
-  let editReady = true;
-  try {
-    const { data: editFlags, error: editFlagsError } = await admin
-      .from("orders")
-      .select("id, items_edited_after_resi")
-      .in("id", orderIds);
-    if (!editFlagsError) {
-      for (const row of editFlags || []) {
-        editedAfterResi.set(String((row as any).id), Boolean((row as any).items_edited_after_resi));
-      }
-    } else {
-      editReady = false;
-    }
-  } catch {
-    // Migrasi belum dijalankan — flag dianggap false, halaman tetap tampil normal.
-    editReady = false;
   }
 
   // Hanya dipakai untuk status/peringatan kemasan — nilai HPP tidak dikirim ke layar.

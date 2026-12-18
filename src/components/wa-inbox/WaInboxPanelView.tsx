@@ -8,6 +8,7 @@
  * alih chat dari bot (aturan di server, bukan di sini).
  */
 
+import { startVisiblePolling } from "@/lib/visible-poll";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { isAdminQueue, picLabel } from "@/lib/pic-label";
@@ -276,10 +277,11 @@ export default function WaInboxPanelView() {
 
   useEffect(() => {
     void loadList();
-    const id = setInterval(() => void loadList(), 20_000);
-    const clockId = setInterval(() => tick((n) => n + 1), 30_000); // segarkan lama menunggu
+    // Hanya menembak API saat tab terlihat; tab dibuka lagi = langsung segar. Daftar cukup tiap 30 detik.
+    const stopPoll = startVisiblePolling(() => void loadList(), 30_000);
+    const clockId = setInterval(() => tick((n) => n + 1), 30_000); // segarkan lama menunggu (lokal, tanpa API)
     return () => {
-      clearInterval(id);
+      stopPoll();
       clearInterval(clockId);
     };
   }, [loadList]);
@@ -301,10 +303,10 @@ export default function WaInboxPanelView() {
       }
     };
     void run(true);
-    const id = setInterval(() => void run(false), 20_000);
+    const stopPoll = startVisiblePolling(() => void run(false), 20_000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
     };
   }, [selected]);
 

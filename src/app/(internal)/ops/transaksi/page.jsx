@@ -104,7 +104,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     queryFn: () => base44.entities.Transaction.orders({ start, end }),
     initialData: [],
     // Status bisa berubah dari cron tracking J&T tanpa interaksi halaman ini.
-    refetchInterval: 60_000,
+    refetchInterval: 120_000,
     refetchOnWindowFocus: true,
   });
 
@@ -122,7 +122,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     queryKey: ["transaksi", "preorder-summary"],
     queryFn: () => base44.entities.Preorder.summary(),
     enabled: isPoPage,
-    refetchInterval: 60_000,
+    refetchInterval: 120_000,
   });
   const poReadyByNumber = useMemo(
     () => new Map((poSummary?.orders || []).map((entry) => [entry.order_number, entry])),

@@ -85,6 +85,9 @@ export async function GET(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+  // Antrean kosong (kasus paling sering, bot memanggil terus-menerus): tidak ada yang perlu dihitung lagi.
+  if (!rows || rows.length === 0) return NextResponse.json({ items: [], claimed: 0 });
+
   // Nomor yang baru di-escalate ditahan 5 menit supaya admin sempat ambil alih.
   // Lewat 5 menit bot mengambil alih lagi agar balasan tidak menggantung; nomor
   // lain tidak terpengaruh sama sekali.
@@ -135,6 +138,9 @@ export async function GET(req: NextRequest) {
       );
     }
   }
+
+  // Semua pesan tertahan eskalasi / sudah diklaim lawan: tidak ada yang perlu dilengkapi riwayat dan instruksinya.
+  if (claimed.length === 0) return NextResponse.json({ items: [], claimed: 0 });
 
   // Sertakan riwayat percakapan dengan pengirim yang sama, supaya balasan
   // nyambung dengan pesan sebelumnya (mis. customer menjawab "yg ini" saja).

@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { WILAYAH_PROVINSI, citiesOfProvince, districtsOfCity } from "@/lib/kota";
-import { kodePosDariWilayah } from "@/lib/kodepos";
-import { kodePosDariKelurahan } from "@/lib/kodepos-kelurahan";
 
 /**
  * Daftar wilayah untuk isian alamat di menu Transaksi.
@@ -16,7 +14,13 @@ import { kodePosDariKelurahan } from "@/lib/kodepos-kelurahan";
  *   GET /api/ops/wilayah?city=…           → { districts }
  *   GET /api/ops/wilayah?city=…&district=…→ { postal_codes } (bantuan isi kode pos)
  *   GET …&district=…&village=…            → { postal_codes } tingkat kelurahan
+ *
+ * Hemat CPU: datanya statis (hanya berubah saat deploy), jadi respons boleh disimpan browser, dan peta kode pos
+ * (±2,4 MB JSON) baru dimuat saat benar-benar diminta, bukan di setiap instance baru.
  */
+const CACHE = { "Cache-Control": "private, max-age=3600, stale-while-revalidate=86400" };
+const json = (body: unknown) => NextResponse.json(body, { headers: CACHE });
+
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
 
@@ -28,9 +32,15 @@ export async function GET(req: NextRequest) {
   const village = String(sp.get("village") || "").trim();
 
   // Kode pos dari peta yang sama dengan fitur "tempel alamat" — tidak menebak kalau kosong.
-  if (district && village) return NextResponse.json({ postal_codes: kodePosDariKelurahan(city, district, village) });
-  if (district) return NextResponse.json({ postal_codes: kodePosDariWilayah(city, district) });
-  if (city) return NextResponse.json({ districts: districtsOfCity(city) });
-  if (province) return NextResponse.json({ cities: citiesOfProvince(province) });
-  return NextResponse.json({ provinces: WILAYAH_PROVINSI });
+  if (district && village) {
+    const { kodePosDariKelurahan } = await import("@/lib/kodepos-kelurahan");
+    return json({ postal_codes: kodePosDariKelurahan(city, district, village) });
+  }
+  if (district) {
+    const { kodePosDariWilayah } = await import("@/lib/kodepos");
+    return json({ postal_codes: kodePosDariWilayah(city, district) });
+  }
+  if (city) return json({ districts: districtsOfCity(city) });
+  if (province) return json({ cities: citiesOfProvince(province) });
+  return json({ provinces: WILAYAH_PROVINSI });
 }
