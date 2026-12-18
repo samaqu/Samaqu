@@ -268,7 +268,21 @@ export async function PATCH(req: NextRequest) {
       });
       if (actErr) console.error("[OPS] leads PATCH riwayat:", actErr.message);
     }
-    return NextResponse.json({ item: data });
+    // Lead yang belum tertaut ke transaksi dicocokkan lagi saat disimpan (mis. Closing yang dicatat langsung
+    // sebelum ada nomor order). Gagal di sini tidak boleh menggagalkan penyimpanan.
+    let item = data;
+    if (data && !data.order_id && (data.status === "closing" || data.status === "belum_closing")) {
+      try {
+        const sync = await syncLeadOnLeadSaved(admin, { leadId: id });
+        if (sync.linked) {
+          const { data: fresh } = await admin.from("leads").select().eq("id", id).maybeSingle();
+          if (fresh) item = fresh;
+        }
+      } catch (syncError) {
+        console.error("[OPS] leads PATCH link ke transaksi:", syncError);
+      }
+    }
+    return NextResponse.json({ item });
   } catch (e) {
     console.error("[OPS] leads PATCH exception:", e);
     return NextResponse.json({ error: "Gagal mengubah lead" }, { status: 500 });
