@@ -62,6 +62,7 @@ const ACTION_LABEL: Record<string, string> = {
   set_pic: "PIC diubah",
   created: "Lead dibuat",
   bulk_cleanup: "Pembersihan otomatis",
+  draft_saved: "Draf disimpan",
 };
 
 async function opsFetch(path: string, init?: RequestInit) {

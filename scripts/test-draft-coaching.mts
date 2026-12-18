@@ -40,3 +40,22 @@ assert.equal(budi.draf, 1);
 assert.equal(budi.tidakDipakai, 1);
 assert.equal(rows[0].actor, "ana@x");
 console.log("draft-coaching: semua lulus");
+
+// Draf yang disimpan admin dan beda dari draf AI dihitung diedit (walau tidak lewat Chat WA); yang sama persis tidak.
+{
+  const d2 = [
+    { ...a("M1", "cici@x", "draft_ai", "2026-12-18T01:00:00Z"), note: "Halo Ka, masih berminat?" },
+    { ...a("M2", "cici@x", "draft_ai", "2026-12-18T01:00:00Z"), note: "Halo Ka, ada yang bisa dibantu?" },
+    { ...a("M3", "cici@x", "draft_ai", "2026-12-18T01:00:00Z"), note: "Halo Ka, lanjut?" },
+  ];
+  const a2 = [
+    { ...a("M1", "cici@x", "draft_saved", "2026-12-18T02:00:00Z"), note: "Halo Ka, kerahnya mau yang mana?" }, // beda: diedit
+    { ...a("M2", "cici@x", "draft_saved", "2026-12-18T02:00:00Z"), note: "halo ka,  ada yang bisa dibantu?" }, // sama (spasi/huruf): bukan diedit
+    { ...a("M3", "cici@x", "draft_saved", "2026-12-18T00:30:00Z"), note: "Sebelum draf dibuat" }, // sebelum draf: diabaikan
+  ];
+  const r2 = buildCoaching(d2, a2, new Map(), (x) => x)[0];
+  assert.equal(r2.draf, 3);
+  assert.equal(r2.diedit, 1);
+  assert.equal(r2.tidakDipakai, 2);
+}
+console.log("OK uji coaching termasuk draf tersimpan");

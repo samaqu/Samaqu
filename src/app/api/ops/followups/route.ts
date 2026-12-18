@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
     for (let i = 0; i < leadIds.length; i += 150) {
       const chunk = leadIds.slice(i, i + 150);
       const [{ data: a }, { data: l }] = await Promise.all([
-        admin.from("lead_activities").select(cols).in("lead_id", chunk).in("action", ["open_wa", "draft_copy", "result", "auto_result"]).gte("created_at", since),
+        admin.from("lead_activities").select(cols).in("lead_id", chunk).in("action", ["open_wa", "draft_copy", "draft_saved", "result", "auto_result"]).gte("created_at", since),
         admin.from("leads").select("id, status").in("id", chunk),
       ]);
       acts.push(...(a || []));

@@ -56,9 +56,15 @@ export function buildCoaching(
     const kirim = sesudah
       .filter((a) => a.action === "open_wa" && a.actor === d.actor && (a.note === NOTE_DRAF_APA_ADANYA || a.note === NOTE_DRAF_DIEDIT))
       .sort((x, y) => (x.created_at < y.created_at ? 1 : -1))[0];
+    // Draf yang disimpan admin dan BEDA dari draf AI = diedit, walau pesannya dikirim dari tempat lain (WA langsung).
+    const disimpanBeda = sesudah.some(
+      (a) => a.action === "draft_saved" && a.actor === d.actor && (a.note || "").trim() && bandingkanDraf(a.note || "", d.note || "") === "diedit",
+    );
     if (kirim) {
       if (kirim.note === NOTE_DRAF_APA_ADANYA) row.apaAdanya += 1;
       else row.diedit += 1;
+    } else if (disimpanBeda) {
+      row.diedit += 1;
     } else if (sesudah.some((a) => a.action === "draft_copy" && a.actor === d.actor)) {
       row.disalin += 1;
     } else {

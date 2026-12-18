@@ -88,6 +88,7 @@ const ACTION_LABEL: Record<string, string> = {
   open_wa: "Membuka WhatsApp",
   draft_ai: "Draf pesan dibuat",
   draft_copy: "Draf disalin",
+  draft_saved: "Draf disimpan",
   auto_result: "Hasil dicatat otomatis",
   result: "Hasil dicatat",
   schedule: "Jadwal diubah",
@@ -346,6 +347,7 @@ function CoachingCard() {
       <p className="mt-0.5 text-xs font-semibold leading-relaxed text-[#6b7f8f]">
         {q.data.days} hari terakhir, per admin. Satu lead dihitung satu kali. &quot;Dikirim&quot; berarti admin menekan Chat WA dengan draf itu, belum tentu terkirim.
         Closing sesudah draf belum tentu karena draf. Pakai sebagai petunjuk bimbingan, bukan nilai.
+        &quot;Diedit&quot; = draf yang disimpan admin berbeda dari draf AI, atau dikirim lewat Chat WA setelah diubah. Yang dilakukan di luar aplikasi (menyalin manual, membalas langsung di WhatsApp) tidak terlihat.
       </p>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-[#3d5566]">Belum ada draf yang dibuat. Angka muncul setelah admin memakai tombol Draf pesan.</p>
