@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail } from "@/lib/ops-auth";
 import { buildFollowupDraft } from "@/lib/followup-draft";
 import { getFonnteConfigs, normalizeWhatsappTarget, sendFonnteMessage } from "@/lib/fonnte";
-import { defaultFirstFollowup, isActiveTask, normalizeKontak, taskState } from "@/lib/ops-followup";
+import { defaultFirstFollowup, isActiveTask, jakartaDayBounds, normalizeKontak, taskState } from "@/lib/ops-followup";
 
 /**
  * Follow-up jalur Agent (lead ber-PIC "Agent") — tampil di AI Performance, TIDAK di Follow-up admin.
@@ -176,10 +176,27 @@ export async function GET(req: NextRequest) {
     state: taskState(l),
     draft: drafts.get(l.id) || null,
   }));
+  // Daftar di atas dipotong 300 baris, jadi angka ringkasan dihitung terpisah dari SEMUA lead Agent yang aktif
+  // (aturan sama dengan `isActiveTask`/`taskState`). Kalau hitungan gagal, jatuh ke angka dari daftar.
+  const { startIso, endIso } = jakartaDayBounds();
+  const aktif = () =>
+    admin
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("pic", AGENT_PIC)
+      .eq("do_not_contact", false)
+      .in("followup_status", ["baru", "dijadwalkan"])
+      .or("outcome.is.null,outcome.not.in.(buy,not_interested,stop)");
+  const [cTotal, cLate, cToday] = await Promise.all([
+    aktif(),
+    aktif().lt("next_followup_at", startIso),
+    aktif().gte("next_followup_at", startIso).lt("next_followup_at", endIso),
+  ]);
+  const hitungOk = !cTotal.error && !cLate.error && !cToday.error;
   const stats = {
-    total: items.length,
-    terlambat: items.filter((i) => i.state === "terlambat").length,
-    hariIni: items.filter((i) => i.state === "hari_ini").length,
+    total: hitungOk ? cTotal.count ?? items.length : items.length,
+    terlambat: hitungOk ? cLate.count ?? 0 : items.filter((i) => i.state === "terlambat").length,
+    hariIni: hitungOk ? cToday.count ?? 0 : items.filter((i) => i.state === "hari_ini").length,
     adaDraf: items.filter((i) => i.draft).length,
   };
   return NextResponse.json({ items, stats, sentSummary: sent.summary });
