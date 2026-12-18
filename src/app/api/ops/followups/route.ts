@@ -18,6 +18,37 @@ import { NOTE_DRAF_APA_ADANYA, NOTE_DRAF_DIEDIT, bandingkanDraf, buildCoaching }
 
 const OUTCOME_CODES = OUTCOMES.map((o) => o.code) as readonly string[];
 
+/**
+ * Draf terakhir per lead: yang disimpan admin (`draft_saved`) atau buatan AI (`draft_ai`), mana yang lebih baru.
+ * Draf kosong = dihapus. Draf dianggap TERPAKAI (tidak ditampilkan lagi) kalau lead sudah dihubungi atau dicatat
+ * hasilnya sesudah draf itu dibuat, supaya draf lama tidak nyasar ke follow-up berikutnya.
+ */
+async function muatDraf(admin: ReturnType<typeof getSupabaseAdmin>, leads: any[]) {
+  const out = new Map<string, { text: string; at: string; saved: boolean }>();
+  for (let i = 0; i < leads.length; i += 100) {
+    const chunk = leads.slice(i, i + 100);
+    const { data } = await admin
+      .from("lead_activities")
+      .select("lead_id, action, note, created_at")
+      .in("action", ["draft_saved", "draft_ai"])
+      .in("lead_id", chunk.map((l) => l.id))
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    const byId = new Map(chunk.map((l) => [l.id, l]));
+    const seen = new Set<string>();
+    for (const a of data || []) {
+      if (seen.has(a.lead_id)) continue;
+      seen.add(a.lead_id);
+      const text = String(a.note || "");
+      const lead = byId.get(a.lead_id);
+      const terpakai = lead?.last_contact_at && new Date(lead.last_contact_at).getTime() >= new Date(a.created_at).getTime();
+      if (!text.trim() || terpakai) continue;
+      out.set(a.lead_id, { text, at: a.created_at, saved: a.action === "draft_saved" });
+    }
+  }
+  return out;
+}
+
 function validDateOrNull(v: unknown): string | null {
   if (!v || typeof v !== "string") return null;
   const d = new Date(v);
@@ -211,9 +242,11 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await q;
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const drafBelum = await muatDraf(admin, data || []);
     return NextResponse.json({
       view,
       items: (data || []).map((l) => ({
+        draft: drafBelum.get(l.id) || null,
         id: l.id,
         kontak: l.kontak,
         produk: l.produk,
@@ -256,7 +289,10 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const items = (data || []).filter((l) => isActiveTask(l)).map((l) => ({
+  const barisAktif = (data || []).filter((l) => isActiveTask(l));
+  const drafAktif = await muatDraf(admin, barisAktif);
+  const items = barisAktif.map((l) => ({
+    draft: drafAktif.get(l.id) || null,
     id: l.id,
     kontak: l.kontak,
     produk: l.produk,
@@ -344,6 +380,20 @@ export async function POST(req: NextRequest) {
         source: "office",
       });
       return NextResponse.json({ ok: true, draft: { text: draft.text, reasons: draft.reasons, chatRows: draft.chatRows } });
+    }
+
+    // ── Simpan draf pesan (hasil editan admin; kosong = hapus draf) ──
+    if (action === "save_draft") {
+      const text = String(body?.text ?? "").slice(0, 4000);
+      const { error: dErr } = await admin.from("lead_activities").insert({
+        lead_id: leadId,
+        actor,
+        action: "draft_saved",
+        note: text,
+        source: "office",
+      });
+      if (dErr) return NextResponse.json({ error: dErr.message }, { status: 500 });
+      return NextResponse.json({ ok: true, at: nowIso, empty: !text.trim() });
     }
 
     // ── Jadwalkan ulang ──

@@ -50,6 +50,8 @@ type TaskLead = {
   lastContactAt?: string | null;
   nextFollowupAt?: string | null;
   tanggal?: string | null;
+  /** Draf terakhir (disimpan admin atau buatan AI) yang belum terpakai. */
+  draft?: { text: string; at: string; saved: boolean } | null;
 };
 
 type ActivityItem = {
@@ -394,7 +396,9 @@ const BTN = "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 
  */
 function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa: (text?: string) => void; onSnooze: () => void; onSaved: () => void }) {
   const { toast } = useToast();
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(lead.draft?.text || "");
+  const [tersimpan, setTersimpan] = useState(lead.draft?.text || ""); // teks yang sudah tersimpan di server
+  const [simpanBusy, setSimpanBusy] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [outcome, setOutcome] = useState("");
@@ -425,9 +429,28 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
     run("draf", async () => {
       const json = await opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "draft", leadId: lead.id }) });
       setDraft(json.draft.text);
+      setTersimpan(json.draft.text); // draf AI sudah tercatat di server
     });
 
+  const dirty = draft !== tersimpan;
+
+  async function simpanDraf(): Promise<boolean> {
+    if (draft === tersimpan) return true;
+    setSimpanBusy(true);
+    try {
+      await opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "save_draft", leadId: lead.id, text: draft }) });
+      setTersimpan(draft);
+      return true;
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Draf gagal disimpan.");
+      return false;
+    } finally {
+      setSimpanBusy(false);
+    }
+  }
+
   const copyDraft = () => {
+    void simpanDraf();
     void navigator.clipboard.writeText(draft);
     void opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "copy_draft", leadId: lead.id }) }).catch(() => {});
   };
@@ -476,7 +499,7 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
   return (
     <div className="grid shrink-0 overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3" }}>
       <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "#e3ebf1", background: "#f6f9fc" }}>
-        <div><StatusChip lead={lead} /></div>
+        <div className="flex flex-wrap items-center gap-1.5"><StatusChip lead={lead} />{tersimpan.trim() ? <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">Ada draf</span> : null}</div>
         <p className="break-all text-lg font-black leading-tight" style={{ color: "#16293a" }}>{lead.kontak}</p>
         <p className="text-sm font-semibold" style={{ color: "#3d5566" }}>{lead.produk || "Produk belum dicatat"}</p>
         <p className="text-xs font-semibold" style={{ color: "#5b7080" }}>{info}</p>
@@ -490,20 +513,26 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => void simpanDraf()}
           rows={3}
           placeholder="Belum ada draf pesan. Klik “Siapkan draf” dan AI akan menuliskannya, lalu baca dan sesuaikan dulu."
           className="w-full resize-y rounded-xl border-2 bg-white p-3 text-[15px] leading-relaxed outline-none placeholder:text-slate-400 focus-visible:border-[#3b87b8]"
           style={{ borderColor: draft ? "#9db8cb" : "#d5e3ee", color: "#16293a" }}
         />
 
+        {dirty ? <p className="-mt-1 text-xs font-bold" style={{ color: "#8a5a12" }}>Belum disimpan. Klik di luar kotak atau tekan Simpan draf.</p> : null}
+
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void makeDraft()} disabled={!!busy} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
             {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
           </button>
+          <button type="button" disabled={(!dirty && !draft.trim()) || simpanBusy} onClick={() => void simpanDraf()} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: dirty ? "#b9770e" : "#9db8cb", color: dirty ? "#8a5a12" : "#25506b" }}>
+            {simpanBusy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} {dirty ? "Simpan draf" : draft.trim() ? "Draf tersimpan" : "Simpan draf"}
+          </button>
           <button type="button" disabled={!draft.trim()} onClick={copyDraft} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
             <Copy size={15} /> Salin
           </button>
-          <button type="button" disabled={!wa || !!busy} onClick={() => onWa(draft.trim() || undefined)} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#1f8a58" }}>
+          <button type="button" disabled={!wa || !!busy} onClick={() => void simpanDraf().then(() => onWa(draft.trim() || undefined))} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#1f8a58" }}>
             <MessageCircle size={15} /> Buka WA
           </button>
           <button type="button" onClick={onSnooze} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
