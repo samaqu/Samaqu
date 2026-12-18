@@ -135,7 +135,8 @@ export async function findMatchableLead(
   const { data, error } = await admin
     .from("leads")
     .select("id, kontak, tanggal, jam, status, order_id")
-    .eq("status", "belum_closing")
+    // Closing tanpa order (admin mencatat Closing langsung) ikut: kalau tidak, tidak pernah tertaut.
+    .in("status", ["belum_closing", "closing"])
     .gte("tanggal", earliest)
     .lte("tanggal", latest)
     .order("tanggal", { ascending: false })
@@ -206,9 +207,10 @@ export async function syncLeadOnOrderSaved(
       ...closingFollowupPatch(),
       updated_at: nowIso,
     })
-    // Guard: hanya kalau masih Belum Closing (tidak menimpa perubahan manual yang balapan).
+    // Guard: hanya kalau belum tertaut dan masih Belum Closing/Closing (tidak menimpa perubahan manual yang balapan).
     .eq("id", lead.id)
-    .eq("status", "belum_closing");
+    .in("status", ["belum_closing", "closing"])
+    .is("order_id", null);
 
   if (updateError) {
     console.error("[LEAD-SYNC] Gagal menandai lead closing:", updateError.message);
@@ -377,8 +379,8 @@ export async function syncLeadOnLeadSaved(
     return { linked: false };
   }
 
-  // Sudah tertaut atau bukan Belum Closing → tidak disentuh.
-  if (lead.order_id || lead.status !== "belum_closing") return { linked: false };
+  // Sudah tertaut atau bukan Belum Closing/Closing → tidak disentuh.
+  if (lead.order_id || (lead.status !== "belum_closing" && lead.status !== "closing")) return { linked: false };
 
   const target = normalizeLeadPhone(lead.kontak);
   if (!target) return { linked: false };
@@ -453,7 +455,7 @@ export async function syncLeadOnLeadSaved(
       updated_at: new Date().toISOString(),
     })
     .eq("id", lead.id)
-    .eq("status", "belum_closing")
+    .in("status", ["belum_closing", "closing"])
     .is("order_id", null);
 
   if (updateError) {
@@ -501,7 +503,6 @@ export async function linkLeadToOrderNumber(
     .maybeSingle();
   if (!lead) return { ok: false, status: 404, error: "Lead tidak ditemukan" };
   if (lead.order_id) return { ok: false, status: 409, error: "Lead ini sudah tertaut ke sebuah order" };
-  if (lead.status === "closing") return { ok: false, status: 409, error: "Lead ini sudah berstatus Closing" };
 
   const { data: order } = await admin
     .from("orders")
@@ -532,7 +533,6 @@ export async function linkLeadToOrderNumber(
     // Guard balapan: hanya kalau lead masih belum tertaut dan belum Closing.
     .eq("id", lead.id)
     .is("order_id", null)
-    .neq("status", "closing")
     .select("id");
   if (updateError) return { ok: false, status: 500, error: updateError.message };
   if (!updated || updated.length === 0) return { ok: false, status: 409, error: "Lead berubah saat diproses, coba lagi" };

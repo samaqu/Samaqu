@@ -100,7 +100,15 @@ await tolak("lead tidak ada: ditolak", "L-NONE", "OPS-20261129-393", 404);
 await tolak("order tidak ada: ditolak", "L-IG", "OPS-TIDAK-ADA", 404);
 await tolak("order dibatalkan: ditolak", "L-IG", "OPS-X-1", 400);
 await tolak("order sudah tertaut ke lead lain: ditolak (tidak dihitung dua kali)", "L-IG", "OPS-X-2", 409);
-await tolak("lead sudah Closing: ditolak", "L-DONE", "OPS-20261129-393", 409);
+await check("lead Closing tanpa order (dicatat Closing langsung): boleh ditautkan, nominal ikut order", async () => {
+  const db = baru();
+  const r = await linkLeadToOrderNumber(fakeAdmin(db), { leadId: "L-DONE", orderNumber: "OPS-20261129-393", actor: "a" });
+  assert.equal(r.ok, true);
+  const lead = db.leads.find((l) => l.id === "L-DONE")!;
+  assert.equal(lead.order_id, "O-393");
+  assert.equal(lead.nominal, 374000);
+  assert.equal(db.lead_activities.length, 1);
+});
 await tolak("lead sudah tertaut order: ditolak", "L-LINKED", "OPS-20261129-393", 409);
 
 await check("dua kali berturut-turut: yang kedua ditolak (idempotent, tidak menggandakan)", async () => {
