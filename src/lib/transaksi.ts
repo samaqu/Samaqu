@@ -27,6 +27,15 @@ export const SOURCE_LABEL: Record<string, string> = {
 /** Sumber yang boleh dipilih dari form — Website otomatis dari checkout website. */
 export const MANUAL_SOURCE_KEYS: string[] = SOURCE_KEYS.filter((key) => key !== "website");
 
+/**
+ * Pesanan yang dibuat akun Leader (Surya) bernomor `SMQ-` seperti checkout website; akun lain tetap `OPS-`.
+ * Sumbernya tetap pilihan form biasa (bukan "Website"), jadi aturan edit/hapus pesanan manual tidak berubah.
+ * Akun bot (Agent) tidak termasuk.
+ */
+export function usesWebsiteStyle(me?: { role?: string | null; isBot?: boolean | null } | null): boolean {
+  return me?.role === "leader" && !me?.isBot;
+}
+
 /** Normalisasi nilai sumber apa pun ke kunci yang dikenal (default: `website`).
  *
  * Catatan: `'reseller'` (pesanan Reseller Center) TIDAK dipetakan ke `website` — kalau

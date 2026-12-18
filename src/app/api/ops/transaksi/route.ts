@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { cancelOrderCompletely, type CancelableOrder } from "@/lib/cancel-order";
-import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, RESELLER_SOURCE_KEY, hasManualPrice, itemSummary, manualPrice, orderSourceKey, orderSourceLabel, sourceKey, statusLabel } from "@/lib/transaksi";
+import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, RESELLER_SOURCE_KEY, usesWebsiteStyle, hasManualPrice, itemSummary, manualPrice, orderSourceKey, orderSourceLabel, sourceKey, statusLabel } from "@/lib/transaksi";
 import { localPhone } from "@/lib/whatsapp";
 import { notifyCustomerInvoice, notifyCustomerOrderProcessing, notifyCustomerPreorderCreated } from "@/lib/fonnte";
 import { accountNote } from "@/lib/customer-activation";
@@ -107,8 +107,8 @@ function shiftDay(dateStr: string, days: number) {
 /** Selisih jam perangkat vs server yang masih dimaklumi untuk transaksi baru. */
 const FUTURE_TIME_TOLERANCE_MS = 15 * 60 * 1000;
 
-function newOrderNumber(createdAt: Date) {
-  return `OPS-${createdAt.toISOString().slice(0, 10).replace(/-/g, "")}-${String(Math.floor(Math.random() * 900) + 100)}`;
+function newOrderNumber(createdAt: Date, prefix = "OPS") {
+  return `${prefix}-${createdAt.toISOString().slice(0, 10).replace(/-/g, "")}-${String(Math.floor(Math.random() * 900) + 100)}`;
 }
 
 type ItemInput = {
@@ -983,6 +983,7 @@ export async function POST(req: NextRequest) {
 
     if (!customerName) return bad("Nama pelanggan wajib diisi");
     if (!customerWhatsapp) return bad("Nomor HP pelanggan wajib diisi");
+    const me = await opsIdentity(req);
     if (!MANUAL_SOURCE_KEYS.includes(source)) return bad("Sumber transaksi tidak valid");
     if (Number.isNaN(createdAt.getTime())) return bad("Tanggal/jam transaksi tidak valid");
     // Jam datang dari perangkat admin (default form = jam perangkat). Jam perangkat yang maju beberapa jam pernah membuat
@@ -1007,7 +1008,7 @@ export async function POST(req: NextRequest) {
       if (!checked.ok) return bad(checked.error);
       attribution = checked;
     }
-    const actorEmail = (await opsIdentity(req))?.email || "admin";
+    const actorEmail = me?.email || "admin";
 
     // Dibutuhkan SEBELUM membangun snapshot: menentukan baris mana yang bawaannya PO (lihat
     // `buildSnapshot`). Pesanan reguler (wantsPreorder false): seluruh baris selalu ready.
@@ -1157,7 +1158,7 @@ export async function POST(req: NextRequest) {
     for (let attempt = 0; attempt < 5 && !order; attempt += 1) {
       // `id` HARUS tetap sama di setiap percobaan — ia sudah dipakai sebagai `ref_id`
       // komponen saat memotong stok. Retry hanya mengganti `order_number`.
-      const candidate = { ...orderRow, id: orderId, order_number: newOrderNumber(createdAt) };
+      const candidate = { ...orderRow, id: orderId, order_number: newOrderNumber(createdAt, usesWebsiteStyle(me) ? "SMQ" : "OPS") };
       const { data, error } = await admin.from("orders").insert(candidate).select("id, order_number").single();
       if (!error) {
         order = data;

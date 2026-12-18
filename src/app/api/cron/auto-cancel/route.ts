@@ -49,6 +49,12 @@ const AUTO_CANCEL_PREFIXES = [
   LEGACY_RESELLER_ORDER_PREFIX, // reseller lama
 ];
 
+/**
+ * Pesanan manual dari akun Leader bernomor `SMQ-` tetapi dibuat admin (`created_by_admin` terisi): sama seperti
+ * `OPS-`, "Belum Lunas"-nya urusan admin, jangan diingatkan atau dibatalkan otomatis.
+ */
+const ADMIN_MADE_EXCLUDE = "created_by_admin.is.null,order_number.not.like.SMQ-%";
+
 /** Filter PostgREST `.or(...)` untuk semua awalan di atas. */
 const PREFIX_FILTER = AUTO_CANCEL_PREFIXES.map((prefix) => `order_number.like.${prefix}%`).join(",");
 
@@ -83,6 +89,7 @@ export async function GET(request: NextRequest) {
     // dan boleh berstatus pending ("Belum Lunas") — itu urusan admin, jangan pernah
     // diingatkan atau dibatalkan otomatis oleh cron.
     .or(PREFIX_FILTER)
+    .or(ADMIN_MADE_EXCLUDE)
     .is("reminded_at", null)
     .gt("created_at", windowStart)
     .lt("created_at", windowEnd)
@@ -151,6 +158,7 @@ export async function GET(request: NextRequest) {
     // Pesanan reseller (`EP-…` baru / `RSL-…` lama) yang masih pending = kekurangan belum
     // dibayar; ikut dibatalkan setelah 24 jam lewat jalur resmi (saldo & stok kembali).
     .or(PREFIX_FILTER)
+    .or(ADMIN_MADE_EXCLUDE)
     .lt("created_at", cutoff)
     .limit(AUTO_CANCEL_LIMIT);
 
