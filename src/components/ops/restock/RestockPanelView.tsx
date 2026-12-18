@@ -65,7 +65,7 @@ export default function RestockPanelView() {
   const { data, isLoading } = useQuery({
     queryKey: ["restock-waitlist"],
     queryFn: async () => (await opsFetch("/api/ops/restock")) as { rows: Row[] },
-    refetchInterval: 60_000,
+    refetchInterval: 120_000,
   });
   const rows = data?.rows ?? [];
 

@@ -237,7 +237,7 @@ export default function PerformaView() {
     void load(from, to);
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void load(from, to);
-    }, 60_000);
+    }, 120_000);
     return () => clearInterval(timer);
   }, [from, to, load]);
 

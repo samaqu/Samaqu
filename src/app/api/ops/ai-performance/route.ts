@@ -649,21 +649,21 @@ async function periodStats(
     }
   }
 
-  // Daftar produk hanya untuk bulan yang dipilih (bulan pembanding tidak perlu). Gagal = daftar kosong, angka lain tetap tampil.
-  const produkTerjual = withProducts
-    ? await productsSold(admin, closingOrderNumbers).catch((error) => {
-        console.error("[AI-PERFORMANCE] Gagal menghitung produk terjual:", error instanceof Error ? error.message : error);
-        return null;
-      })
-    : null;
-
-  // Cover & hanger dari order closing yang sama (hanya bulan terpilih). Gagal = kartu kosong, angka lain tetap tampil.
-  const promoCover = withProducts
-    ? await coverFromClosings(admin, closingOrderNumbers, month).catch((error) => {
-        console.error("[AI-PERFORMANCE] Gagal menghitung cover & hanger:", error instanceof Error ? error.message : error);
-        return null;
-      })
-    : null;
+  // Daftar produk dan rincian cover & hanger hanya untuk bulan yang dipilih (bulan pembanding tidak perlu).
+  // Keduanya bergantung pada nomor order closing yang sama tapi tidak saling bergantung: dijalankan bersamaan.
+  // Gagal = bagian itu kosong (null), angka lain tetap tampil.
+  const [produkTerjual, promoCover] = withProducts
+    ? await Promise.all([
+        productsSold(admin, closingOrderNumbers).catch((error) => {
+          console.error("[AI-PERFORMANCE] Gagal menghitung produk terjual:", error instanceof Error ? error.message : error);
+          return null;
+        }),
+        coverFromClosings(admin, closingOrderNumbers, month).catch((error) => {
+          console.error("[AI-PERFORMANCE] Gagal menghitung cover & hanger:", error instanceof Error ? error.message : error);
+          return null;
+        }),
+      ])
+    : [null, null];
 
   const conversations = metrics.conversations;
   const handled = handledSenders.size;

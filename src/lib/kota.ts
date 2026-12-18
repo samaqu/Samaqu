@@ -107,10 +107,23 @@ const urut = (values: Iterable<string>) => [...values].sort((a, b) => a.localeCo
 
 export const WILAYAH_PROVINSI = urut(PROVINSI_KE_KOTA.keys());
 
+/**
+ * Daftar terurut disimpan per kunci: pengurutan `localeCompare` mahal dan `deteksiAlamat` memanggil fungsi ini
+ * ratusan kali per permintaan. Yang dikembalikan salinan, jadi pemanggil tetap bebas mengubah arraynya.
+ */
+const KOTA_URUT = new Map<string, string[]>();
+const KECAMATAN_URUT = new Map<string, string[]>();
+
 export function citiesOfProvince(province: string): string[] {
-  return urut(PROVINSI_KE_KOTA.get(String(province || "").trim()) || []);
+  const key = String(province || "").trim();
+  let list = KOTA_URUT.get(key);
+  if (!list) KOTA_URUT.set(key, (list = urut(PROVINSI_KE_KOTA.get(key) || [])));
+  return [...list];
 }
 
 export function districtsOfCity(city: string): string[] {
-  return urut(KOTA_KE_KECAMATAN.get(kotaKey(city)) || []);
+  const key = kotaKey(city);
+  let list = KECAMATAN_URUT.get(key);
+  if (!list) KECAMATAN_URUT.set(key, (list = urut(KOTA_KE_KECAMATAN.get(key) || [])));
+  return [...list];
 }

@@ -178,9 +178,8 @@ export async function GET(request: NextRequest) {
     if (hit && Date.now() - hit.ts < CACHE_TTL_MS) return json(hit.data);
   }
 
-  const destinationCity = await orderDestinationCity(awb);
-
-  const config = await getJntConfig();
+  // Kota tujuan (database) dan konfigurasi J&T tidak saling bergantung: dibaca bersamaan.
+  const [destinationCity, config] = await Promise.all([orderDestinationCity(awb), getJntConfig()]);
   const configured = config.trackUsername && config.trackPassword && config.companyId;
 
   if (configured) {

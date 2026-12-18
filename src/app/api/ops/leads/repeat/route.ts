@@ -31,6 +31,52 @@ const ORDER_COLUMNS =
   "shipping_address, shipping_kecamatan, shipping_city, shipping_province, shipping_postal_code, shipping_notes, " +
   "order_items(product_id, product_name, series, kain, color, size, quantity, price, product_image)";
 
+type LeadRow = { id: string; kontak: string | null; tanggal: string | null; order_id: string | null };
+
+class ReadFailure extends Error {}
+
+/** Semua nomor lead (untuk menentukan nomor mana yang dianggap "ada di leads"). */
+async function readAllLeads(admin: ReturnType<typeof getSupabaseAdmin>): Promise<LeadRow[]> {
+  const rows: LeadRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin
+      .from("leads")
+      .select("id, kontak, tanggal, order_id")
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) {
+      console.error("[OPS] leads/repeat leads error:", error.message);
+      throw new ReadFailure(error.message);
+    }
+    rows.push(...((data || []) as LeadRow[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return rows;
+}
+
+/** Semua pesanan sah beserta item-nya, dari yang paling lama. */
+async function readAllSaleOrders(admin: ReturnType<typeof getSupabaseAdmin>): Promise<HistoryOrderInput[]> {
+  const orders: HistoryOrderInput[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin
+      .from("orders")
+      .select(ORDER_COLUMNS)
+      .in("status", SALE_STATUSES)
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) {
+      console.error("[OPS] leads/repeat orders error:", error.message);
+      throw new ReadFailure(error.message);
+    }
+    for (const row of (data || []) as unknown as OrderRow[]) {
+      const { order_items, ...order } = row;
+      orders.push({ ...order, items: order_items || [] });
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return orders;
+}
+
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return NextResponse.json({ error: "Tidak diizinkan" }, { status: 401 });
 
@@ -43,39 +89,14 @@ export async function GET(req: NextRequest) {
 
   const admin = getSupabaseAdmin();
 
-  // Semua nomor lead (untuk menentukan nomor mana yang dianggap "ada di leads") + lead dalam rentang.
-  const allLeads: Array<{ id: string; kontak: string | null; tanggal: string | null; order_id: string | null }> = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await admin
-      .from("leads")
-      .select("id, kontak, tanggal, order_id")
-      .order("id", { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (error) {
-      console.error("[OPS] leads/repeat leads error:", error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    allLeads.push(...((data || []) as typeof allLeads));
-    if (!data || data.length < PAGE) break;
-  }
-
-  const orders: HistoryOrderInput[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await admin
-      .from("orders")
-      .select(ORDER_COLUMNS)
-      .in("status", SALE_STATUSES)
-      .order("created_at", { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (error) {
-      console.error("[OPS] leads/repeat orders error:", error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    for (const row of (data || []) as unknown as OrderRow[]) {
-      const { order_items, ...order } = row;
-      orders.push({ ...order, items: order_items || [] });
-    }
-    if (!data || data.length < PAGE) break;
+  // Pembacaan leads dan pesanan tidak saling bergantung: dijalankan bersamaan (dulu berurutan).
+  let allLeads: LeadRow[];
+  let orders: HistoryOrderInput[];
+  try {
+    [allLeads, orders] = await Promise.all([readAllLeads(admin), readAllSaleOrders(admin)]);
+  } catch (error) {
+    if (error instanceof ReadFailure) return NextResponse.json({ error: error.message }, { status: 500 });
+    throw error;
   }
 
   // Foto item: snapshot di baris pesanan sering kosong, jadi dilengkapi dari katalog — aturan yang SAMA
