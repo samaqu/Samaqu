@@ -798,7 +798,7 @@ function CheckoutContent() {
 
   return (
     <section className="min-h-screen" style={{ background: "var(--cream)" }}>
-      <style>{`.checkout-input{transition:border-color .15s,box-shadow .15s}.checkout-input:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(0,0,0,.08)}`}</style>
+      <style>{`.checkout-input{transition:border-color .15s,box-shadow .15s;min-height:52px}.checkout-input:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(0,0,0,.08)}`}</style>
       {/* Header */}
       <header style={{ borderBottom: "1px solid rgba(0,0,0,.08)" }}>
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
@@ -825,14 +825,14 @@ function CheckoutContent() {
           {orderPlaced ? "Pesanan Terkirim" : "Detail Pemesanan"}
         </h1>
         <p className="mt-3 max-w-xl text-sm sm:text-[15px] font-ui leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-          {orderPlaced ? "Pesanan Anda sedang menunggu verifikasi admin." : "Lengkapi data di bawah untuk menyelesaikan pesanan Anda. Tim kami siap membantu konsultasi ukuran bila diperlukan."}
+          {orderPlaced ? "Pesanan Anda sedang menunggu verifikasi admin." : <>Lengkapi data di bawah untuk menyelesaikan pesanan Anda.<span className="hidden sm:inline"> Tim kami siap membantu konsultasi ukuran bila diperlukan.</span></>}
         </p>
       </div>
 
       {/* Main: 2-column */}
       <main className="max-w-6xl mx-auto px-5 sm:px-8 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 lg:gap-12 items-start">
         {/* Left: Form */}
-        <form id="checkout-form" className="space-y-8 sm:space-y-10" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
+        <form id="checkout-form" className="space-y-5 sm:space-y-10" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
           {/* Section 1: Contact */}
           <section className="rounded-2xl p-5 sm:p-7 bg-white" style={CARD_STYLE}>
             <div className="flex items-center gap-3 mb-5 sm:mb-6">
@@ -842,16 +842,12 @@ function CheckoutContent() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div className="sm:col-span-2" data-field="nama">
                 <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.nama ? "#e74c3c" : "var(--text-secondary)" }}>Nama Lengkap <span style={{ color: "var(--gold)" }}>*</span></label>
-                <input type="text" value={nama} onChange={(e) => { setNama(e.target.value); setErrors((p) => ({ ...p, nama: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.nama ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Ahmad Fauzi" />
+                <input type="text" autoComplete="name" value={nama} onChange={(e) => { setNama(e.target.value); setErrors((p) => ({ ...p, nama: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={{ ...selectStyle, border: `1px solid ${errors.nama ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Ahmad Fauzi" />
                 {errors.nama && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.nama}</p>}
               </div>
-              <div>
-                <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Email</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={selectStyle} placeholder="nama@email.com" />
-              </div>
-              <div data-field="whatsapp">
+              <div className="sm:col-span-2" data-field="whatsapp">
                 <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.whatsapp ? "#e74c3c" : "var(--text-secondary)" }}>Nomor WhatsApp <span style={{ color: "var(--gold)" }}>*</span></label>
-                <input type="tel" value={whatsapp} onChange={(e) => { setWhatsapp(e.target.value); setErrors((p) => ({ ...p, whatsapp: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.whatsapp ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="0812 3456 7890" />
+                <input type="tel" inputMode="tel" autoComplete="tel" value={whatsapp} onChange={(e) => { setWhatsapp(e.target.value); setErrors((p) => ({ ...p, whatsapp: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={{ ...selectStyle, border: `1px solid ${errors.whatsapp ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="0812 3456 7890" />
                 {errors.whatsapp && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.whatsapp}</p>}
               </div>
             </div>
@@ -893,11 +889,6 @@ function CheckoutContent() {
                     <button type="button" onClick={() => { setShowNewAddress(false); const a = savedAddresses.find((x) => x.is_default) || savedAddresses[0]; if (a) handleSelectAddress(a); }} className="text-xs font-medium" style={{ color: "#8b6f42" }}>← Kembali ke alamat tersimpan</button>
                   </div>
                 )}
-                <div className="sm:col-span-2" data-field="alamat">
-                  <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.alamat ? "#e74c3c" : "var(--text-secondary)" }}>Alamat Lengkap <span style={{ color: "var(--gold)" }}>*</span></label>
-                  <textarea rows={3} value={alamat} onChange={(e) => { setAlamat(e.target.value); setErrors((p) => ({ ...p, alamat: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui resize-none" style={{ ...selectStyle, border: `1px solid ${errors.alamat ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Jalan, nomor rumah, RT/RW, kelurahan" />
-                  {errors.alamat && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.alamat}</p>}
-                </div>
                 <div className="sm:col-span-2" data-field="provinsi">
                   <WilayahSelect
                     label="Provinsi"
@@ -919,7 +910,7 @@ function CheckoutContent() {
                   {wilayahManual ? (
                     <>
                       <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.kota ? "#e74c3c" : "var(--text-secondary)" }}>Kota / Kabupaten <span style={{ color: "var(--gold)" }}>*</span></label>
-                      <input type="text" value={kota} onChange={(e) => { setKota(e.target.value); setErrors((p) => ({ ...p, kota: "" })); lastResolvedRef.current = ""; }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kota ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Jakarta Barat" />
+                      <input type="text" value={kota} onChange={(e) => { setKota(e.target.value); setErrors((p) => ({ ...p, kota: "" })); lastResolvedRef.current = ""; }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kota ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Jakarta Barat" />
                       {errors.kota && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.kota}</p>}
                     </>
                   ) : (
@@ -949,7 +940,7 @@ function CheckoutContent() {
                         lastResolvedRef.current = "";
                         setShipOptions([]);
                         setSelectedShipping(null);
-                      }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kecamatan ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Cengkareng" />
+                      }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kecamatan ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Contoh: Cengkareng" />
                       {errors.kecamatan && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.kecamatan}</p>}
                     </>
                   ) : (
@@ -982,14 +973,27 @@ function CheckoutContent() {
                     {wilayahManual ? "← Kembali pilih dari daftar" : "Kecamatan tidak ada di daftar? Ketik manual"}
                   </button>
                 </div>
-                <div data-field="kodepos">
-                  <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.kodepos ? "#e74c3c" : "var(--text-secondary)" }}>Kode Pos</label>
-                  <input type="text" value={kodepos} onChange={(e) => { setKodepos(e.target.value); setErrors((p) => ({ ...p, kodepos: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kodepos ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="40123" />
-                  {errors.kodepos && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.kodepos}</p>}
+                <div className="sm:col-span-2" data-field="alamat">
+                  <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.alamat ? "#e74c3c" : "var(--text-secondary)" }}>Alamat Lengkap <span style={{ color: "var(--gold)" }}>*</span></label>
+                  <textarea rows={3} autoComplete="street-address" value={alamat} onChange={(e) => { setAlamat(e.target.value); setErrors((p) => ({ ...p, alamat: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui resize-none" style={{ ...selectStyle, border: `1px solid ${errors.alamat ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="Jalan, nomor rumah, RT/RW, kelurahan" />
+                  {errors.alamat && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.alamat}</p>}
                 </div>
+                {/* Kode pos diisi server dari kota + kecamatan; kolomnya hanya muncul kalau wilayah diketik manual. */}
+                {wilayahManual && (
+                  <div className="sm:col-span-2" data-field="kodepos">
+                    <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.kodepos ? "#e74c3c" : "var(--text-secondary)" }}>Kode Pos (opsional)</label>
+                    <input type="text" inputMode="numeric" autoComplete="postal-code" value={kodepos} onChange={(e) => { setKodepos(e.target.value); setErrors((p) => ({ ...p, kodepos: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={{ ...selectStyle, border: `1px solid ${errors.kodepos ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="40123" />
+                    {errors.kodepos && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.kodepos}</p>}
+                  </div>
+                )}
                 <div className="sm:col-span-2">
                   <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Catatan pesanan (opsional)</label>
-                  <input type="text" value={catatanKurir} onChange={(e) => setCatatanKurir(e.target.value)} className="w-full checkout-input rounded-xl px-4 py-3.5 text-[15px] font-ui" style={selectStyle} placeholder="Contoh: packing khusus, tambah nama, dll." />
+                  <input type="text" value={catatanKurir} onChange={(e) => setCatatanKurir(e.target.value)} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={selectStyle} placeholder="Contoh: packing khusus" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: "var(--text-secondary)" }}>Email (opsional)</label>
+                  <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={selectStyle} placeholder="nama@email.com" />
+                  <p className="text-[11px] font-ui mt-1.5" style={{ color: "var(--text-muted)" }}>Untuk bukti pembayaran. Kalau dikosongkan, info pesanan dikirim lewat WhatsApp.</p>
                 </div>
               </div>
             )}
@@ -1233,7 +1237,7 @@ function CheckoutContent() {
             ) : (
               <>
                 <div className="flex gap-2 mt-5 sm:mt-6 min-w-0">
-                  <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} className="checkout-input flex-1 min-w-0 w-full rounded-xl px-3.5 sm:px-4 py-3 text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" }} placeholder="Kode promo" />
+                  <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} className="checkout-input flex-1 min-w-0 w-full rounded-xl px-3.5 sm:px-4 py-3 text-base sm:text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" }} placeholder="Kode promo" />
                   <button type="button" onClick={applyPromo} className="shrink-0 whitespace-nowrap rounded-xl px-4 sm:px-5 py-3 text-sm font-ui font-semibold" style={{ background: "#e8e2da", color: "var(--espresso)" }}>Terapkan</button>
                 </div>
                 {promoError && <p className="text-[11px] mt-1.5 font-ui" style={{ color: "#e74c3c" }}>{promoError}</p>}

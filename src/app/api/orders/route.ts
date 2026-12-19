@@ -98,6 +98,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Item pesanan kosong" }, { status: 400 });
     }
 
+    // Kode pos tidak lagi ditanyakan di form checkout. Kalau kosong, dicari dari kota + kecamatan
+    // (J&T butuh receiverZip; tanpa ini resi jatuh ke "00000"). Kandidat pertama dipakai.
+    let postalCode = String(shipping.postalCode ?? "").trim();
+    if (!postalCode) {
+      const { kodePosDariWilayah } = await import("@/lib/kodepos");
+      postalCode = kodePosDariWilayah(shipping.city, shipping.district)[0] ?? "";
+    }
+
     // ── Payment method: id metode dari admin (bank / QRIS / e-wallet / COD) ──
     const rawPayment = typeof body.paymentMethod === "string" ? body.paymentMethod : "";
     let paymentValue = "";
@@ -459,7 +467,7 @@ export async function POST(request: NextRequest) {
         // tanpa perlu menebak dari teks alamat.
         shipping_kecamatan: String(shipping.district || "").trim() || null,
         shipping_province: String(shipping.province || "").trim() || null,
-        shipping_postal_code: shipping.postalCode || null,
+        shipping_postal_code: postalCode || null,
         shipping_notes: shipping.notes || null,
         shipping_method: verifiedShippingMethod,
         shipping_cost: verifiedShippingCost,
