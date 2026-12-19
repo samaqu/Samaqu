@@ -1329,6 +1329,60 @@ function CheckoutContent() {
               </div>
             )}
 
+            {/* Extra Cover & Hanger: tambahan opsional, bawaan mati. Tombol "Tambah" (bukan centang) supaya
+                tidak terbaca sebagai sesuatu yang sudah termasuk; keterangan menegaskan "belum termasuk". */}
+            {coverAda && (
+              <div className="mt-5 sm:mt-6">
+                <div className="rounded-2xl p-4" style={{ background: extraCover ? "rgba(0,0,0,.04)" : "white", border: `1.5px solid ${extraCover ? "var(--espresso)" : "rgba(0,0,0,.15)"}` }}>
+                  <p className="text-[11px] font-ui font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Lengkapi dengan</p>
+                  <div className="mt-1 flex items-baseline justify-between gap-3">
+                    <span className="text-[15px] font-ui font-semibold" style={{ color: "var(--espresso)" }}>Extra Cover & Hanger</span>
+                    <span className="text-sm font-ui font-semibold whitespace-nowrap" style={{ color: "var(--espresso)" }}>+Rp {(coverCatalog?.price ?? OPEN_ORDER_ADDON.price).toLocaleString("id-ID")}</span>
+                  </div>
+                  <p className="mt-1 text-xs font-ui leading-snug" style={{ color: "var(--text-muted)" }}>
+                    {extraCover ? "Ditambahkan ke pesananmu." : "Belum termasuk dalam pesananmu. Cover pelindung + hanger Samaqu, satu set per pesanan."}
+                  </p>
+                  {extraCover && (
+                    <div className="mt-3">
+                      <p className="mb-1.5 text-[11px] font-ui font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Pilih jenis</p>
+                      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Jenis cover">
+                        {ADDON_COVER_OPTIONS.map((o) => {
+                          const aktif = o.color === coverPilih;
+                          const ada = coverTersedia(o.color);
+                          const sedikit = ada && (coverCatalog?.stock[o.color] ?? 0) <= 5;
+                          return (
+                            <button
+                              key={o.color}
+                              type="button"
+                              role="radio"
+                              aria-checked={aktif}
+                              disabled={!ada}
+                              onClick={() => setAddonCover(o.color)}
+                              className="rounded-xl px-3 py-2.5 text-left text-[13px] font-ui font-semibold transition disabled:opacity-40"
+                              style={{ background: aktif ? "var(--espresso)" : "white", color: aktif ? "var(--cream)" : "var(--espresso)", border: `1.5px solid ${aktif ? "var(--espresso)" : "rgba(0,0,0,.2)"}` }}
+                            >
+                              <span className="block leading-tight">{o.label}</span>
+                              <span className="mt-0.5 block text-[11px] font-medium opacity-70">{ada ? (sedikit ? "Stok terbatas" : "Tersedia") : "Habis"}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { trackCheckout(extraCover ? "cover_off" : "cover_on"); setExtraCover((v) => !v); }}
+                    className="mt-3 w-full rounded-xl py-3 text-sm font-ui font-semibold transition-all active:scale-[.99]"
+                    style={extraCover
+                      ? { background: "white", color: "var(--espresso)", border: "1.5px solid rgba(0,0,0,.2)" }
+                      : { background: "var(--espresso)", color: "var(--cream)", border: "1.5px solid var(--espresso)" }}
+                  >
+                    {extraCover ? "Hapus dari pesanan" : "+ Tambah ke pesanan"}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Promo */}
             {promoApplied ? (
               <div className="flex items-center justify-between mt-5 sm:mt-6 rounded-xl px-4 py-3" style={{ background: "rgba(75,122,78,.06)", border: "1px solid rgba(75,122,78,.15)" }}>
@@ -1348,53 +1402,6 @@ function CheckoutContent() {
               </>
             )}
 
-            {/* Add-on Extra Cover & Hanger: kartu satu ketukan, bawaan mati */}
-            {coverAda && (
-              <div className="mt-5 sm:mt-6">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={extraCover}
-                  onClick={() => { trackCheckout(extraCover ? "cover_off" : "cover_on"); setExtraCover((v) => !v); }}
-                  className="w-full flex items-center gap-3 rounded-2xl p-4 text-left transition-all active:scale-[.99]"
-                  style={{ background: extraCover ? "rgba(0,0,0,.04)" : "white", border: `1.5px solid ${extraCover ? "var(--espresso)" : "rgba(0,0,0,.15)"}` }}
-                >
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-ui font-semibold" style={{ color: "var(--espresso)" }}>Cover & Hanger</span>
-                    <span className="block text-xs font-ui mt-0.5 leading-snug" style={{ color: "var(--text-muted)" }}>Pelindung baju + hanger. Opsional.</span>
-                  </span>
-                  <span className="text-sm font-ui font-semibold whitespace-nowrap" style={{ color: "var(--espresso)" }}>+Rp {(coverCatalog?.price ?? OPEN_ORDER_ADDON.price).toLocaleString("id-ID")}</span>
-                  <span className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all" style={{ border: `2px solid ${extraCover ? "var(--espresso)" : "rgba(0,0,0,.25)"}`, background: extraCover ? "var(--espresso)" : "transparent", color: "white" }}>
-                    {extraCover && <Check size={14} strokeWidth={3} />}
-                  </span>
-                </button>
-                {extraCover && (
-                  <div className="grid grid-cols-2 gap-2 mt-2" role="radiogroup" aria-label="Jenis cover">
-                    {ADDON_COVER_OPTIONS.map((o) => {
-                      const aktif = o.color === coverPilih;
-                      const ada = coverTersedia(o.color);
-                      const sedikit = ada && (coverCatalog?.stock[o.color] ?? 0) <= 5;
-                      return (
-                        <button
-                          key={o.color}
-                          type="button"
-                          role="radio"
-                          aria-checked={aktif}
-                          disabled={!ada}
-                          onClick={() => setAddonCover(o.color)}
-                          className="rounded-xl px-3 py-2.5 text-left text-[13px] font-ui font-semibold transition disabled:opacity-40"
-                          style={{ background: aktif ? "var(--espresso)" : "white", color: aktif ? "var(--cream)" : "var(--espresso)", border: `1.5px solid ${aktif ? "var(--espresso)" : "rgba(0,0,0,.2)"}` }}
-                        >
-                          <span className="block leading-tight">{o.label}</span>
-                          <span className="mt-0.5 block text-[11px] font-medium opacity-70">{ada ? (sedikit ? "Stok terbatas" : "Tersedia") : "Habis"}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Totals */}
             <div className="mt-5 sm:mt-6 pt-4 sm:pt-5 space-y-2 sm:space-y-2.5 text-sm font-ui" style={{ borderTop: "1px solid rgba(0,0,0,.15)" }}>
               <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
@@ -1402,7 +1409,7 @@ function CheckoutContent() {
               </div>
               {coverDipakai && (
                 <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
-                  <span>Cover & Hanger</span><span>Rp {coverHarga.toLocaleString("id-ID")}</span>
+                  <span>Extra Cover & Hanger</span><span>Rp {coverHarga.toLocaleString("id-ID")}</span>
                 </div>
               )}
               <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
