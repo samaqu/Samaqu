@@ -6,7 +6,7 @@ import { X, SlidersHorizontal, Check } from "lucide-react";
 import { colorMap, type Category } from "@/lib/katalog-data";
 import { priceRanges, type FilterState } from "@/lib/katalog-filter";
 
-const allSizes = ["S", "M", "L", "XL", "XXL"];
+const allSizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
 const allColors = [
   "Superblack", "Broken White", "Latte", "Grey Indigo", "Mint", "Navy",
@@ -20,9 +20,14 @@ interface FilterDrawerProps {
   initial: FilterState;
   onApply: (filters: FilterState) => void;
   activeCount: number;
+  /** Opsi dinamis dari data katalog; kalau kosong dipakai daftar bawaan. */
+  sizeOptions?: string[];
+  colorOptions?: string[];
 }
 
-export default function FilterDrawer({ open, onClose, initial, onApply, activeCount }: FilterDrawerProps) {
+export default function FilterDrawer({ open, onClose, initial, onApply, activeCount, sizeOptions, colorOptions }: FilterDrawerProps) {
+  const daftarUkuran = sizeOptions && sizeOptions.length > 0 ? sizeOptions : allSizes;
+  const daftarWarna = colorOptions && colorOptions.length > 0 ? colorOptions : allColors;
   const [sizes, setSizes] = useState<string[]>(initial.sizes);
   const [colors, setColors] = useState<string[]>(initial.colors);
   const [priceRange, setPriceRange] = useState<string | null>(initial.priceRange);
@@ -102,7 +107,7 @@ export default function FilterDrawer({ open, onClose, initial, onApply, activeCo
               {/* Ukuran */}
               <FilterSection title="Ukuran">
                 <div className="flex flex-wrap gap-2">
-                  {allSizes.map((s) => {
+                  {daftarUkuran.map((s) => {
                     const active = sizes.includes(s);
                     return (
                       <button key={s} onClick={() => toggleSize(s)}
@@ -122,7 +127,7 @@ export default function FilterDrawer({ open, onClose, initial, onApply, activeCo
               {/* Warna */}
               <FilterSection title="Warna">
                 <div className="flex flex-wrap gap-2">
-                  {allColors.map((c) => {
+                  {daftarWarna.map((c) => {
                     const active = colors.includes(c);
                     return (
                       <button key={c} onClick={() => toggleColor(c)}

@@ -10,14 +10,51 @@ export const priceRanges = [
   { id: "above500", label: "Di atas Rp 500.000", min: 500001, max: Infinity },
 ];
 
-/** Terapkan filter katalog ke daftar produk. */
-export function applyFilters<T extends { colors: string[]; price: number }>(
+/** Urutan tampil ukuran di laci filter. Ukuran lain yang ada di data ditaruh setelahnya. */
+export const URUTAN_UKURAN = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
+
+/**
+ * Warna produk untuk filter. Warna di data dipakai kalau ada; thobe, vest, dan koko menyimpan
+ * warnanya di NAMA ("Thobe Latte", "Vest Duha Series Dark Taupe") sementara kolom warnanya cuma
+ * "default", jadi warna diambil dari nama setelah awalan jenis dan akhiran kode kain ("C-01").
+ */
+export function warnaProduk(p: { name: string; colors: string[] }): string[] {
+  const dariData = (p.colors || []).map((c) => c.trim()).filter((c) => c && c.toLowerCase() !== "default");
+  if (dariData.length > 0) return dariData;
+  const dariNama = String(p.name || "")
+    .replace(/^(Thobe|Kandora|Koko Tahsin Series|Koko|Vest Duha Series|Vest)\s+/i, "")
+    .replace(/\s+C-\d+$/i, "")
+    .trim();
+  return dariNama ? [dariNama] : [];
+}
+
+/** Urutkan daftar ukuran sesuai `URUTAN_UKURAN`; yang tidak dikenal di belakang. "ALL SIZE" dibuang. */
+export function urutkanUkuran(ukuran: Iterable<string>): string[] {
+  const unik = [...new Set([...ukuran].filter((s) => s && s.toUpperCase() !== "ALL SIZE"))];
+  const rank = (s: string) => { const i = URUTAN_UKURAN.indexOf(s); return i === -1 ? 999 : i; };
+  return unik.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+/**
+ * Terapkan filter katalog ke daftar produk.
+ * `ukuranTersedia(p)` mengembalikan ukuran yang masih ADA STOKNYA untuk produk itu, atau null kalau
+ * data stok belum termuat (filter ukuran dilewati supaya katalog tidak kosong karena stok belum siap).
+ */
+export function applyFilters<T extends { name: string; colors: string[]; price: number }>(
   items: T[],
   filters: FilterState,
+  ukuranTersedia?: (p: T) => string[] | null,
 ): T[] {
   let result = items;
   if (filters.colors.length > 0) {
-    result = result.filter((p) => p.colors.some((c) => filters.colors.includes(c)));
+    const pilih = filters.colors.map((c) => c.toLowerCase());
+    result = result.filter((p) => warnaProduk(p).some((c) => pilih.includes(c.toLowerCase())));
+  }
+  if (filters.sizes.length > 0 && ukuranTersedia) {
+    result = result.filter((p) => {
+      const ada = ukuranTersedia(p);
+      return ada === null || ada.some((s) => filters.sizes.includes(s));
+    });
   }
   if (filters.priceRange) {
     const range = priceRanges.find((r) => r.id === filters.priceRange);

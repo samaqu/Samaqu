@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useCallback, useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { m as motion, AnimatePresence, type Variants } from "framer-motion";
@@ -20,7 +20,7 @@ import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/Toast";
-import { applyFilters, type FilterState } from "@/lib/katalog-filter";
+import { applyFilters, urutkanUkuran, warnaProduk, type FilterState } from "@/lib/katalog-filter";
 import { getKainGradient, getKainSwatchColor } from "@/lib/kain-series-color";
 import { SITE_URL } from "@/lib/site-config";
 import { useWishlist } from "@/lib/use-wishlist";
@@ -365,6 +365,8 @@ export default function KatalogPage() {
   const [loading, setLoading] = useState(true);
   const [colorHex, setColorHex] = useState<Record<string, string>>({});
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
+  /** Ukuran yang masih ada stoknya per produk (dari stok efektif varian). null = belum termuat atau gagal. */
+  const [ukuranByProduct, setUkuranByProduct] = useState<Record<string, string[]> | null>(null);
   // Query stok GAGAL ≠ semua produk habis. Tanpa ini setiap kartu tampil "Sold Out".
   const [stockLoadFailed, setStockLoadFailed] = useState(false);
   const [katalogInfoImages, setKatalogInfoImages] = useState<{ id: string; category: string; type: string; image_url: string; alt_text: string }[]>([]);
@@ -392,7 +394,7 @@ export default function KatalogPage() {
          */
         supabase
           .from("product_variant_stock")
-          .select("product_id, color, hex, effective_stock, is_sellable")
+          .select("product_id, color, size, hex, effective_stock, is_sellable")
           .in("product_id", data.map((p) => p.id))
           .then(({ data: rows, error }) => {
             // Query gagal JANGAN membuat semua kartu tampak "Sold Out".
@@ -407,10 +409,18 @@ export default function KatalogPage() {
             (rows || []).forEach((v) => {
               if (v.is_sellable === false) return;
               if (v.hex) map[`${v.product_id}::${v.color}`] = v.hex;
-              stockMap[v.product_id] = (stockMap[v.product_id] || 0) + (Number(v.effective_stock) || 0);
+              const stok = Number(v.effective_stock) || 0;
+              stockMap[v.product_id] = (stockMap[v.product_id] || 0) + stok;
+            });
+            // Hanya ukuran yang ada stoknya yang dihitung "tersedia".
+            const tersedia: Record<string, string[]> = {};
+            (rows || []).forEach((v) => {
+              if (v.is_sellable === false || !v.size || (Number(v.effective_stock) || 0) <= 0) return;
+              (tersedia[v.product_id] ||= []).push(String(v.size));
             });
             setColorHex(map);
             setStockByProduct(stockMap);
+            setUkuranByProduct(tersedia);
           });
       }
     });
@@ -452,6 +462,25 @@ export default function KatalogPage() {
     return [...new Set(products.filter((p) => p.category === category && (p.jenis_kain?.name || p.kain)).map((p) => (p.jenis_kain?.name || p.kain) as string))];
   }, [products, category]);
 
+  /* Ukuran yang masih ada stoknya per kartu (gabungan semua series dalam kartu). null = stok belum termuat. */
+  const ukuranTersedia = useCallback(
+    (p: { id: string }) => {
+      if (!ukuranByProduct) return null;
+      const anggota = memberIdsByRep[p.id] ?? [p.id];
+      return [...new Set(anggota.flatMap((id) => ukuranByProduct[id] ?? []))];
+    },
+    [ukuranByProduct, memberIdsByRep],
+  );
+  /* Opsi laci filter dari data: ukuran yang ada, dan warna produk pada kategori yang sedang dilihat */
+  const opsiUkuran = useMemo(
+    () => (ukuranByProduct ? urutkanUkuran(Object.values(ukuranByProduct).flat()) : []),
+    [ukuranByProduct],
+  );
+  const opsiWarna = useMemo(() => {
+    const dalamKategori = category === "Semua" ? catalogItems : catalogItems.filter((p) => p.category === category);
+    return [...new Set(dalamKategori.flatMap((p) => warnaProduk(p)))].sort((a, b) => a.localeCompare(b));
+  }, [catalogItems, category]);
+
   /* Filtered products (sudah di-group per produk utama) */
   const filtered = useMemo(() => {
     let result = [...catalogItems];
@@ -481,14 +510,14 @@ export default function KatalogPage() {
     }
 
     // Apply drawer filters
-    result = applyFilters(result, drawerFilters);
+    result = applyFilters(result, drawerFilters, ukuranTersedia);
 
     if (sort === "az") {
       result.sort((a, b) => a.name.localeCompare(b.name));
     }
 
     return result;
-  }, [catalogItems, category, selectedKain, selectedColor, selectedSeries, sort, searchQuery, drawerFilters]);
+  }, [catalogItems, category, selectedKain, selectedColor, selectedSeries, sort, searchQuery, drawerFilters, ukuranTersedia]);
 
   const visible = filtered.slice(0, visibleCount);
   const hasMore = visibleCount < filtered.length;
@@ -862,6 +891,8 @@ export default function KatalogPage() {
           initial={drawerFilters}
           onApply={setDrawerFilters}
           activeCount={drawerFilterCount}
+          sizeOptions={opsiUkuran}
+          colorOptions={opsiWarna}
         />
       ) : null}
 
