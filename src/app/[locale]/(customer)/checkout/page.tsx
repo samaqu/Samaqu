@@ -13,6 +13,7 @@ import { getWhatsAppLink } from "@/lib/store-settings";
 import { localPhone } from "@/lib/whatsapp";
 import { trackInitiateCheckout, sendCAPIEvent, getMetaBrowserIds } from "@/lib/meta-pixel";
 import { metaCatalogItemId } from "@/lib/meta-catalog";
+import { trackCheckout } from "@/lib/checkout-track";
 import { isPaketItem, isPaketSize, variantName } from "@/lib/item-label";
 import { PaymentIcon } from "@/lib/payment-icons";
 import { fetchActivePaymentMethods, isOnlinePaymentMethod, normalizeMethodType, paymentMethodLabel, type PaymentMethodRow } from "@/lib/payment-methods";
@@ -246,6 +247,7 @@ function CheckoutContent() {
 
   /** Tamu yang sudah punya akun: masuk dulu, lalu kembali ke checkout (produk yang dipilih ikut terbawa). */
   function goLogin() {
+    trackCheckout("login_klik");
     const localePath = window.location.pathname.split("/")[1] || "id";
     router.push(`/${localePath}/akun/login?redirect=${encodeURIComponent("/checkout" + window.location.search)}`);
   }
@@ -397,8 +399,10 @@ function CheckoutContent() {
       if (!user) {
         // Tamu boleh checkout: server membuat/menautkan akun dari nomor WhatsApp. Tanpa alamat tersimpan.
         setIsGuest(true);
+        trackCheckout("lihat_checkout", { tamu: true }, true);
         return;
       }
+      trackCheckout("lihat_checkout", { tamu: false }, true);
       if (realEmail(user.email)) setEmail(realEmail(user.email));
       console.log("[CHECKOUT] 📇 User ID:", user.id);
       const { data, error } = await supabase
@@ -661,6 +665,23 @@ function CheckoutContent() {
     if (sama) setSelectedShipping(sama);
   }, [shipOptions]);
 
+  // ── Pelacakan corong checkout: tanpa data pribadi (lihat src/lib/checkout-track.ts) ──
+  useEffect(() => {
+    if (nama.trim().length >= 2 && validatePhone(whatsapp)) trackCheckout("kontak_terisi", undefined, true);
+  }, [nama, whatsapp]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (kecamatanName.trim() || selectedAddressId) trackCheckout("wilayah_dipilih", undefined, true);
+  }, [kecamatanName, selectedAddressId]);
+  useEffect(() => {
+    if (shipOptions.length > 0) trackCheckout("ongkir_tampil", undefined, true);
+  }, [shipOptions.length]);
+  useEffect(() => {
+    if (selectedShipping) trackCheckout("ongkir_dipilih", { kurir: selectedShipping.courier }, true);
+  }, [selectedShipping]);
+  useEffect(() => {
+    if (payment) trackCheckout("bayar_dipilih", undefined, true);
+  }, [payment]);
+
   function handleSelectAddress(addr: SavedAddress) {
     console.log("[CHECKOUT] 👆 User selected address:", { id: addr.id, label: addr.label, kecamatan: addr.kecamatan, city: addr.city, district_id: addr.district_id });
     setSelectedAddressId(addr.id);
@@ -691,6 +712,7 @@ function CheckoutContent() {
 
   async function handleSubmit() {
     console.log("[CHECKOUT] 📦 === ORDER SUBMIT START ===");
+    trackCheckout("klik_buat_pesanan");
     const selectedAddr = savedAddresses.find((a) => a.id === selectedAddressId);
     const e: Record<string, string> = {};
     if (!nama.trim()) e.nama = "Nama lengkap wajib diisi";
@@ -710,6 +732,7 @@ function CheckoutContent() {
       console.log("[CHECKOUT] ❌ Validation errors:", e);
       setErrors(e);
       const firstKey = Object.keys(e)[0];
+      trackCheckout("gagal_buat_pesanan", { alasan: "validasi", field: firstKey });
       const el = document.querySelector(`[data-field="${firstKey}"]`);
       if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
@@ -810,6 +833,7 @@ function CheckoutContent() {
 
       console.log("[CHECKOUT] ✅ ORDER SUCCESS:", data.orderNumber);
       setOrderPlaced(true);
+      trackCheckout("pesanan_jadi", { tamu: isGuest, cover: coverDipakai });
       clearCart();
       const orderNum = data.orderNumber || generateOrderNumber();
       // Pembayaran online (Mayar): link bayar dibuat server saat pesanan dibuat, jadi customer
@@ -829,6 +853,7 @@ function CheckoutContent() {
       router.push(`/checkout/success?order=${orderNum}${lookupQuery}`);
     } catch (err) {
       console.error("[CHECKOUT] ❌ Order submit error:", err);
+      trackCheckout("gagal_buat_pesanan", { alasan: "server", pesan: err instanceof Error ? err.message.slice(0, 50) : "tidak diketahui" });
       if (err instanceof Error && err.name === "TimeoutError") {
         console.error("[CHECKOUT] ❌ Request timed out after 30s");
       }
@@ -1330,7 +1355,7 @@ function CheckoutContent() {
                   type="button"
                   role="switch"
                   aria-checked={extraCover}
-                  onClick={() => setExtraCover((v) => !v)}
+                  onClick={() => { trackCheckout(extraCover ? "cover_off" : "cover_on"); setExtraCover((v) => !v); }}
                   className="w-full flex items-center gap-3 rounded-2xl p-4 text-left transition-all active:scale-[.99]"
                   style={{ background: extraCover ? "rgba(0,0,0,.04)" : "white", border: `1.5px solid ${extraCover ? "var(--espresso)" : "rgba(0,0,0,.15)"}` }}
                 >

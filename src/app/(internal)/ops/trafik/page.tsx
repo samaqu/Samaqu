@@ -5,6 +5,7 @@ import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import * as LucideIcons from "lucide-react";
 import { base44 } from "@/lib/ops-api";
+import CheckoutFunnelCard from "@/components/ops/CheckoutFunnelCard";
 
 /**
  * Trafik Web (/ops/trafik).
@@ -461,6 +462,8 @@ export default function OpsTrafficPage() {
               breakdowns={breakdowns}
             />
           </div>
+
+          <CheckoutFunnelCard days={days} />
 
           <p className="text-[11px] text-slate-400">
             Tanpa cookie · tanpa IP mentah (hash harian) · halaman internal (ops, panel-admin, admin,

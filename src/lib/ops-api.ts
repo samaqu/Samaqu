@@ -82,6 +82,8 @@ const VOID_RESI = "/api/ops/void-resi";
 const CUSTOMERS = "/api/ops/customers";
 /** Trafik web dari pencatat sisi server (tabel `web_visits`) — bukan Web Analytics Vercel. */
 const ANALYTICS = "/api/ops/analytics";
+/** Corong langkah checkout (tabel `checkout_events`). */
+const CHECKOUT_FUNNEL = "/api/ops/checkout-funnel";
 
 /** Base44 memakai sort "-created_date" (desc). Kita terjemahkan ke parameter API. */
 function sortParam(sort?: string) {
@@ -638,6 +640,16 @@ export const base44 = {
      * diblokir ad blocker; halaman internal tidak pernah ikut dihitung.
      */
     Analytics: {
+      async checkoutFunnel(days = 7) {
+        return call<{
+          days: number;
+          langkah: Array<{ kejadian: string; sesi: number }>;
+          cover: { on: number; off: number };
+          loginKlik: number;
+          tamu: { ya: number; tidak: number };
+          gagal: Array<{ alasan: string; jumlah: number }>;
+        }>("GET", `${CHECKOUT_FUNNEL}?days=${days}`);
+      },
       async traffic(days = 7) {
         return call<{
           days: number;
