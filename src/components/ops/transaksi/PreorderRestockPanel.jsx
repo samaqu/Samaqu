@@ -218,13 +218,15 @@ export default function PreorderRestockPanel({ open, onClose, demand, orders, on
                       const { qty, stockAfter, stillShort } = afterArrival(row, incoming[row.pool]);
                       const covered = row.short > 0 && stillShort === 0;
                       return (
-                        <li key={row.pool} data-testid="po-restock-row" className={`rounded-2xl border px-4 py-3 transition-colors duration-300 ${covered ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30" : row.short > 0 ? "border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/20" : "border-slate-200 dark:border-slate-800"}`}>
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <b className="block truncate text-sm">{row.name}</b>
-                              <span className="block truncate text-[11px] text-slate-500">{label(row)}</span>
-                            </div>
-                            <span className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-xs font-black shadow-sm dark:bg-slate-800">{row.size}</span>
+                        <li key={row.pool} data-testid="po-restock-row" className={`flex items-stretch gap-3 rounded-2xl border px-3 py-3 transition-colors duration-300 ${covered ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30" : row.short > 0 ? "border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/20" : "border-slate-200 dark:border-slate-800"}`}>
+                          <div data-testid="po-restock-size" className="flex w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-slate-900 text-white shadow-sm dark:bg-amber-500 dark:text-slate-900">
+                            <span className="text-[9px] font-bold uppercase tracking-[0.18em] opacity-60">Ukuran</span>
+                            <span className="text-2xl font-black leading-tight">{row.size}</span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                          <div className="min-w-0">
+                            <b className="block truncate text-sm">{row.name}</b>
+                            <span className="block truncate text-[11px] text-slate-500">{label(row)}</span>
                           </div>
                           <div className="mt-2 flex items-end justify-between gap-3">
                             <p className="text-[11px] leading-5 text-slate-500">
@@ -245,6 +247,7 @@ export default function PreorderRestockPanel({ open, onClose, demand, orders, on
                               />
                               <button type="button" onClick={() => setQty(row.pool, qty + 1)} aria-label="Tambah" className="grid h-9 w-9 place-items-center rounded-full bg-amber-500 text-white shadow-sm transition active:scale-90"><Plus size={15} /></button>
                             </div>
+                          </div>
                           </div>
                         </li>
                       );
@@ -269,7 +272,7 @@ export default function PreorderRestockPanel({ open, onClose, demand, orders, on
                   return (
                     <li key={row.pool} className="flex items-center justify-between gap-3 px-4 py-3">
                       <span className="min-w-0">
-                        <b className="block truncate text-sm">{row.name} <span className="text-slate-400">· {row.size}</span></b>
+                        <b className="block truncate text-sm"><span className="mr-2 inline-grid min-w-8 place-items-center rounded-lg bg-slate-900 px-1.5 py-0.5 text-xs font-black text-white dark:bg-amber-500 dark:text-slate-900">{row.size}</span>{row.name}</b>
                         <span className="block truncate text-[11px] text-slate-500">{label(row)}</span>
                       </span>
                       <span className="shrink-0 text-right text-xs">
