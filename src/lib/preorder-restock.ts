@@ -71,7 +71,7 @@ export function clampQty(value: unknown): number {
 }
 
 /** Stok sesudah barang datang + sisa kurang. */
-export function afterArrival(row: RestockRow, incoming: number) {
+export function afterArrival(row: RestockRow, incoming: unknown) {
   const qty = clampQty(incoming);
   const stockAfter = row.stock + qty;
   return { qty, stockAfter, stillShort: Math.max(0, row.need - stockAfter) };
