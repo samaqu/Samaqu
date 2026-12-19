@@ -4,6 +4,7 @@ import { buildFbc, getClientIp, getMetaCookies, sendMetaPurchaseEvent } from "@/
 import { isPaymentMethodId, legacyPaymentType } from "@/lib/payment-methods";
 import { activationLinkIfPending, resolveGuestCustomer, type PelangganCheckout } from "@/lib/customer-activation";
 import { saveCustomerAddress } from "@/lib/customer-address";
+import { OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, resolveSelectableCover } from "@/lib/open-order-config";
 import { phoneDigits } from "@/lib/customer-id";
 import {
   notifyAdminNewOrder,
@@ -238,13 +239,53 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // ── Add-on Extra Cover & Hanger (opsional, SATU per pesanan) ──
+    // Browser hanya mengirim pilihannya (`addonCover`); baris, harga, stok, dan berat ditentukan
+    // server dari katalog, sama seperti Open Order. Berat ikut masuk hitungan ongkir di bawah.
+    const addonRaw = typeof body.addonCover === "string" ? body.addonCover.trim() : "";
+    let hargaCover = 0;
+    if (addonRaw) {
+      const pilihan = resolveSelectableCover(addonRaw);
+      if (!pilihan) return NextResponse.json({ error: "Pilihan cover tidak valid." }, { status: 400 });
+      const [{ data: coverProduk }, { data: coverVarian }] = await Promise.all([
+        supabase.from("products").select("id, name, price").eq("id", OPEN_ORDER_ADDON_TARGET_ID).maybeSingle(),
+        supabase
+          .from("product_variants")
+          .select("price_override, is_sellable")
+          .eq("product_id", OPEN_ORDER_ADDON_TARGET_ID)
+          .eq("color", pilihan.color)
+          .eq("size", OPEN_ORDER_ADDON_VARIANT.size)
+          .maybeSingle(),
+      ]);
+      if (!coverProduk || !coverVarian || coverVarian.is_sellable === false) {
+        return NextResponse.json(
+          { error: "Extra Cover & Hanger sedang tidak tersedia. Hapus pilihan cover lalu coba lagi." },
+          { status: 400 },
+        );
+      }
+      const override = Math.round(Number(coverVarian.price_override) || 0);
+      hargaCover = override > 0 ? override : Math.round(Number(coverProduk.price) || 0);
+      validatedItems.push({
+        productId: OPEN_ORDER_ADDON_TARGET_ID,
+        name: String(coverProduk.name || OPEN_ORDER_ADDON.name),
+        color: pilihan.color,
+        size: OPEN_ORDER_ADDON_VARIANT.size,
+        quantity: 1,
+        price: hargaCover,
+        customer_price: null,
+        minimum_price: null,
+        create_your_price_enabled: false,
+      });
+    }
+
     const orderNumber = generateOrderNumber();
     const subtotal = validatedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
     // Voucher dihitung dari subtotal SERVER. `body.discount` / `body.voucherId` diabaikan.
+    // Cover add-on TIDAK ikut dasar voucher (harganya tetap), jadi diskon hanya dari produk.
     const voucherCode = typeof body.voucherCode === "string" ? body.voucherCode.trim() : "";
     const voucherResult = voucherCode
-      ? await validateVoucherServer(voucherCode, subtotal, customer.whatsapp)
+      ? await validateVoucherServer(voucherCode, subtotal - hargaCover, customer.whatsapp)
       : null;
     if (voucherResult && !voucherResult.valid) {
       return NextResponse.json({ error: voucherResult.error }, { status: 400 });

@@ -3,7 +3,7 @@
 import { realEmail } from "@/lib/customer-id";
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Truck, Loader2, RefreshCw } from "lucide-react";
+import { Lock, Truck, Loader2, RefreshCw, Check } from "lucide-react";
 import { getProductById as getStaticProductById, type Product } from "@/lib/katalog-data";
 import { getProductById as getDbProductById } from "@/lib/db";
 import { sumWeightGramsBySize, productWeightMapFromRows, variantWeightMapFromRows, variantWeightKey } from "@/lib/shipping-weight";
@@ -21,6 +21,7 @@ import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
 import WilayahSelect from "@/components/wilayah/WilayahSelect";
 import { OngkirHargaPromo, OngkirPromoBadge, PROMO_RED, ongkirHematText } from "@/components/promo/OngkirPromo";
+import { ADDON_COVER_OPTIONS, OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, defaultCoverForCategories } from "@/lib/open-order-config";
 
 // `payCost`/`discount`/`promoLabel` hanya ada kalau promo ongkir sedang berlaku (dari /api/shipping/jnt-cost).
 // `cost` tetap tarif J&T asli dan itulah yang dikirim ke server untuk diverifikasi.
@@ -212,6 +213,37 @@ function CheckoutContent() {
   const [showNewAddress, setShowNewAddress] = useState(false);
   const [isGuest, setIsGuest] = useState(false);
 
+  // ── Add-on Extra Cover & Hanger (opsional, satu per pesanan). Harga, stok, dan berat dipastikan server. ──
+  const [extraCover, setExtraCover] = useState(false);
+  const [addonCover, setAddonCover] = useState("");
+  const [coverCatalog, setCoverCatalog] = useState<{ price: number; stock: Record<string, number> } | null>(null);
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      supabase.from("products").select("price").eq("id", OPEN_ORDER_ADDON_TARGET_ID).maybeSingle(),
+      // VIEW: `effective_stock` sudah memperhitungkan stok komponen (cover + hanger).
+      supabase.from("product_variant_stock").select("color, size, effective_stock, is_sellable").eq("product_id", OPEN_ORDER_ADDON_TARGET_ID),
+    ]).then(([prod, vari]) => {
+      if (!active || prod.error || vari.error || !prod.data) return;
+      const stock: Record<string, number> = {};
+      for (const row of vari.data || []) {
+        if (row.is_sellable !== false && row.size === OPEN_ORDER_ADDON_VARIANT.size) stock[String(row.color)] = Number(row.effective_stock) || 0;
+      }
+      setCoverCatalog({ price: Math.round(Number(prod.data.price) || OPEN_ORDER_ADDON.price), stock });
+    });
+    return () => { active = false; };
+  }, []);
+  const coverTersedia = (color: string) => (coverCatalog?.stock[color] ?? 0) > 0;
+  const coverDefault = defaultCoverForCategories(isCartMode ? items.map((i) => i.name) : [product?.name]);
+  /** Pilihan customer; kalau habis, jatuh ke pilihan awal dari isi pesanan, lalu ke jenis lain yang masih ada. */
+  const coverPilih = [addonCover, coverDefault, ...ADDON_COVER_OPTIONS.map((o) => o.color)].find((c) => c && coverTersedia(c)) || coverDefault;
+  const coverAda = ADDON_COVER_OPTIONS.some((o) => coverTersedia(o.color));
+  const coverDipakai = extraCover && coverTersedia(coverPilih);
+  const coverHarga = coverDipakai ? (coverCatalog?.price ?? OPEN_ORDER_ADDON.price) : 0;
+  /** Berat saat ongkir terakhir dihitung, dan layanan yang dipilih sebelum dihitung ulang. */
+  const beratOngkirRef = useRef<number | null>(null);
+  const layananDipilihRef = useRef("");
+
   /** Tamu yang sudah punya akun: masuk dulu, lalu kembali ke checkout (produk yang dipilih ikut terbawa). */
   function goLogin() {
     const localePath = window.location.pathname.split("/")[1] || "id";
@@ -401,6 +433,7 @@ function CheckoutContent() {
     const ids = Array.from(new Set([
       ...(isCartMode ? items.map((i) => i.id) : []),
       ...(productId ? [productId] : []),
+      OPEN_ORDER_ADDON_TARGET_ID,
     ].filter(Boolean)));
     if (ids.length === 0) return;
     let active = true;
@@ -419,19 +452,25 @@ function CheckoutContent() {
   // Fallback 800 g/unit HANYA untuk item yang beratnya memang belum ada di database.
   useEffect(() => {
     if (isCartMode) {
-      const lines = items.map((i) => ({ productId: i.id, color: i.color, size: i.size, quantity: i.qty }));
+      const lines = [
+        ...items.map((i) => ({ productId: i.id, color: i.color, size: i.size, quantity: i.qty })),
+        ...(coverDipakai ? [{ productId: OPEN_ORDER_ADDON_TARGET_ID, color: coverPilih, size: OPEN_ORDER_ADDON_VARIANT.size, quantity: 1 }] : []),
+      ];
       const { grams, missingQty } = sumWeightGramsBySize(lines, productWeights, variantWeights);
       const w = Math.max(300, grams + missingQty * 800);
       setBerat(w);
       console.log("[CHECKOUT] ⚖️ Weight (cart mode):", w, "g", { grams, missingQty });
     } else if (productId) {
-      const lines = [{ productId, color: colorParam, size: sizeParam, quantity: qty }];
+      const lines = [
+        { productId, color: colorParam, size: sizeParam, quantity: qty },
+        ...(coverDipakai ? [{ productId: OPEN_ORDER_ADDON_TARGET_ID, color: coverPilih, size: OPEN_ORDER_ADDON_VARIANT.size, quantity: 1 }] : []),
+      ];
       const { grams, missingQty } = sumWeightGramsBySize(lines, productWeights, variantWeights);
       const w = Math.max(300, grams + missingQty * 800);
       setBerat(w);
       console.log("[CHECKOUT] ⚖️ Weight (product mode):", w, "g");
     }
-  }, [isCartMode, items, qty, productId, colorParam, sizeParam, productWeights, variantWeights]);
+  }, [isCartMode, items, qty, productId, colorParam, sizeParam, productWeights, variantWeights, coverDipakai, coverPilih]);
 
   // Meta Pixel: InitiateCheckout — sekali per kunjungan checkout. Keranjang baru terisi
   // setelah localStorage selesai dimuat, jadi event menunggu item/produk siap (bukan mount kosong).
@@ -486,6 +525,7 @@ function CheckoutContent() {
     }
     // Mark this address as "processing" BEFORE any async work
     lastResolvedRef.current = addr.id;
+    beratOngkirRef.current = berat;
 
     console.log("[CHECKOUT] 🚛 Setting loading state...");
     setLoadingCost(true);
@@ -596,6 +636,31 @@ function CheckoutContent() {
     return () => clearTimeout(timer);
   }, [kecamatanName, kota]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Berat berubah SESUDAH ongkir dihitung (mis. cover ditambah/dihapus) → tarif J&T bisa pindah
+  // tingkat kg, sedangkan server memverifikasi tarif dari berat server. Hitung ulang otomatis dan
+  // pertahankan layanan yang sudah dipilih.
+  useEffect(() => {
+    if (beratOngkirRef.current === null || beratOngkirRef.current === berat) return;
+    if (loadingCost || (shipOptions.length === 0 && !selectedShipping)) return;
+    const addr: SavedAddress | undefined =
+      selectedAddressId && savedAddresses.length > 0
+        ? savedAddresses.find((a) => a.id === selectedAddressId)
+        : kecamatanName.trim() && kota.trim()
+          ? { id: "manual", label: "Manual", recipient_name: nama, phone: whatsapp, address: alamat, city: kota, postal_code: kodepos, is_default: false, kecamatan: kecamatanName, district_id: null }
+          : undefined;
+    if (!addr) return;
+    layananDipilihRef.current = selectedShipping ? `${selectedShipping.courier}|${selectedShipping.service}` : "";
+    resetOngkirPick();
+    calculateShipping(addr);
+  }, [berat]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!layananDipilihRef.current || shipOptions.length === 0) return;
+    const sama = shipOptions.find((o) => `${o.courier}|${o.service}` === layananDipilihRef.current);
+    layananDipilihRef.current = "";
+    if (sama) setSelectedShipping(sama);
+  }, [shipOptions]);
+
   function handleSelectAddress(addr: SavedAddress) {
     console.log("[CHECKOUT] 👆 User selected address:", { id: addr.id, label: addr.label, kecamatan: addr.kecamatan, city: addr.city, district_id: addr.district_id });
     setSelectedAddressId(addr.id);
@@ -679,6 +744,8 @@ function CheckoutContent() {
           weight: berat,
         },
         paymentMethod: payment,
+        // Hanya pilihannya; baris, harga, stok, dan berat cover ditentukan server.
+        addonCover: coverDipakai ? coverPilih : null,
         discount,
         voucherCode: promoApplied ? voucherCode : null,
         voucherId: promoApplied ? voucherId : null,
@@ -787,7 +854,7 @@ function CheckoutContent() {
     return sum + unitPrice * item.qty;
   }, 0) : (product?.price || 0) * qty;
   const subtotal = cartSubtotal;
-  const total = subtotal - discount + shippingCost;
+  const total = subtotal + coverHarga - discount + shippingCost;
 
   async function applyPromo() {
     setPromoError("");
@@ -1256,11 +1323,63 @@ function CheckoutContent() {
               </>
             )}
 
+            {/* Add-on Extra Cover & Hanger: kartu satu ketukan, bawaan mati */}
+            {coverAda && (
+              <div className="mt-5 sm:mt-6">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={extraCover}
+                  onClick={() => setExtraCover((v) => !v)}
+                  className="w-full flex items-center gap-3 rounded-2xl p-4 text-left transition-all active:scale-[.99]"
+                  style={{ background: extraCover ? "rgba(0,0,0,.04)" : "white", border: `1.5px solid ${extraCover ? "var(--espresso)" : "rgba(0,0,0,.15)"}` }}
+                >
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-ui font-semibold" style={{ color: "var(--espresso)" }}>Cover & Hanger</span>
+                    <span className="block text-xs font-ui mt-0.5 leading-snug" style={{ color: "var(--text-muted)" }}>Pelindung baju + hanger. Opsional.</span>
+                  </span>
+                  <span className="text-sm font-ui font-semibold whitespace-nowrap" style={{ color: "var(--espresso)" }}>+Rp {(coverCatalog?.price ?? OPEN_ORDER_ADDON.price).toLocaleString("id-ID")}</span>
+                  <span className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all" style={{ border: `2px solid ${extraCover ? "var(--espresso)" : "rgba(0,0,0,.25)"}`, background: extraCover ? "var(--espresso)" : "transparent", color: "white" }}>
+                    {extraCover && <Check size={14} strokeWidth={3} />}
+                  </span>
+                </button>
+                {extraCover && (
+                  <div className="grid grid-cols-2 gap-2 mt-2" role="radiogroup" aria-label="Jenis cover">
+                    {ADDON_COVER_OPTIONS.map((o) => {
+                      const aktif = o.color === coverPilih;
+                      const ada = coverTersedia(o.color);
+                      const sedikit = ada && (coverCatalog?.stock[o.color] ?? 0) <= 5;
+                      return (
+                        <button
+                          key={o.color}
+                          type="button"
+                          role="radio"
+                          aria-checked={aktif}
+                          disabled={!ada}
+                          onClick={() => setAddonCover(o.color)}
+                          className="rounded-xl px-3 py-2.5 text-left text-[13px] font-ui font-semibold transition disabled:opacity-40"
+                          style={{ background: aktif ? "var(--espresso)" : "white", color: aktif ? "var(--cream)" : "var(--espresso)", border: `1.5px solid ${aktif ? "var(--espresso)" : "rgba(0,0,0,.2)"}` }}
+                        >
+                          <span className="block leading-tight">{o.label}</span>
+                          <span className="mt-0.5 block text-[11px] font-medium opacity-70">{ada ? (sedikit ? "Stok terbatas" : "Tersedia") : "Habis"}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Totals */}
             <div className="mt-5 sm:mt-6 pt-4 sm:pt-5 space-y-2 sm:space-y-2.5 text-sm font-ui" style={{ borderTop: "1px solid rgba(0,0,0,.15)" }}>
               <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
                 <span>Subtotal</span><span>Rp {subtotal.toLocaleString("id-ID")}</span>
               </div>
+              {coverDipakai && (
+                <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
+                  <span>Cover & Hanger</span><span>Rp {coverHarga.toLocaleString("id-ID")}</span>
+                </div>
+              )}
               <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
                 <span>Pengiriman</span>
                 {selectedShipping?.promoLabel ? (
