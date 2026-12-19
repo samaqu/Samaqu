@@ -28,6 +28,7 @@ import { countByStage, stageCounts, stageTabsWithCounts } from "@/lib/order-shar
 import DateFilter from "@/components/ops/leads/DateFilter";
 import ConfirmDeleteModal from "@/components/ops/ConfirmDeleteModal";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
+import PreorderDpDialog from "@/components/ops/transaksi/PreorderDpDialog";
 import PreorderReasonDialog from "@/components/ops/transaksi/PreorderReasonDialog";
 import TransaksiFormModal from "@/components/ops/transaksi/TransaksiFormModal";
 import TransaksiDetailDrawer from "@/components/ops/transaksi/TransaksiDetailDrawer";
@@ -338,6 +339,45 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     },
   });
 
+  /**
+   * "Ubah DP": koreksi nominal DP PO yang sisanya belum lunas (salah ketik). Simpan dulu, lalu (kalau dicentang)
+   * kirim WA "DP diperbarui". Gagal kirim WA tidak membatalkan DP yang sudah tersimpan.
+   */
+  const [dpTarget, setDpTarget] = useState(null);
+  const dpMutation = useMutation({
+    mutationFn: async ({ order, amount, notify }) => {
+      const saved = await base44.entities.Preorder.setDp(order.order_number, amount);
+      let notified = null;
+      let notifyError = "";
+      if (notify) {
+        try {
+          await base44.entities.Preorder.notifyDp(order.order_number);
+          notified = true;
+        } catch (error) {
+          notified = false;
+          notifyError = error instanceof Error ? error.message : "WA gagal terkirim.";
+        }
+      }
+      return { saved, notified, notifyError };
+    },
+    onSuccess: ({ saved, notified, notifyError }, { order }) => {
+      setDpTarget(null);
+      const patch = { preorder_dp_amount: saved.dp_amount, balance_due: saved.balance_due };
+      setDetail((current) => (current && current.order_number === order.order_number ? { ...current, ...patch } : current));
+      queryClient.invalidateQueries({ queryKey: ["transaksi"] });
+      toast({
+        title: "✅ DP diperbarui",
+        description: `${order.order_number} · DP Rp ${formatRupiah(saved.dp_amount)}, sisa Rp ${formatRupiah(saved.balance_due)}${
+          notified === true ? " · WA ke pembeli terkirim" : notified === false ? ` · WA GAGAL: ${notifyError} Kirim manual lewat Ingatkan Pelunasan.` : ""
+        }`,
+        variant: notified === false ? "destructive" : "success",
+      });
+    },
+    onError: (error) => {
+      toast({ title: "Gagal mengubah DP", description: error instanceof Error ? error.message : "Coba lagi.", variant: "destructive" });
+    },
+  });
+
   /** Proses semua PO yang stoknya cukup, urut siapa transfer duluan; yang belum cukup dilewati. */
   const [readyAllOpen, setReadyAllOpen] = useState(false);
   // Panel "Barang datang": isi stok + tandai ready + cetak resi tanpa pindah halaman.
@@ -484,6 +524,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         onCancel={(order) => setCancelTarget(order)}
         onDelete={(order) => setDeleteTarget(order)}
         onSettle={(order) => setSettleTarget(order)}
+        onEditDp={(order) => setDpTarget(order)}
         onRefunded={() => {
           setDetail(null);
           queryClient.invalidateQueries({ queryKey: ["transaksi"] });
@@ -518,6 +559,9 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         onConfirm={() => settleTarget && settleMutation.mutate(settleTarget)}
         onCancel={() => setSettleTarget(null)}
       />
+
+      {/* Ubah DP pre-order (koreksi nominal; sistem hanya mencatat angka). */}
+      <PreorderDpDialog order={dpTarget} isBusy={dpMutation.isPending} onClose={() => setDpTarget(null)} onConfirm={(payload) => dpMutation.mutate(payload)} />
 
       {/* Pre-order: batal/hapus wajib beralasan (kebijakan: PO tidak dapat dibatalkan ke customer). */}
       <PreorderReasonDialog
@@ -981,6 +1025,21 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             }}
                           >
                             Catat pelunasan
+                          </button>
+                        ) : null}
+                        {isPoPage && order.dp_pending ? (
+                          <button
+                            type="button"
+                            className="btn-sec"
+                            data-testid="po-edit-dp"
+                            style={{ display: "block", marginTop: 6, padding: "3px 10px", fontSize: 11, lineHeight: 1.2, whiteSpace: "normal" }}
+                            title="Nominal DP salah ketik? Koreksi di sini, lalu kabari pembeli"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDpTarget(order);
+                            }}
+                          >
+                            Ubah DP
                           </button>
                         ) : null}
                         {/* Menu Pre-Order: tombol "Stok sudah ready" langsung di baris (stok dicek server). */}

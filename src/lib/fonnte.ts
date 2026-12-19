@@ -955,6 +955,37 @@ export async function notifyCustomerPreorderCreated(order: PreorderCreatedNotifi
   );
 }
 
+export interface PreorderDpUpdatedNotification {
+  customerName?: string | null;
+  customerWhatsapp?: string | null;
+  orderNumber: string;
+  total: number;
+  dp: number;
+  balance: number;
+}
+
+export function buildPreorderDpUpdatedMessage(order: PreorderDpUpdatedNotification): string {
+  return [
+    `Halo ${greetingName(order.customerName)},`,
+    "",
+    "Ada pembaruan nominal DP pre-order Ka, ya.",
+    "",
+    `Nomor Pesanan: ${order.orderNumber}`,
+    `Total pesanan: ${rupiah(order.total)}`,
+    `DP diterima: ${rupiah(order.dp)}`,
+    `Sisa pembayaran: ${rupiah(order.balance)}`,
+    "",
+    "Sisa pembayaran dilunasi sebelum pesanan dikirim. Kami akan menghubungi Ka saat barangnya sudah tersedia.",
+    "",
+    "Terima kasih telah mempercayakan pesanan ini kepada SAMAQU.",
+  ].join("\n");
+}
+
+/** WA "DP diperbarui" ke pembeli. Dikirim hanya atas perintah admin (tidak ada klaim sekali-kirim). */
+export async function notifyCustomerPreorderDpUpdated(order: PreorderDpUpdatedNotification): Promise<boolean> {
+  return sendToCustomer(order.customerWhatsapp, buildPreorderDpUpdatedMessage(order));
+}
+
 const withFooter = (footer?: string) => (footer ? `\n\n${footer}` : "");
 
 /** Akun yang belum punya password: tautan ulasan diganti tautan buat password. Gagal = pesan apa adanya. */

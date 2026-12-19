@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, opsIdentity, unauthorized } from "@/lib/ops-auth";
-import { isPreorderDpPending, preorderBalanceDue, preorderDemand, variantKey } from "@/lib/preorder";
+import { isPreorderDpPending, parseEditedPreorderDp, preorderBalanceDue, preorderDemand, variantKey } from "@/lib/preorder";
+import { notifyCustomerPreorderDpUpdated } from "@/lib/fonnte";
 import {
   isServiceLine,
   loadWaitingPreorders,
@@ -132,6 +133,69 @@ export async function POST(req: NextRequest) {
       if (!updated || updated.length === 0) return bad("Pelunasan pre-order ini sudah dicatat sebelumnya.");
       console.log("[PREORDER] settle:", orderNumber, "sisa", balance, "oleh", actor);
       return NextResponse.json({ ok: true, order_number: orderNumber, balance_paid: balance });
+    }
+
+    // Koreksi nominal DP (salah ketik saat dicatat). Hanya PO ber-DP yang sisanya belum lunas; penulisan
+    // bersyarat supaya tidak menimpa PO yang barusan dilunasi/dibatalkan. Uang tidak diurus sistem.
+    if (action === "set_dp") {
+      const orderNumber = String(body?.order_number || "").trim();
+      if (!orderNumber) return bad("Nomor pesanan wajib diisi");
+      const { data: order, error: readError } = await admin
+        .from("orders")
+        .select("id, order_number, status, total, is_preorder, preorder_dp_amount, preorder_settled_at")
+        .eq("order_number", orderNumber)
+        .maybeSingle();
+      if (readError) return bad("Gagal membaca pesanan", 500);
+      if (!order) return bad("Pesanan tidak ditemukan", 404);
+      if (!isPreorderDpPending(order as any)) {
+        return bad("DP hanya bisa diubah selama sisanya belum dilunasi (PO ber-DP yang belum lunas dan belum dibatalkan).");
+      }
+      const parsed = parseEditedPreorderDp(body?.dp_amount, (order as any).total, (order as any).preorder_dp_amount);
+      if (!parsed.ok) return bad(parsed.error);
+      const { data: updated, error: writeError } = await admin
+        .from("orders")
+        .update({ preorder_dp_amount: parsed.value, updated_at: new Date().toISOString() })
+        .eq("id", (order as any).id)
+        .eq("is_preorder", true)
+        .is("preorder_settled_at", null)
+        .neq("status", "dibatalkan")
+        .select("id");
+      if (writeError) {
+        console.error("[PREORDER] set_dp gagal:", orderNumber, writeError.message);
+        return bad("Gagal menyimpan DP. Coba lagi.", 500);
+      }
+      if (!updated || updated.length === 0) return bad("Pesanan ini baru saja berubah (lunas atau dibatalkan). Muat ulang halaman.");
+      const balance = Math.max(0, Math.round(Number((order as any).total) || 0) - parsed.value);
+      console.log("[PREORDER] set_dp:", orderNumber, "dari", (order as any).preorder_dp_amount, "ke", parsed.value, "oleh", actor);
+      return NextResponse.json({ ok: true, order_number: orderNumber, dp_amount: parsed.value, balance_due: balance });
+    }
+
+    // Kirim WA "DP diperbarui" ke pembeli. Selalu memakai nominal terbaru dari database, bukan dari layar.
+    if (action === "notify_dp") {
+      const orderNumber = String(body?.order_number || "").trim();
+      if (!orderNumber) return bad("Nomor pesanan wajib diisi");
+      const { data: order, error: readError } = await admin
+        .from("orders")
+        .select("id, order_number, status, total, is_preorder, preorder_dp_amount, preorder_settled_at, customer_name, customer_whatsapp")
+        .eq("order_number", orderNumber)
+        .maybeSingle();
+      if (readError) return bad("Gagal membaca pesanan", 500);
+      if (!order) return bad("Pesanan tidak ditemukan", 404);
+      if (!isPreorderDpPending(order as any)) return bad("WA DP hanya untuk PO ber-DP yang sisanya belum lunas.");
+      if (!(order as any).customer_whatsapp) return bad("Pesanan ini tidak punya nomor WhatsApp pembeli.");
+      const total = Math.round(Number((order as any).total) || 0);
+      const dp = Math.round(Number((order as any).preorder_dp_amount) || 0);
+      const sent = await notifyCustomerPreorderDpUpdated({
+        customerName: (order as any).customer_name,
+        customerWhatsapp: (order as any).customer_whatsapp,
+        orderNumber,
+        total,
+        dp,
+        balance: Math.max(0, total - dp),
+      });
+      console.log("[PREORDER] notify_dp:", orderNumber, sent ? "terkirim" : "GAGAL", "oleh", actor);
+      if (!sent) return bad("WA gagal terkirim. Cek pengaturan WhatsApp pembeli atau kirim manual lewat tombol Ingatkan Pelunasan.", 502);
+      return NextResponse.json({ ok: true, order_number: orderNumber });
     }
 
     if (action === "ready_all") {

@@ -259,6 +259,18 @@ export const base44 = {
           order_number: orderNumber,
         });
       },
+      /** Koreksi nominal DP satu PO yang sisanya belum lunas. Tidak memproses uang. */
+      async setDp(orderNumber: string, dpAmount: number) {
+        return call<{ ok: boolean; order_number: string; dp_amount: number; balance_due: number }>("POST", PREORDER, {
+          action: "set_dp",
+          order_number: orderNumber,
+          dp_amount: dpAmount,
+        });
+      },
+      /** Kirim WA "DP diperbarui" ke pembeli (nominal terbaru dari database). */
+      async notifyDp(orderNumber: string) {
+        return call<{ ok: boolean; order_number: string }>("POST", PREORDER, { action: "notify_dp", order_number: orderNumber });
+      },
       /** Proses semua PO yang stoknya cukup, urut siapa transfer duluan; yang belum cukup dilewati. */
       async readyAll() {
         return call<{

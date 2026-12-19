@@ -104,6 +104,19 @@ export function parsePreorderDpAmount(raw: unknown, total: unknown): PreorderDpR
   return { ok: true, value };
 }
 
+/**
+ * Nominal DP BARU saat admin mengoreksi DP PO yang sisanya belum lunas. Beda dengan `parsePreorderDpAmount`:
+ * kosong TIDAK berarti "pakai 50%" (koreksi harus sengaja), dan nominal yang sama dengan yang tersimpan ditolak.
+ */
+export function parseEditedPreorderDp(raw: unknown, total: unknown, current: unknown): PreorderDpResult {
+  const empty = raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "");
+  if (empty) return { ok: false, error: "Isi nominal DP yang benar." };
+  const parsed = parsePreorderDpAmount(raw, total);
+  if (!parsed.ok) return parsed;
+  if (parsed.value === Math.round(Number(current) || 0)) return { ok: false, error: "Nominal DP sama dengan yang sudah tersimpan." };
+  return parsed;
+}
+
 /** PO ini dicatat dengan DP (bukan Lunas penuh): ada nominal DP yang tersimpan. */
 export function hasPreorderDp(order?: PreorderDpFlags | null): boolean {
   return isPreorder(order) && (Number(order?.preorder_dp_amount) || 0) > 0;

@@ -105,7 +105,7 @@ function DeadlineBox({ order }) {
   );
 }
 
-export default function TransaksiDetailDrawer({ open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onRefunded = undefined }) {
+export default function TransaksiDetailDrawer({ open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onEditDp = undefined, onRefunded = undefined }) {
   const isPanel = variant === "panel";
   const [refundOpen, setRefundOpen] = useState(false);
   // Tema tampilan baru: panel admin (default) memakai warna pastel, dashboard ops memakai
@@ -496,6 +496,16 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
         label: "Ingatkan Pelunasan",
         jenis: "sekunder",
         onClick: () => window.open(`https://wa.me/${panelWa}?text=${encodeURIComponent(pesanDp)}`, "_blank", "noopener,noreferrer"),
+      });
+    }
+
+    // PO ber-DP yang sisanya belum dibayar: koreksi nominal DP (salah ketik) + opsi kabari pembeli lewat WA.
+    if (order.dp_pending && onEditDp) {
+      aksi.push({
+        key: "ubah-dp",
+        label: "Ubah DP",
+        jenis: "sekunder",
+        onClick: () => onEditDp(order),
       });
     }
 
