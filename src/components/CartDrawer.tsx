@@ -7,7 +7,6 @@ import { useCart } from "@/lib/cart-context";
 import { colorMap } from "@/lib/katalog-data";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
-import { supabase } from "@/lib/supabase";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { useRouter } from "next/navigation";
 
@@ -37,14 +36,10 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
     setPromoError("");
   }
 
-  async function handleCheckout() {
+  function handleCheckout() {
     onClose();
-    // Checkout wajib pakai akun: pesanan, resi, dan riwayat pelacakan tersimpan di akun customer.
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      router.push(`/${locale}/akun/login?redirect=${encodeURIComponent("/checkout")}`);
-      return;
-    }
+    // Checkout boleh tanpa login: pembeli tamu dikenali lewat nomor WhatsApp dan akunnya dibuat
+    // otomatis oleh /api/orders (lihat resolveGuestCustomer).
     router.push(`/${locale}/checkout`);
   }
 
