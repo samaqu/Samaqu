@@ -4,7 +4,7 @@ import { buildFbc, getClientIp, getMetaCookies, sendMetaPurchaseEvent } from "@/
 import { isPaymentMethodId, legacyPaymentType } from "@/lib/payment-methods";
 import { activationLinkIfPending, resolveGuestCustomer, type PelangganCheckout } from "@/lib/customer-activation";
 import { saveCustomerAddress } from "@/lib/customer-address";
-import { OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, resolveSelectableCover } from "@/lib/open-order-config";
+import { ADDON_COVER_MAX_QTY, OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, resolveSelectableCover } from "@/lib/open-order-config";
 import { phoneDigits } from "@/lib/customer-id";
 import {
   notifyAdminNewOrder,
@@ -239,9 +239,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // ── Add-on Extra Cover & Hanger (opsional, SATU per pesanan) ──
-    // Browser hanya mengirim pilihannya (`addonCover`); baris, harga, stok, dan berat ditentukan
-    // server dari katalog, sama seperti Open Order. Berat ikut masuk hitungan ongkir di bawah.
+    // ── Add-on Extra Cover & Hanger (opsional, 1 sampai ADDON_COVER_MAX_QTY set per pesanan) ──
+    // Browser hanya mengirim pilihan dan jumlahnya (`addonCover`, `addonQty`); baris, harga, stok,
+    // dan berat ditentukan server dari katalog, sama seperti Open Order. Jumlah dibatasi ulang di
+    // sini, stoknya dijaga fungsi potong stok di bawah. Berat ikut masuk hitungan ongkir.
     const addonRaw = typeof body.addonCover === "string" ? body.addonCover.trim() : "";
     let hargaCover = 0;
     if (addonRaw) {
@@ -264,14 +265,16 @@ export async function POST(request: NextRequest) {
         );
       }
       const override = Math.round(Number(coverVarian.price_override) || 0);
-      hargaCover = override > 0 ? override : Math.round(Number(coverProduk.price) || 0);
+      const hargaSatuan = override > 0 ? override : Math.round(Number(coverProduk.price) || 0);
+      const jumlahCover = Math.min(ADDON_COVER_MAX_QTY, Math.max(1, Math.round(Number(body.addonQty) || 1)));
+      hargaCover = hargaSatuan * jumlahCover;
       validatedItems.push({
         productId: OPEN_ORDER_ADDON_TARGET_ID,
         name: String(coverProduk.name || OPEN_ORDER_ADDON.name),
         color: pilihan.color,
         size: OPEN_ORDER_ADDON_VARIANT.size,
-        quantity: 1,
-        price: hargaCover,
+        quantity: jumlahCover,
+        price: hargaSatuan,
         customer_price: null,
         minimum_price: null,
         create_your_price_enabled: false,

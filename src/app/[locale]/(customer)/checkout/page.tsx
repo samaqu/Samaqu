@@ -22,7 +22,7 @@ import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
 import WilayahSelect from "@/components/wilayah/WilayahSelect";
 import { OngkirHargaPromo, OngkirPromoBadge, PROMO_RED, ongkirHematText } from "@/components/promo/OngkirPromo";
-import { ADDON_COVER_OPTIONS, OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, defaultCoverForCategories } from "@/lib/open-order-config";
+import { ADDON_COVER_MAX_QTY, ADDON_COVER_OPTIONS, OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, defaultCoverForCategories } from "@/lib/open-order-config";
 
 // `payCost`/`discount`/`promoLabel` hanya ada kalau promo ongkir sedang berlaku (dari /api/shipping/jnt-cost).
 // `cost` tetap tarif J&T asli dan itulah yang dikirim ke server untuk diverifikasi.
@@ -217,6 +217,7 @@ function CheckoutContent() {
   // ── Add-on Extra Cover & Hanger (opsional, satu per pesanan). Harga, stok, dan berat dipastikan server. ──
   const [extraCover, setExtraCover] = useState(false);
   const [addonCover, setAddonCover] = useState("");
+  const [coverQty, setCoverQty] = useState(1);
   const [coverCatalog, setCoverCatalog] = useState<{ price: number; stock: Record<string, number> } | null>(null);
   useEffect(() => {
     let active = true;
@@ -240,7 +241,11 @@ function CheckoutContent() {
   const coverPilih = [addonCover, coverDefault, ...ADDON_COVER_OPTIONS.map((o) => o.color)].find((c) => c && coverTersedia(c)) || coverDefault;
   const coverAda = ADDON_COVER_OPTIONS.some((o) => coverTersedia(o.color));
   const coverDipakai = extraCover && coverTersedia(coverPilih);
-  const coverHarga = coverDipakai ? (coverCatalog?.price ?? OPEN_ORDER_ADDON.price) : 0;
+  /** Jumlah set: 1 sampai batas, tidak lebih dari stok jenis yang dipilih (server membatasi ulang). */
+  const coverMaks = Math.max(1, Math.min(ADDON_COVER_MAX_QTY, coverCatalog?.stock[coverPilih] ?? 1));
+  const coverJumlah = Math.min(coverQty, coverMaks);
+  const coverHargaSatuan = coverCatalog?.price ?? OPEN_ORDER_ADDON.price;
+  const coverHarga = coverDipakai ? coverHargaSatuan * coverJumlah : 0;
   /** Berat saat ongkir terakhir dihitung, dan layanan yang dipilih sebelum dihitung ulang. */
   const beratOngkirRef = useRef<number | null>(null);
   const layananDipilihRef = useRef("");
@@ -458,7 +463,7 @@ function CheckoutContent() {
     if (isCartMode) {
       const lines = [
         ...items.map((i) => ({ productId: i.id, color: i.color, size: i.size, quantity: i.qty })),
-        ...(coverDipakai ? [{ productId: OPEN_ORDER_ADDON_TARGET_ID, color: coverPilih, size: OPEN_ORDER_ADDON_VARIANT.size, quantity: 1 }] : []),
+        ...(coverDipakai ? [{ productId: OPEN_ORDER_ADDON_TARGET_ID, color: coverPilih, size: OPEN_ORDER_ADDON_VARIANT.size, quantity: coverJumlah }] : []),
       ];
       const { grams, missingQty } = sumWeightGramsBySize(lines, productWeights, variantWeights);
       const w = Math.max(300, grams + missingQty * 800);
@@ -467,14 +472,14 @@ function CheckoutContent() {
     } else if (productId) {
       const lines = [
         { productId, color: colorParam, size: sizeParam, quantity: qty },
-        ...(coverDipakai ? [{ productId: OPEN_ORDER_ADDON_TARGET_ID, color: coverPilih, size: OPEN_ORDER_ADDON_VARIANT.size, quantity: 1 }] : []),
+        ...(coverDipakai ? [{ productId: OPEN_ORDER_ADDON_TARGET_ID, color: coverPilih, size: OPEN_ORDER_ADDON_VARIANT.size, quantity: coverJumlah }] : []),
       ];
       const { grams, missingQty } = sumWeightGramsBySize(lines, productWeights, variantWeights);
       const w = Math.max(300, grams + missingQty * 800);
       setBerat(w);
       console.log("[CHECKOUT] ⚖️ Weight (product mode):", w, "g");
     }
-  }, [isCartMode, items, qty, productId, colorParam, sizeParam, productWeights, variantWeights, coverDipakai, coverPilih]);
+  }, [isCartMode, items, qty, productId, colorParam, sizeParam, productWeights, variantWeights, coverDipakai, coverPilih, coverJumlah]);
 
   // Meta Pixel: InitiateCheckout — sekali per kunjungan checkout. Keranjang baru terisi
   // setelah localStorage selesai dimuat, jadi event menunggu item/produk siap (bukan mount kosong).
@@ -656,7 +661,7 @@ function CheckoutContent() {
     layananDipilihRef.current = selectedShipping ? `${selectedShipping.courier}|${selectedShipping.service}` : "";
     resetOngkirPick();
     calculateShipping(addr);
-  }, [berat]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [berat, loadingCost]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!layananDipilihRef.current || shipOptions.length === 0) return;
@@ -769,6 +774,7 @@ function CheckoutContent() {
         paymentMethod: payment,
         // Hanya pilihannya; baris, harga, stok, dan berat cover ditentukan server.
         addonCover: coverDipakai ? coverPilih : null,
+        addonQty: coverDipakai ? coverJumlah : 1,
         discount,
         voucherCode: promoApplied ? voucherCode : null,
         voucherId: promoApplied ? voucherId : null,
@@ -833,7 +839,7 @@ function CheckoutContent() {
 
       console.log("[CHECKOUT] ✅ ORDER SUCCESS:", data.orderNumber);
       setOrderPlaced(true);
-      trackCheckout("pesanan_jadi", { tamu: isGuest, cover: coverDipakai });
+      trackCheckout("pesanan_jadi", { tamu: isGuest, cover: coverDipakai, cover_qty: coverDipakai ? coverJumlah : 0 });
       clearCart();
       const orderNum = data.orderNumber || generateOrderNumber();
       // Pembayaran online (Mayar): link bayar dibuat server saat pesanan dibuat, jadi customer
@@ -1337,10 +1343,10 @@ function CheckoutContent() {
                   <p className="text-[11px] font-ui font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Lengkapi dengan</p>
                   <div className="mt-1 flex items-baseline justify-between gap-3">
                     <span className="text-[15px] font-ui font-semibold" style={{ color: "var(--espresso)" }}>Extra Cover & Hanger</span>
-                    <span className="text-sm font-ui font-semibold whitespace-nowrap" style={{ color: "var(--espresso)" }}>+Rp {(coverCatalog?.price ?? OPEN_ORDER_ADDON.price).toLocaleString("id-ID")}</span>
+                    <span className="text-sm font-ui font-semibold whitespace-nowrap" style={{ color: "var(--espresso)" }}>+Rp {coverHargaSatuan.toLocaleString("id-ID")} / set</span>
                   </div>
                   <p className="mt-1 text-xs font-ui leading-snug" style={{ color: "var(--text-muted)" }}>
-                    {extraCover ? "Ditambahkan ke pesananmu." : "Belum termasuk dalam pesananmu. Cover pelindung + hanger Samaqu, satu set per pesanan."}
+                    {extraCover ? `Ditambahkan ke pesananmu: ${coverJumlah} set.` : "Belum termasuk dalam pesananmu. Cover pelindung + hanger Samaqu, satu set per pesanan."}
                   </p>
                   {extraCover && (
                     <div className="mt-3">
@@ -1369,9 +1375,22 @@ function CheckoutContent() {
                       </div>
                     </div>
                   )}
+                  {extraCover && (
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-ui font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Jumlah set</p>
+                        <p className="text-[11px] font-ui" style={{ color: "var(--text-muted)" }}>Maksimal {coverMaks} set</p>
+                      </div>
+                      <div className="flex items-center rounded-xl" style={{ border: "1.5px solid rgba(0,0,0,.2)", background: "white" }}>
+                        <button type="button" aria-label="Kurangi jumlah set" disabled={coverJumlah <= 1} onClick={() => setCoverQty(Math.max(1, coverJumlah - 1))} className="w-11 h-11 flex items-center justify-center text-lg font-ui disabled:opacity-30" style={{ color: "var(--espresso)" }}>−</button>
+                        <span className="w-8 text-center text-[15px] font-ui font-semibold tabular-nums" style={{ color: "var(--espresso)" }} aria-live="polite">{coverJumlah}</span>
+                        <button type="button" aria-label="Tambah jumlah set" disabled={coverJumlah >= coverMaks} onClick={() => setCoverQty(Math.min(coverMaks, coverJumlah + 1))} className="w-11 h-11 flex items-center justify-center text-lg font-ui disabled:opacity-30" style={{ color: "var(--espresso)" }}>+</button>
+                      </div>
+                    </div>
+                  )}
                   <button
                     type="button"
-                    onClick={() => { trackCheckout(extraCover ? "cover_off" : "cover_on"); setExtraCover((v) => !v); }}
+                    onClick={() => { trackCheckout(extraCover ? "cover_off" : "cover_on"); if (extraCover) setCoverQty(1); setExtraCover((v) => !v); }}
                     className="mt-3 w-full rounded-xl py-3 text-sm font-ui font-semibold transition-all active:scale-[.99]"
                     style={extraCover
                       ? { background: "white", color: "var(--espresso)", border: "1.5px solid rgba(0,0,0,.2)" }
@@ -1409,7 +1428,7 @@ function CheckoutContent() {
               </div>
               {coverDipakai && (
                 <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
-                  <span>Extra Cover & Hanger</span><span>Rp {coverHarga.toLocaleString("id-ID")}</span>
+                  <span>Extra Cover & Hanger{coverJumlah > 1 ? ` × ${coverJumlah}` : ""}</span><span>Rp {coverHarga.toLocaleString("id-ID")}</span>
                 </div>
               )}
               <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>

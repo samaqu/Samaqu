@@ -29,6 +29,9 @@ export const OPEN_ORDER_ADDON = {
  */
 export const OPEN_ORDER_ADDON_TARGET_ID = "cover-hanger";
 
+/** Batas jumlah set Extra Cover & Hanger per pesanan di checkout website (server membatasi ulang). */
+export const ADDON_COVER_MAX_QTY = 5;
+
 /**
  * Varian katalog yang dipakai saat add-on dipilih. Dulu hanya satu ("Set Hanger + Cover");
  * sejak cover dipecah jadi produk berkomponen, customer memilih antara Cover Thobe dan
