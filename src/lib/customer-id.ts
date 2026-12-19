@@ -24,3 +24,15 @@ export const realEmail = (email: string | null | undefined): string => {
   const v = String(email ?? "");
   return v.toLowerCase().endsWith(`@${WA_DOMAIN}`) ? "" : v;
 };
+
+export type InfoAkun = { id: string; email: string; lastSignInAt: string | null; createdAt: string };
+
+/**
+ * Satu nomor WhatsApp bisa dipakai beberapa akun (mis. akun email + akun nomor). Pilih yang
+ * paling "hidup": pernah login dan berbasis email dulu, lalu pernah login, lalu akun email,
+ * dan kalau seri, yang paling lama dibuat. Murni, supaya bisa diuji tanpa database.
+ */
+export function pilihAkunTerbaik(akun: InfoAkun[]): string {
+  const skor = (a: InfoAkun) => (a.lastSignInAt ? 2 : 0) + (realEmail(a.email) ? 1 : 0);
+  return [...akun].sort((x, y) => skor(y) - skor(x) || (x.createdAt < y.createdAt ? -1 : 1))[0].id;
+}

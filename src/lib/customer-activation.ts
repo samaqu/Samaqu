@@ -1,7 +1,7 @@
 /** Buat akun pelanggan dari nomor WhatsApp + tautan buat password. Server-only. */
 import { randomBytes } from "node:crypto";
 import { getSupabaseAdmin } from "./supabase-admin";
-import { WA_DOMAIN, loginEmail, phoneDigits } from "./customer-id";
+import { WA_DOMAIN, loginEmail, phoneDigits, pilihAkunTerbaik } from "./customer-id";
 import { issueActivationToken } from "./password-reset";
 
 export const ACTIVATION_DAYS = 7;
@@ -36,6 +36,48 @@ export async function createWaAccount(name: string, whatsapp: string): Promise<{
 
   const token = await issueActivationToken(data.user.id, ACTIVATION_DAYS * 24 * 60 * 60 * 1000);
   return { userId: data.user.id, link: link(token) };
+}
+
+/** Akun pelanggan yang nomornya cocok (nomor tersimpan dengan banyak format). Banyak akun: yang paling "hidup". */
+export async function findCustomerByWhatsapp(whatsapp: string): Promise<{ id: string } | null> {
+  const digits = phoneDigits(whatsapp);
+  if (!digits) return null;
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin.from("customers").select("id, whatsapp").ilike("whatsapp", `%${digits.slice(-4)}%`);
+  if (error) throw new Error(error.message);
+  const ids = (data || []).filter((c) => phoneDigits(c.whatsapp) === digits).map((c) => c.id as string);
+  if (ids.length <= 1) return ids[0] ? { id: ids[0] } : null;
+
+  const akun = [];
+  for (const id of ids) {
+    const { data: auth } = await admin.auth.admin.getUserById(id);
+    if (auth.user) akun.push({ id, email: auth.user.email || "", lastSignInAt: auth.user.last_sign_in_at || null, createdAt: auth.user.created_at });
+  }
+  return { id: akun.length ? pilihAkunTerbaik(akun) : ids[0] };
+}
+
+export type PelangganCheckout = { id: string; isNew: boolean; activationLink: string | null };
+
+/**
+ * Pembeli tamu (checkout tanpa login): pakai akun yang nomornya sama, atau buat akun nomor baru.
+ * null = nomor tidak valid. Melempar error kalau database gagal; pemanggil wajib menangkapnya
+ * supaya pesanan yang sudah tersimpan tidak ikut gagal.
+ */
+export async function resolveGuestCustomer(name: string, whatsapp: string): Promise<PelangganCheckout | null> {
+  if (!phoneDigits(whatsapp)) return null;
+  const ada = await findCustomerByWhatsapp(whatsapp);
+  if (ada) return { id: ada.id, isNew: false, activationLink: null };
+  try {
+    const baru = await createWaAccount(name, whatsapp);
+    if (baru) return { id: baru.userId, isNew: true, activationLink: baru.link };
+  } catch (error) {
+    // Dua pesanan dengan nomor sama bersamaan: yang kalah balapan memakai akun yang baru dibuat.
+    const lagi = await findCustomerByWhatsapp(whatsapp);
+    if (lagi) return { id: lagi.id, isNew: false, activationLink: null };
+    throw error;
+  }
+  const lagi = await findCustomerByWhatsapp(whatsapp);
+  return lagi ? { id: lagi.id, isNew: false, activationLink: null } : null;
 }
 
 const link = (token: string) => `${SITE}/id/akun/aktivasi?t=${token}`;

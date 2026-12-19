@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { cancelOrderCompletely, type CancelableOrder } from "@/lib/cancel-order";
 import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, RESELLER_SOURCE_KEY, usesWebsiteStyle, hasManualPrice, itemSummary, manualPrice, orderSourceKey, orderSourceLabel, sourceKey, statusLabel } from "@/lib/transaksi";
-import { localPhone } from "@/lib/whatsapp";
+import { saveCustomerAddress } from "@/lib/customer-address";
 import { notifyCustomerInvoice, notifyCustomerOrderProcessing, notifyCustomerPreorderCreated } from "@/lib/fonnte";
 import { accountNote } from "@/lib/customer-activation";
 import { recordCreatedNotifyStatus, sendOnce } from "@/lib/order-notify";
@@ -155,39 +155,6 @@ function readShipping(body: any): { shipping?: Shipping; error?: string } {
  */
 const shippingCityValue = (shipping: Shipping) =>
   [shipping.kecamatan, shipping.city].filter(Boolean).join(", ");
-
-/** Tambah alamat baru ke daftar alamat pelanggan (tabel yang sama dengan checkout). */
-async function saveCustomerAddress(
-  admin: Admin,
-  customerId: string | null,
-  name: string,
-  whatsapp: string,
-  shipping: Shipping,
-) {
-  if (!customerId) return;
-  const { data: existing } = await admin
-    .from("saved_addresses")
-    .select("id")
-    .eq("customer_id", customerId)
-    .limit(1);
-  const isFirst = (existing || []).length === 0;
-
-  const { error } = await admin.from("saved_addresses").insert({
-    customer_id: customerId,
-    label: "Alamat",
-    recipient_name: name || "Pelanggan",
-    phone: localPhone(whatsapp),
-    address: shipping.address,
-    province: shipping.province,
-    city: shipping.city,
-    kecamatan: shipping.kecamatan,
-    postal_code: shipping.postal_code,
-    is_default: isFirst,
-  });
-  // Alamat gagal disimpan tidak boleh menggagalkan transaksinya — alamatnya sudah
-  // tercatat di pesanan, ini cuma menambahkannya ke buku alamat pelanggan.
-  if (error) console.error("[OPS] simpan alamat pelanggan:", error.message);
-}
 
 type Snapshot = {
   product_id: string;

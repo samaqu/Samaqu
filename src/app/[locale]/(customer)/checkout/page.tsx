@@ -210,6 +210,13 @@ function CheckoutContent() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [showNewAddress, setShowNewAddress] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
+
+  /** Tamu yang sudah punya akun: masuk dulu, lalu kembali ke checkout (produk yang dipilih ikut terbawa). */
+  function goLogin() {
+    const localePath = window.location.pathname.split("/")[1] || "id";
+    router.push(`/${localePath}/akun/login?redirect=${encodeURIComponent("/checkout" + window.location.search)}`);
+  }
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRow[]>([]);
 
   // ── Shipping state ──
@@ -356,9 +363,8 @@ function CheckoutContent() {
         console.log("[CHECKOUT] 📇 Auth check error:", authErr);
       }
       if (!user) {
-        // Checkout wajib akun: arahkan ke halaman Masuk, lalu kembali ke checkout.
-        const localePath = typeof window !== "undefined" ? window.location.pathname.split("/")[1] || "id" : "id";
-        router.replace(`/${localePath}/akun/login?redirect=${encodeURIComponent("/checkout")}`);
+        // Tamu boleh checkout: server membuat/menautkan akun dari nomor WhatsApp. Tanpa alamat tersimpan.
+        setIsGuest(true);
         return;
       }
       if (realEmail(user.email)) setEmail(realEmail(user.email));
@@ -837,7 +843,10 @@ function CheckoutContent() {
           <section className="rounded-2xl p-5 sm:p-7 bg-white" style={CARD_STYLE}>
             <div className="flex items-center gap-3 mb-5 sm:mb-6">
               <span className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-ui font-semibold shadow-sm" style={{ background: "var(--espresso)", color: "var(--cream)" }}>1</span>
-              <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight" style={{ color: "var(--espresso)" }}>Informasi Kontak</h2>
+              <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight" style={{ color: "var(--espresso)" }}>Kontak</h2>
+              {isGuest && (
+                <button type="button" onClick={goLogin} className="ml-auto text-xs font-medium whitespace-nowrap" style={{ color: "#8b6f42" }}>Sudah punya akun? Masuk</button>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div className="sm:col-span-2" data-field="nama">
@@ -849,6 +858,9 @@ function CheckoutContent() {
                 <label className="block text-[13px] sm:text-sm font-ui font-medium mb-2" style={{ color: errors.whatsapp ? "#e74c3c" : "var(--text-secondary)" }}>Nomor WhatsApp <span style={{ color: "var(--gold)" }}>*</span></label>
                 <input type="tel" inputMode="tel" autoComplete="tel" value={whatsapp} onChange={(e) => { setWhatsapp(e.target.value); setErrors((p) => ({ ...p, whatsapp: "" })); }} className="w-full checkout-input rounded-xl px-4 py-3.5 text-base font-ui" style={{ ...selectStyle, border: `1px solid ${errors.whatsapp ? "#e74c3c" : "rgba(0,0,0,.14)"}` }} placeholder="0812 3456 7890" />
                 {errors.whatsapp && <p className="text-[11px] font-ui mt-1" style={{ color: "#e74c3c" }}>{errors.whatsapp}</p>}
+                {isGuest && !errors.whatsapp && (
+                  <p className="text-[11px] font-ui mt-1.5" style={{ color: "var(--text-muted)" }}>Tanpa daftar. Akunmu dibuat otomatis dari nomor ini, link buat password kami kirim lewat WhatsApp.</p>
+                )}
               </div>
             </div>
           </section>

@@ -2,8 +2,12 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { buildFbc, getClientIp, getMetaCookies, sendMetaPurchaseEvent } from "@/lib/meta-capi";
 import { isPaymentMethodId, legacyPaymentType } from "@/lib/payment-methods";
+import { activationLinkIfPending, resolveGuestCustomer, type PelangganCheckout } from "@/lib/customer-activation";
+import { saveCustomerAddress } from "@/lib/customer-address";
+import { phoneDigits } from "@/lib/customer-id";
 import {
   notifyAdminNewOrder,
+  notifyCustomerActivationLink,
   notifyCustomerOrderCreated,
   paymentInstructionFrom,
   type PaymentInstruction,
@@ -48,20 +52,21 @@ function generateOrderNumber(): string {
 
 export async function POST(request: NextRequest) {
   try {
-    // Checkout wajib akun: tolak pesanan tanpa sesi customer yang sah.
+    // Checkout boleh tanpa login. Sesi yang sah (kalau ada) dipakai apa adanya; tanpa sesi, pembeli
+    // dikenali lewat nomor WhatsApp: akun yang sudah ada dipakai, atau dibuat akun nomor baru
+    // (lihat `resolveGuestCustomer`). Token tidak sah diperlakukan sebagai tamu.
     const bearer = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     const { data: authData } = bearer ? await supabase.auth.getUser(bearer) : { data: { user: null } };
-    if (!authData?.user?.id) {
-      return NextResponse.json({ error: "Masuk dulu untuk melanjutkan checkout" }, { status: 401 });
-    }
+    const sessionUserId = authData?.user?.id ?? null;
 
     // Checkout memotong stok dan memanggil J&T + Mayar; batasi per IP supaya akun yang
-    // sah sekalipun tidak bisa membanjiri pembuatan pesanan.
+    // sah sekalipun tidak bisa membanjiri pembuatan pesanan. Tamu dibatasi lebih ketat.
     const limit = await checkRateLimit(request, "orders-create", 30, 60 * 60 * 1000);
-    if (!limit.ok) {
+    const limitTamu = sessionUserId ? null : await checkRateLimit(request, "orders-create-tamu", 10, 60 * 60 * 1000);
+    if (!limit.ok || (limitTamu && !limitTamu.ok)) {
       return NextResponse.json(
         { error: "Terlalu banyak percobaan membuat pesanan. Coba lagi nanti." },
-        { status: 429, headers: { "Retry-After": String(limit.retryAfter) } }
+        { status: 429, headers: { "Retry-After": String((!limit.ok ? limit : limitTamu!).retryAfter) } }
       );
     }
 
@@ -96,6 +101,10 @@ export async function POST(request: NextRequest) {
     }
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: "Item pesanan kosong" }, { status: 400 });
+    }
+    // Tamu dikenali lewat nomornya, jadi nomor harus nomor seluler Indonesia yang valid.
+    if (!sessionUserId && !phoneDigits(String(customer.whatsapp))) {
+      return NextResponse.json({ error: "Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890" }, { status: 400 });
     }
 
     // Kode pos tidak lagi ditanyakan di form checkout. Kalau kosong, dicari dari kota + kecamatan
@@ -428,15 +437,28 @@ export async function POST(request: NextRequest) {
     // Berat & ongkir sudah dihitung/diverifikasi di atas (sebelum stok dipotong).
 
     // Insert order
-    // Pesanan wajib terikat ke akun yang checkout. Id-nya berasal dari token sesi yang sudah
-    // diverifikasi di atas (bukan dari payload), dan hanya dipakai kalau baris `customers`-nya
-    // ada — kolom `orders.customer_id` ber-FK ke tabel itu.
-    const { data: linkedCustomer } = await supabase
-      .from("customers")
-      .select("id")
-      .eq("id", authData.user.id)
-      .maybeSingle();
-    const linkedCustomerId = linkedCustomer?.id || null;
+    // Pesanan diikat ke akun pembeli. Dengan sesi: id dari token yang sudah diverifikasi di atas
+    // (bukan dari payload), dipakai kalau baris `customers`-nya ada — kolom `orders.customer_id`
+    // ber-FK ke tabel itu. Tamu: akun dari nomor WhatsApp. Kalau akunnya gagal disiapkan, pesanan
+    // TETAP disimpan tanpa akun (stok sudah dipotong; admin bisa menautkan belakangan).
+    let linkedCustomerId: string | null = null;
+    let akunBaru: PelangganCheckout | null = null;
+    if (sessionUserId) {
+      const { data: linkedCustomer } = await supabase
+        .from("customers")
+        .select("id")
+        .eq("id", sessionUserId)
+        .maybeSingle();
+      linkedCustomerId = linkedCustomer?.id || null;
+    } else {
+      try {
+        const tamu = await resolveGuestCustomer(String(customer.name), String(customer.whatsapp));
+        linkedCustomerId = tamu?.id ?? null;
+        akunBaru = tamu?.isNew ? tamu : null;
+      } catch (e) {
+        console.error("[ORDERS] Akun tamu gagal disiapkan, pesanan lanjut tanpa akun:", e);
+      }
+    }
 
     // ── Atribusi referral (server-side) ──
     // Kode referral diambil dari cookie `sq_ref` yang diset route /r/[code], lalu divalidasi
@@ -671,6 +693,44 @@ export async function POST(request: NextRequest) {
         notes: shipping.notes || null,
       }),
     ]);
+
+    // Buku alamat: akun nomor yang baru dibuat dan akun login yang buku alamatnya masih kosong
+    // menyimpan alamat ini. Akun lama yang dikenali lewat nomor (tamu) TIDAK ditulisi: bisa saja
+    // orang lain yang memakai nomor itu.
+    if (linkedCustomerId && (akunBaru || sessionUserId)) {
+      try {
+        await saveCustomerAddress(
+          supabase,
+          linkedCustomerId,
+          String(customer.name),
+          String(customer.whatsapp),
+          {
+            address: String(shipping.address),
+            province: String(shipping.province || "").trim(),
+            city: String(shipping.city),
+            kecamatan: String(shipping.district || "").trim(),
+            postal_code: postalCode,
+          },
+          { jikaKosong: Boolean(sessionUserId) },
+        );
+      } catch (e) {
+        console.error("[ORDERS] Alamat tidak tersimpan ke buku alamat:", e);
+      }
+    }
+
+    // Tamu: kirim link buat password lewat WhatsApp (akun baru, atau akun nomor yang belum pernah
+    // diaktifkan). Dikirim SESUDAH pesan pesanan dibuat (jalan setelah response) dan tidak boleh
+    // mengganggu pesanan kalau gagal.
+    if (!sessionUserId && linkedCustomerId) {
+      after(async () => {
+        try {
+          const url = akunBaru?.activationLink ?? (await activationLinkIfPending(String(customer.whatsapp)));
+          if (url) await notifyCustomerActivationLink(String(customer.name), String(customer.whatsapp), url);
+        } catch (error) {
+          console.warn("[ORDERS] Link aktivasi tidak terkirim:", error instanceof Error ? error.message : "unknown");
+        }
+      });
+    }
 
     // Meta CAPI: Purchase dikirim SEKALI di server setelah order + item tersimpan.
     // `after` = jalan setelah response terkirim, jadi tidak menahan/menggagalkan checkout.
