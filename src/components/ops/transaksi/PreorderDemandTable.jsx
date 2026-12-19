@@ -3,7 +3,7 @@ import { groupDemand } from "@/lib/preorder";
 const tone = (short) => (short > 0 ? "bg-red-100 text-red-700" : "bg-emerald-50 text-emerald-700");
 
 /** Kebutuhan barang PO: satu baris per produk, ukuran jadi kolom. HP: kartu (tanpa geser samping). */
-export default function PreorderDemandTable({ demand }) {
+export default function PreorderDemandTable({ demand, onRestock }) {
   const { sizes, rows } = groupDemand(demand);
   const grid = { gridTemplateColumns: `minmax(0,2.4fr) repeat(${sizes.length}, minmax(0,1fr)) minmax(0,1fr) minmax(0,1fr)` };
   const totalNeed = rows.reduce((n, r) => n + r.total, 0);
@@ -18,6 +18,16 @@ export default function PreorderDemandTable({ demand }) {
         <p className="text-xs font-semibold text-slate-500">
           {totalNeed} pcs dibutuhkan · <span className={totalShort ? "text-red-600" : "text-emerald-600"}>{totalShort ? `kurang ${totalShort} pcs` : "stok cukup"}</span>
         </p>
+        {onRestock ? (
+          <button
+            type="button"
+            data-testid="po-restock-open"
+            onClick={onRestock}
+            className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-amber-600 active:scale-95"
+          >
+            📦 Isi barang datang
+          </button>
+        ) : null}
       </div>
 
       <div className="hidden md:block">

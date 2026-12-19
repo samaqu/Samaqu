@@ -22,6 +22,7 @@ import { matchesStage } from "@/lib/order-flow";
 import { isGosend } from "@/lib/gosend";
 import { daysToDeadline, deadlineText } from "@/lib/preorder";
 import PreorderDemandTable from "@/components/ops/transaksi/PreorderDemandTable";
+import PreorderRestockPanel from "@/components/ops/transaksi/PreorderRestockPanel";
 import PreorderReminderCard from "@/components/ops/transaksi/PreorderReminderCard";
 import { countByStage, stageCounts, stageTabsWithCounts } from "@/lib/order-shared";
 import DateFilter from "@/components/ops/leads/DateFilter";
@@ -339,6 +340,8 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
 
   /** Proses semua PO yang stoknya cukup, urut siapa transfer duluan; yang belum cukup dilewati. */
   const [readyAllOpen, setReadyAllOpen] = useState(false);
+  // Panel "Barang datang": isi stok + tandai ready + cetak resi tanpa pindah halaman.
+  const [restockOpen, setRestockOpen] = useState(false);
   const readyAllMutation = useMutation({
     mutationFn: () => base44.entities.Preorder.readyAll(),
     onSuccess: (result) => {
@@ -536,6 +539,20 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         onConfirm={(why) => deleteMutation.mutate({ order: deleteTarget, why })}
       />
 
+      {isPoPage ? (
+        <PreorderRestockPanel
+          open={restockOpen}
+          onClose={() => setRestockOpen(false)}
+          demand={poSummary?.demand || []}
+          orders={poSummary?.orders || []}
+          onOpenOrder={(orderNumber) => {
+            // Drawer detail (z lebih tinggi) terbuka di atas panel; menutupnya kembali ke daftar resi.
+            const target = orders.find((order) => order.order_number === orderNumber);
+            if (target) setDetail(target);
+          }}
+        />
+      ) : null}
+
       <ConfirmDeleteModal
         isOpen={isPoPage && readyAllOpen}
         onClose={() => setReadyAllOpen(false)}
@@ -615,7 +632,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             <PreorderReminderCard />
 
             {/* Ringkasan kebutuhan barang: apa yang harus datang supaya PO bisa diproses. Baca-saja. */}
-            {(poSummary?.demand || []).length > 0 ? <PreorderDemandTable demand={poSummary.demand} /> : null}
+            {(poSummary?.demand || []).length > 0 ? <PreorderDemandTable demand={poSummary.demand} onRestock={() => setRestockOpen(true)} /> : null}
           </>
         ) : (
         <section className="ks">
