@@ -42,12 +42,12 @@ export default function PreorderRestockPanel({ open, onClose, demand, orders, on
 
   const rows = useMemo(() => restockRows(demand || []), [demand]);
 
-  // Dibuka: isian awal = persis kekurangan. Hanya sekali per pembukaan, supaya data yang disegarkan
-  // sesudah simpan tidak menimpa isian admin.
+  // Dibuka: semua isian mulai dari 0 (admin mengisi barang yang BENAR-BENAR datang; tombol "Isi sesuai kekurangan"
+  // tersedia kalau mau). Hanya sekali per pembukaan, supaya data yang disegarkan sesudah simpan tidak menimpa isian admin.
   useEffect(() => {
     if (open && !wasOpen.current) {
       setStep(1);
-      setIncoming(defaultIncoming(rows));
+      setIncoming({});
       setShowAll(false);
       setAutoReady(true);
       setNotes("");
