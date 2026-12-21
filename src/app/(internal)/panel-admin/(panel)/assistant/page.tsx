@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import ApprovalCard from "@/components/ui/approval-card";
+import { Streamdown } from "streamdown";
 import { authToken, sessionEmail } from "../../panel-api";
 import {
   LEGACY_HISTORY_KEY,
@@ -54,7 +55,7 @@ function newSessionId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-/** Render sederhana: baris berpoin + **tebal**, tanpa dependency markdown. */
+/** Teks polos untuk pesan admin dan isi usulan WhatsApp (format WA, bukan markdown): baris berpoin + **tebal**. */
 function RichText({ text }: { text: string }) {
   return (
     <>
@@ -405,7 +406,13 @@ export default function AssistantPage() {
         {messages.map((m, i) => (
           <div key={i} className={`${styles.aiRow} ${m.role === "user" ? styles.aiRowUser : ""}`}>
             <div className={`${styles.aiBubble} ${m.role === "user" ? styles.aiUser : styles.aiBot}`}>
-              <RichText text={m.content} />
+              {m.role === "assistant" ? (
+                <Streamdown className={styles.aiMd} controls={false}>
+                  {m.content}
+                </Streamdown>
+              ) : (
+                <RichText text={m.content} />
+              )}
               {m.incomplete ? <span className={styles.aiTag}>belum lengkap</span> : null}
             </div>
           </div>

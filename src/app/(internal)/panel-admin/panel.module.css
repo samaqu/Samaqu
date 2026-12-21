@@ -738,6 +738,18 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .aiLine { display: block; min-height: 1px; }
 .aiBullet { display: block; padding-left: 14px; position: relative; }
 .aiBullet::before { content: "•"; position: absolute; left: 2px; color: var(--pink-d); }
+/* Jawaban asisten (markdown via Streamdown): ringkas, seukuran balon chat, warna mengikuti tema lewat .aiBot. */
+.aiMd { font-size: 13px; line-height: 1.55; }
+.aiMd > * + * { margin-top: 6px; }
+.aiMd :is(h1, h2, h3, h4) { font-size: 13.5px; font-weight: 700; line-height: 1.4; margin-top: 8px; }
+.aiMd p { margin: 0; }
+.aiMd :is(ul, ol) { margin: 0; padding-left: 18px; }
+.aiMd ul { list-style: disc; }
+.aiMd ol { list-style: decimal; }
+.aiMd li + li { margin-top: 2px; }
+.aiMd table { font-size: 12px; }
+.aiMd :is(th, td) { padding: 3px 8px; }
+.aiMd code { font-size: 12px; }
 .aiChips { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .aiChips::-webkit-scrollbar { display: none; }
 .aiChip {

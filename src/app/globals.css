@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Streamdown (markdown jawaban Asisten): Tailwind harus memindai kelas yang dipakainya. */
+@source "../../node_modules/streamdown/dist/*.js";
+
 /* Dark mode berbasis class, bukan prefers-color-scheme.
    Situs SAMAQU dan dashboard internal (/ops) didesain light-only, jadi varian `dark:`
    hanya aktif kalau memang ada elemen ber-class `.dark` (tidak ada). Tanpa ini,
