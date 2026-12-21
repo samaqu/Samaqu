@@ -128,17 +128,27 @@ export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
   const admin = getSupabaseAdmin();
 
-  const { data, error } = await admin
-    .from("leads")
-    .select("*")
-    .eq("pic", AGENT_PIC)
-    .eq("do_not_contact", false)
-    .in("followup_status", ["baru", "dijadwalkan"])
-    .order("next_followup_at", { ascending: true, nullsFirst: false })
-    .limit(300);
+  // Satu query + limit memotong kelompok paling akhir: lead terlambat (395) memenuhi 300 baris sehingga lead
+  // "hari ini" tidak pernah masuk daftar (21 Des 2026). Jadi diambil per kelompok, lalu digabung.
+  const { startIso, endIso } = jakartaDayBounds();
+  const kelompok = () =>
+    admin
+      .from("leads")
+      .select("*")
+      .eq("pic", AGENT_PIC)
+      .eq("do_not_contact", false)
+      .in("followup_status", ["baru", "dijadwalkan"])
+      .order("next_followup_at", { ascending: true, nullsFirst: false });
+  const [late, today, upcoming] = await Promise.all([
+    kelompok().lt("next_followup_at", startIso).limit(200),
+    kelompok().gte("next_followup_at", startIso).lt("next_followup_at", endIso).limit(100),
+    kelompok().or(`next_followup_at.gte.${endIso},next_followup_at.is.null`).limit(100),
+  ]);
+  const error = late.error || today.error || upcoming.error;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const data = [...(late.data || []), ...(today.data || []), ...(upcoming.data || [])];
 
-  const leads = (data || []).filter((l) => isActiveTask(l));
+  const leads = data.filter((l) => isActiveTask(l));
   await syncAutoResults(admin, leads).catch((e) => console.error("[AGENT-FOLLOWUP] sync:", e));
   const ids = leads.map((l) => l.id);
   const drafts = new Map<string, { text: string; at: string }>();
@@ -178,7 +188,6 @@ export async function GET(req: NextRequest) {
   }));
   // Daftar di atas dipotong 300 baris, jadi angka ringkasan dihitung terpisah dari SEMUA lead Agent yang aktif
   // (aturan sama dengan `isActiveTask`/`taskState`). Kalau hitungan gagal, jatuh ke angka dari daftar.
-  const { startIso, endIso } = jakartaDayBounds();
   const aktif = () =>
     admin
       .from("leads")
