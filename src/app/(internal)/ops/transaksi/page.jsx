@@ -46,6 +46,10 @@ const digits = (value) => String(value ?? "").replace(/\D/g, "");
 const phoneKey = (value) => digits(value).replace(/^0+/, "").replace(/^62/, "");
 
 /** Menu Pre-Order: deadline produksi + sisa hari; merah = terlambat, oranye = hari ini/besok. */
+// PO yang paketnya sudah berjalan (dikirim/selesai) dibahas di Transaksi, bukan di menu Pre-Order.
+const poSudahJalan = (order) =>
+  ["dikirim", "selesai"].includes(order.status) || ["dikirim", "selesai"].includes(order.shipping_status);
+
 function DeadlineCell({ value }) {
   if (!value) return <span className="resi-empty">Belum diisi</span>;
   const days = daysToDeadline(value);
@@ -117,7 +121,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     () => (isPoPage ? orders.filter((order) => order.is_preorder) : orders.filter((order) => !order.preorder_waiting)),
     [orders, isPoPage],
   );
-  // Menu Pre-Order: chip Menunggu stok / Sudah ready / Semua (pengganti tab tahap).
+  // Menu Pre-Order: chip Menunggu stok / Siap dikirim / Semua (pengganti tab tahap).
   const [poFilter, setPoFilter] = useState("menunggu");
 
   const { data: poSummary, isLoading: poSummaryLoading } = useQuery({
@@ -138,7 +142,9 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
       if (sourceFilter !== "all" && (order.source_key || order.source) !== sourceFilter) return false;
       if (isPoPage) {
         if (poFilter === "menunggu" && !order.preorder_waiting) return false;
-        if (poFilter === "ready" && (order.preorder_waiting || order.status === "dibatalkan")) return false;
+        // PO yang sudah dikirim/selesai tinggal di Transaksi: tidak dibahas lagi di menu Pre-Order.
+        if (poFilter === "ready" && (order.preorder_waiting || order.status === "dibatalkan" || poSudahJalan(order))) return false;
+        if (poFilter === "semua" && poSudahJalan(order)) return false;
         // Sisa DP belum dibayar (menunggu pelunasan), apa pun status stoknya.
         if (poFilter === "dp" && !order.dp_pending) return false;
       } else if (!matchesStage(order, stageFilter)) {
@@ -474,12 +480,14 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   // Ringkasan menu Pre-Order (dari semua PO bulan terpilih + antrean stok dari server).
   const poStats = useMemo(() => {
     const waiting = listOrders.filter((order) => order.preorder_waiting).length;
-    const ready = listOrders.filter((order) => order.is_preorder && !order.preorder_waiting && order.status !== "dibatalkan").length;
+    // "Siap dikirim": stok sudah ready, belum dikirim. Yang sudah dikirim/selesai tinggal di Transaksi.
+    const ready = listOrders.filter((order) => order.is_preorder && !order.preorder_waiting && order.status !== "dibatalkan" && !poSudahJalan(order)).length;
+    const aktif = listOrders.filter((order) => !poSudahJalan(order)).length;
     // PO ber-DP yang sisanya belum dilunasi (jumlah + total sisa tagihan).
     const dpOrders = listOrders.filter((order) => order.dp_pending);
     const dp = dpOrders.length;
     const dpBalance = dpOrders.reduce((sum, order) => sum + (Number(order.balance_due) || 0), 0);
-    return { waiting, ready, total: listOrders.length, dp, dpBalance };
+    return { waiting, ready, aktif, total: listOrders.length, dp, dpBalance };
   }, [listOrders]);
 
   // Tab "Belum lunas" hilang saat pelunasan terakhir dicatat: jangan tinggal di filter yang kosong.
@@ -662,9 +670,9 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                 <i>Stok cukup, urut siapa transfer duluan</i>
               </div>
               <div className="card k">
-                <small>Sudah ready bulan ini</small>
+                <small>Siap dikirim</small>
                 <b><AnimatedNumber value={isLoading ? 0 : poStats.ready} /></b>
-                <i>Diproses seperti pesanan biasa</i>
+                <i>Stok ready, tinggal cetak resi dan kirim</i>
               </div>
               <div className="card k">
                 <small>Total pre-order bulan ini</small>
@@ -718,10 +726,10 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             {isPoPage
               ? [
                   { key: "menunggu", label: "Menunggu stok", count: poStats.waiting, stage: "menunggu_stok" },
-                  { key: "ready", label: "Sudah ready", count: poStats.ready, stage: "belum_dipacking" },
+                  { key: "ready", label: "Siap dikirim", count: poStats.ready, stage: "belum_dipacking" },
                   // Muncul hanya kalau ada PO ber-DP yang menunggu pelunasan (tab tidak ramai untuk PO Lunas).
                   ...(poStats.dp > 0 ? [{ key: "dp", label: "Belum lunas", count: poStats.dp, stage: "belum_bayar" }] : []),
-                  { key: "semua", label: "Semua", count: poStats.total, stage: "semua" },
+                  { key: "semua", label: "Semua", count: poStats.aktif, stage: "semua" },
                 ].map((tab) => (
                   <button
                     key={tab.key}
