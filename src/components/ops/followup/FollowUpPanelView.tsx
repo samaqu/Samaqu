@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import * as Lucide from "lucide-react";
 import {
   AlertTriangle,
+  Check,
   Clock,
   Copy,
   Heart,
@@ -401,6 +402,7 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
   const [draft, setDraft] = useState(lead.draft?.text || "");
   const [tersimpan, setTersimpan] = useState(lead.draft?.text || ""); // teks yang sudah tersimpan di server
   const [simpanBusy, setSimpanBusy] = useState(false);
+  const [tersalin, setTersalin] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [outcome, setOutcome] = useState("");
@@ -436,24 +438,35 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
 
   const dirty = draft !== tersimpan;
 
-  async function simpanDraf(): Promise<boolean> {
+  // tampil = true hanya saat admin menekan tombol Simpan draf (toast); jalur lain (salin, buka WA) diam.
+  async function simpanDraf(tampil = false): Promise<boolean> {
     if (draft === tersimpan) return true;
     setSimpanBusy(true);
     try {
       await opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "save_draft", leadId: lead.id, text: draft }) });
       setTersimpan(draft);
+      if (tampil) toast({ title: draft.trim() ? "Draf tersimpan" : "Draf dihapus", description: lead.kontak, variant: "success" });
       return true;
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Draf gagal disimpan.");
+      toast({ title: "Draf gagal disimpan", description: err instanceof Error ? err.message : "Coba lagi.", variant: "destructive" });
       return false;
     } finally {
       setSimpanBusy(false);
     }
   }
 
-  const copyDraft = () => {
+  const copyDraft = async () => {
     void simpanDraf();
-    void navigator.clipboard.writeText(draft);
+    try {
+      await navigator.clipboard.writeText(draft);
+    } catch {
+      toast({ title: "Draf gagal disalin", description: "Izin clipboard ditolak browser. Blok teksnya lalu salin manual.", variant: "destructive" });
+      return;
+    }
+    setTersalin(true);
+    setTimeout(() => setTersalin(false), 2000);
+    toast({ title: "Draf disalin", description: "Tinggal tempel di WhatsApp.", variant: "success" });
     void opsFetch("/api/ops/followups", { method: "POST", body: JSON.stringify({ action: "copy_draft", leadId: lead.id }) }).catch(() => {});
   };
 
@@ -528,11 +541,11 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
           <button type="button" onClick={() => void makeDraft()} disabled={!!busy} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
             {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
           </button>
-          <button type="button" disabled={(!dirty && !draft.trim()) || simpanBusy} onClick={() => void simpanDraf()} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: dirty ? "#b9770e" : "#9db8cb", color: dirty ? "#8a5a12" : "#25506b" }}>
+          <button type="button" disabled={(!dirty && !draft.trim()) || simpanBusy} onClick={() => void simpanDraf(true)} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: dirty ? "#b9770e" : "#9db8cb", color: dirty ? "#8a5a12" : "#25506b" }}>
             {simpanBusy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} {dirty ? "Simpan draf" : draft.trim() ? "Draf tersimpan" : "Simpan draf"}
           </button>
-          <button type="button" disabled={!draft.trim()} onClick={copyDraft} className={`${BTN} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
-            <Copy size={15} /> Salin
+          <button type="button" disabled={!draft.trim()} onClick={() => void copyDraft()} className={`${BTN} border-2 bg-white hover:bg-slate-50 active:scale-95`} style={{ borderColor: tersalin ? "#1f8a58" : "#9db8cb", color: tersalin ? "#13683f" : "#25506b" }}>
+            {tersalin ? <Check size={15} /> : <Copy size={15} />} {tersalin ? "Tersalin" : "Salin"}
           </button>
           <button type="button" disabled={!wa || !!busy} onClick={() => void simpanDraf().then(() => onWa(draft.trim() || undefined))} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#1f8a58" }}>
             <MessageCircle size={15} /> Buka WA

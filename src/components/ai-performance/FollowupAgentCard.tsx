@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock, Copy, Loader2, MessageCircle, Save, Send, Sparkles, Users } from "lucide-react";
+import { Check, Clock, Copy, Loader2, MessageCircle, Save, Send, Sparkles, Users } from "lucide-react";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
+import { useToast } from "@/components/ops/ui/use-toast";
 import { authToken, opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { LOST_REASONS, OUTCOMES, defaultFirstFollowup, fmtWibDateTime, waLink } from "@/lib/ops-followup";
 
@@ -49,6 +50,8 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const [draft, setDraft] = useState(item.draft?.text || "");
   const [savedText, setSavedText] = useState(item.draft?.text || ""); // isi yang sudah tersimpan di server
   const [draftNote, setDraftNote] = useState("");
+  const [tersalin, setTersalin] = useState(false);
+  const { toast } = useToast();
   const [busy, setBusy] = useState("");
   const [confirmSend, setConfirmSend] = useState(false);
   const [msg, setMsg] = useState("");
@@ -79,15 +82,32 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
     });
 
   // Simpan editan admin ke draf lead (aksi save_draft yang sama dengan Follow-up Center). Gagal = tetap di layar, status tampil.
-  async function saveDraft(text: string) {
+  // tampil = true hanya saat admin menekan tombol Simpan draf (toast); simpan otomatis dan jalur lain cukup memakai catatan kecil.
+  async function saveDraft(text: string, tampil = false) {
     try {
       await call("/api/ops/followups", { action: "save_draft", leadId: item.id, text });
       setSavedText(text);
       setDraftNote(`Draf tersimpan ${new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })}`);
+      if (tampil) toast({ title: text.trim() ? "Draf tersimpan" : "Draf dihapus", description: item.kontak, variant: "success" });
     } catch (e) {
-      setDraftNote(`Draf belum tersimpan: ${e instanceof Error ? e.message : "gagal"}`);
+      const alasan = e instanceof Error ? e.message : "gagal";
+      setDraftNote(`Draf belum tersimpan: ${alasan}`);
+      if (tampil) toast({ title: "Draf gagal disimpan", description: alasan, variant: "destructive" });
     }
   }
+
+  const copyDraft = async () => {
+    try {
+      await navigator.clipboard.writeText(draft);
+    } catch {
+      toast({ title: "Draf gagal disalin", description: "Izin clipboard ditolak browser. Blok teksnya lalu salin manual.", variant: "destructive" });
+      return;
+    }
+    setTersalin(true);
+    setTimeout(() => setTersalin(false), 2000);
+    toast({ title: "Draf disalin", description: "Tinggal tempel di WhatsApp.", variant: "success" });
+    void call("/api/ops/followups", { action: "copy_draft", leadId: item.id }).catch(() => {});
+  };
 
   // Simpan otomatis 1,5 detik setelah berhenti mengetik, supaya editan tidak hilang saat refresh.
   useEffect(() => {
@@ -189,11 +209,11 @@ ${draft}`}
           <button type="button" onClick={makeDraft} disabled={!!busy} className={`${btn} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
             {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
           </button>
-          <button type="button" disabled={draft === savedText || !!busy} onClick={() => void run("simpandraf", () => saveDraft(draft))} className={`${btn} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
+          <button type="button" disabled={draft === savedText || !!busy} onClick={() => void run("simpandraf", () => saveDraft(draft, true))} className={`${btn} border-2 bg-white hover:bg-slate-50 active:scale-95`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
             {busy === "simpandraf" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan draf
           </button>
-          <button type="button" disabled={!draft} onClick={() => void navigator.clipboard.writeText(draft)} className={`${btn} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
-            <Copy size={15} /> Salin
+          <button type="button" disabled={!draft} onClick={() => void copyDraft()} className={`${btn} border-2 bg-white hover:bg-slate-50 active:scale-95`} style={{ borderColor: tersalin ? "#1f8a58" : "#9db8cb", color: tersalin ? "#13683f" : "#25506b" }}>
+            {tersalin ? <Check size={15} /> : <Copy size={15} />} {tersalin ? "Tersalin" : "Salin"}
           </button>
           <button type="button" disabled={!wa || !draft || !!busy} onClick={openWa} className={`${btn} text-white hover:brightness-110`} style={{ background: "#1f8a58" }}>
             <MessageCircle size={15} /> Buka WA
