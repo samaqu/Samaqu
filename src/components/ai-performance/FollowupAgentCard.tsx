@@ -47,6 +47,8 @@ async function call(path: string, body: unknown, method = "POST") {
 
 function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const [draft, setDraft] = useState(item.draft?.text || "");
+  const [savedText, setSavedText] = useState(item.draft?.text || ""); // isi yang sudah tersimpan di server
+  const [draftNote, setDraftNote] = useState("");
   const [busy, setBusy] = useState("");
   const [confirmSend, setConfirmSend] = useState(false);
   const [msg, setMsg] = useState("");
@@ -73,11 +75,33 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
     run("draf", async () => {
       const r = await call("/api/ops/ai-performance/followup", { leadId: item.id });
       setDraft(r.draft.text);
+      setSavedText(r.draft.text); // draf Agent sudah tersimpan di server
     });
+
+  // Simpan editan admin ke draf lead (aksi save_draft yang sama dengan Follow-up Center). Gagal = tetap di layar, status tampil.
+  async function saveDraft(text: string) {
+    try {
+      await call("/api/ops/followups", { action: "save_draft", leadId: item.id, text });
+      setSavedText(text);
+      setDraftNote(`Draf tersimpan ${new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })}`);
+    } catch (e) {
+      setDraftNote(`Draf belum tersimpan: ${e instanceof Error ? e.message : "gagal"}`);
+    }
+  }
+
+  // Simpan otomatis 1,5 detik setelah berhenti mengetik, supaya editan tidak hilang saat refresh.
+  useEffect(() => {
+    if (draft === savedText) return;
+    setDraftNote("Belum disimpan…");
+    const t = setTimeout(() => void saveDraft(draft), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, savedText]);
 
   const send = () => {
     setConfirmSend(false);
     void run("kirim", async () => {
+      if (draft !== savedText) await saveDraft(draft);
       await call("/api/ops/ai-performance/followup", { leadId: item.id, action: "send", message: draft });
       onChanged();
     });
@@ -85,6 +109,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
 
   const openWa = () =>
     run("wa", async () => {
+      if (draft !== savedText) await saveDraft(draft);
       await call("/api/ops/followups", { action: "open_wa", leadId: item.id, requestId: crypto.randomUUID() });
       window.open(`${wa}?text=${encodeURIComponent(draft)}`, "_blank", "noopener");
     });
@@ -138,6 +163,8 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
           style={{ borderColor: draft ? "#9db8cb" : "#d5e3ee", color: "#16293a" }}
         />
 
+        {draftNote ? <p className="-mt-1 text-xs font-semibold" style={{ color: draftNote.startsWith("Draf belum") ? "#a52a1f" : "#5b7080" }}>{draftNote}</p> : null}
+
         {item.sent ? (
           <p className="text-sm font-bold" style={{ color: "#13683f" }}>
             Terkirim oleh {item.sent.by} · {fmtWibDateTime(item.sent.at)}{item.sent.edited ? " · diedit" : ""}
@@ -161,6 +188,9 @@ ${draft}`}
           </button>
           <button type="button" onClick={makeDraft} disabled={!!busy} className={`${btn} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
             {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
+          </button>
+          <button type="button" disabled={draft === savedText || !!busy} onClick={() => void run("simpandraf", () => saveDraft(draft))} className={`${btn} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
+            {busy === "simpandraf" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan draf
           </button>
           <button type="button" disabled={!draft} onClick={() => void navigator.clipboard.writeText(draft)} className={`${btn} border-2 bg-white hover:bg-slate-50`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
             <Copy size={15} /> Salin

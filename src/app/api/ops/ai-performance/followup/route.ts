@@ -156,10 +156,12 @@ export async function GET(req: NextRequest) {
     const { data: acts } = await admin
       .from("lead_activities")
       .select("lead_id, note, created_at")
-      .eq("action", DRAFT_ACTION)
+      .in("action", [DRAFT_ACTION, "draft_saved"])
       .in("lead_id", ids)
       .order("created_at", { ascending: false });
+    // Draf terbaru menang: buatan Agent atau simpanan admin (draf simpanan kosong = admin menghapus draf).
     for (const a of acts || []) if (!drafts.has(a.lead_id)) drafts.set(a.lead_id, { text: a.note || "", at: a.created_at });
+    for (const [id, d] of [...drafts]) if (!d.text.trim()) drafts.delete(id);
   }
 
   // Urutan antrean: terlambat > hari ini > mendatang; di dalam satu kelompok yang pernah membalas/berminat
