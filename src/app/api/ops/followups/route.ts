@@ -187,13 +187,16 @@ export async function GET(req: NextRequest) {
 
   // ── Riwayat aktivitas ──
   if (view === "history") {
-    const { data, error } = await admin
+    // ?actions=result,open_wa: hanya jenis aktivitas itu, supaya jatah baris tidak habis oleh aktivitas lain.
+    const actions = (sp.get("actions") || "").split(",").map((s) => s.trim()).filter(Boolean);
+    let histQuery = admin
       .from("lead_activities")
       .select(
         "id, lead_id, actor, action, outcome, note, prev_schedule, next_schedule, created_at, leads(id, kontak, produk, sumber, pic, nominal)",
       )
-      .order("created_at", { ascending: false })
-      .limit(limit);
+      .order("created_at", { ascending: false });
+    if (actions.length) histQuery = histQuery.in("action", actions);
+    const { data, error } = await histQuery.limit(limit);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
