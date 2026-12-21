@@ -156,7 +156,7 @@ export async function GET(req: NextRequest) {
       .from("wa_inbox")
       // `id` ikut dikirim supaya bot bisa merujuk pesan bukti transfer yang dikirim customer SEBELUMNYA
       // (inbox_id untuk catat_closing). Hanya menambah kolom; pemakai lama mengabaikannya.
-      .select("id, created_at, message, reply_text, media_key")
+      .select("id, created_at, message, reply_text, reply_media_url, media_key")
       .eq("sender", row.sender)
       .neq("id", row.id)
       .order("created_at", { ascending: false })

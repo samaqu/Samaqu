@@ -16,6 +16,8 @@ export interface HistoryRow {
   created_at: string;
   message: string | null;
   reply_text: string | null;
+  /** Balasan bot dikirim sebagai foto/video (caption = reply_text). Dipakai bot untuk menandai riwayat. */
+  reply_media_url?: string | null;
   media_key: string | null;
 }
 
