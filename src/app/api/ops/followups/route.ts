@@ -217,7 +217,8 @@ export async function GET(req: NextRequest) {
       const q = search.toLowerCase();
       items = items.filter((i) => (i.kontak || "").toLowerCase().includes(q));
     }
-    items = items.filter((i) => i.pic !== "Agent");
+    // Laporan kerja admin meminta ?agent=1 supaya hasil follow-up di lead jalur Agent ikut terhitung.
+    if (sp.get("agent") !== "1") items = items.filter((i) => i.pic !== "Agent");
     if (pic) items = items.filter((i) => i.pic === pic);
     if (sumber) items = items.filter((i) => i.sumber === sumber);
 
