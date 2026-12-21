@@ -30,9 +30,6 @@ const fungsi = (name: string, description: string, properties: Record<string, un
 });
 
 export const KASUS_TOOLS = [
-  fungsi("daftar_kasus", "Kasus dari bot WhatsApp yang menunggu keputusan admin, terbaru dulu, dengan kode kasus.", {
-    cari: { type: "string", description: "Saring berdasarkan nama atau nomor customer (opsional)" },
-  }),
   fungsi("chat_kasus", "Percakapan WhatsApp terakhir satu customer (pakai kode kasus ATAU nomor).", SIAPA),
   fungsi(
     "usul_balasan",
@@ -241,7 +238,7 @@ export async function executeKasusTool(
       if (error) throw new Error(error.message);
       kasus = data ?? undefined;
     }
-    if (!kasus) return { text: "Customer tidak ditemukan. Minta nomor WA-nya, atau panggil daftar_kasus." };
+    if (!kasus) return { text: "Customer tidak ditemukan. Minta nomor WA customernya." };
     const nama = kasus.sender_name || samarkan(kasus.sender);
 
     if (name === "chat_kasus") {

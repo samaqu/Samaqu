@@ -38,7 +38,6 @@ type Msg = HistoryMsg;
 type Usulan = { jenis: "balasan" | "closing"; sender: string; nama: string; pesan: string; args?: Record<string, unknown>; bukti?: string };
 
 const SUGGESTIONS = [
-  "Kasus apa yang menunggu?",
   "Bagaimana kondisi operasional hari ini?",
   "Omset bulan ini berapa?",
   "Pesanan mana yang perlu dikirim?",
@@ -360,7 +359,7 @@ export default function AssistantPage() {
       }
 
       if (!acc) {
-        render("Maaf, tidak ada jawaban yang bisa ditampilkan. Coba tanya lagi.");
+        render("Asisten belum selesai menjawab. Coba pecah jadi pertanyaan yang lebih kecil, atau ulangi.");
       } else if (serverNotice) {
         // Server menghentikan proses (batas waktu) → jawaban tidak diklaim lengkap.
         markIncomplete(serverNotice);

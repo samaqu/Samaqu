@@ -212,6 +212,33 @@ export async function POST(req: NextRequest) {
           break;
         }
 
+        // Putaran tool habis tanpa jawaban (kasus closing 21 Des 2026): satu panggilan lagi TANPA tool, supaya model
+        // wajib menulis jawaban dari data yang sudah didapat dan layar admin tidak kosong.
+        if (!answer && !failure && toolRounds > 0 && !clientGone()) {
+          const sisaMs = REQUEST_BUDGET_MS - (Date.now() - startedAt);
+          if (sisaMs > 5_000) {
+            send({ reset: true });
+            convo.push({
+              role: "user",
+              content: "[Sistem] Batas langkah tercapai. Jawab SEKARANG dari data yang sudah didapat: sebut apa yang sudah selesai dan apa yang belum. Jangan memanggil alat lagi.",
+            });
+            const akhir = await streamChatCompletion({
+              baseUrl: profile.baseUrl,
+              apiKey: profile.apiKey,
+              model: profile.model,
+              messages: convo,
+              temperature: profile.temperature,
+              maxTokens: profile.maxTokens,
+              timeoutMs: Math.min(profile.timeoutMs, Math.max(1_000, sisaMs)),
+              signal: req.signal,
+            });
+            if (akhir.ok && akhir.body) {
+              const { content } = await consumeOpenAIStream(akhir.body, (delta) => send({ delta }));
+              answer = content;
+            }
+          }
+        }
+
         if (!answer && !failure) failure = "tidak ada jawaban dari model";
         send({ done: true });
       } catch (error) {

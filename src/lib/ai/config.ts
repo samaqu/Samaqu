@@ -58,7 +58,8 @@ const CUSTOMER_DEFAULTS = {
 const ADMIN_DEFAULTS = {
   temperature: 0.2,
   maxTokens: 1500,
-  maxToolRounds: 5,
+  // Tugas closing butuh banyak langkah (cek chat, produk, ongkir, usulan); 5 sering habis sebelum jawaban (21 Des 2026).
+  maxToolRounds: 8,
   maxMessages: 16,
   maxChars: 2000,
   timeoutMs: 60_000,
