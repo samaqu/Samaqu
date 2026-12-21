@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import ApprovalCard from "@/components/ui/approval-card";
 import { authToken, sessionEmail } from "../../panel-api";
 import {
   LEGACY_HISTORY_KEY,
@@ -416,11 +417,23 @@ export default function AssistantPage() {
         ) : null}
         {usulan && !busy ? (
           <div className={styles.aiRow}>
-            <div className={`${styles.aiBubble} ${styles.aiBot} ${styles.aiCard}`}>
-              <span className={styles.aiCardHead}>
-                {usulan.jenis === "closing" ? "Catat closing + draft" : "Balasan WhatsApp"}: {usulan.nama}
-                <small>{usulan.jenis === "closing" ? "Belum dicatat" : "Belum terkirim"} · ketik gas atau tekan Jalankan</small>
-              </span>
+            <ApprovalCard
+              className="w-full max-w-[520px]"
+              style={{
+                "--ac-primary": "var(--panel-accent, var(--pink-d, #111))",
+                "--ac-primary-fg": "#fff",
+                "--ac-muted": "#f6f1f3",
+                "--ac-muted-fg": "var(--mut, #6b6b6b)",
+                "--ac-title": "var(--plum, #111)",
+              } as CSSProperties}
+              title={`${usulan.jenis === "closing" ? "Catat closing + draft" : "Balasan WhatsApp"}: ${usulan.nama}`}
+              description={`${usulan.jenis === "closing" ? "Belum dicatat" : "Belum terkirim"} · ketik gas atau tekan Jalankan`}
+              options={[
+                { label: "Jalankan", value: "jalankan" },
+                { label: "Batal", value: "batal" },
+              ]}
+              onDecision={(pilihan) => (pilihan === "jalankan" ? void jalankan() : setUsulan(null))}
+            >
               <div className={styles.aiCardBody}>
                 {usulan.pesan.split("\n").map((baris, i) => (
                   <p key={i}>
@@ -434,15 +447,7 @@ export default function AssistantPage() {
                   <img src={usulan.bukti} alt="Gambar terakhir dari customer (cocokkan dengan bukti transfer)" />
                 </a>
               ) : null}
-              <div className={styles.aiCardBtns}>
-                <button type="button" className={styles.aiNew} onClick={() => setUsulan(null)}>
-                  Batal
-                </button>
-                <button type="button" className={styles.aiSend} onClick={() => void jalankan()}>
-                  Jalankan
-                </button>
-              </div>
-            </div>
+            </ApprovalCard>
           </div>
         ) : null}
       </div>
