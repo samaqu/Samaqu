@@ -11,16 +11,7 @@ import {
   type PromoItem,
   type PromoOrder,
 } from "@/lib/promo-fch-report";
-import {
-  MANUAL_MATCH_AFTER_MS,
-  MANUAL_MATCH_BEFORE_MS,
-  matchManualOrders,
-  resolveClosing,
-  type ClosingDraft,
-  type ClosingOrder,
-  type ClosingRow,
-} from "@/lib/ai-closing-nominal";
-import { loadPemilikAi } from "@/lib/ai-closing-pic";
+import { closingAiDariLead } from "@/lib/ai-closing-lead";
 import { getAiConversationMetrics, type EscalationRef } from "@/lib/ai-performance-metrics";
 import {
   aggregateBestSellers,
@@ -36,10 +27,7 @@ import { OPEN_ORDER_ADDON_TARGET_ID } from "@/lib/open-order-config";
  *
  * Sumber angka (bukan mock):
  * - Percakapan & balasan: `wa_inbox` non-grup, non-skipped pada bulan WIB.
- * - Closing AI: catatan closing bot (`wa_closings`) yang BISA DIBUKTIKAN lewat order/draft (aturan lengkap
- *   dan ujinya di `lib/ai-closing-nominal.ts`): draft approved + order sah, draft menunggu, atau order manual
- *   yang cocok (nomor HP + total persis). Order batal dan draft ditolak TIDAK dihitung. Closing tanpa order/draft
- *   tidak masuk angka utama dan ditampilkan terpisah (`closingUnlinked`).
+ * - Closing AI: closing pada lead ber-PIC Agent/kosong, sama dengan Laporan Leads (lihat `lib/ai-closing-lead.ts`).
  * - Nominal: HARGA PRODUK saja (total setelah diskon, tanpa ongkir, `orderRevenue`). Draft yang belum di-approve:
  *   nominal transfer dikurangi ongkir di draft.
  *
@@ -111,208 +99,6 @@ async function escalationRows(
   if (created.error) throw new Error(created.error.message);
   if (replied.error) throw new Error(replied.error.message);
   return [...(created.data || []), ...(replied.data || [])];
-}
-
-type ClosingStats = {
-  /** Closing yang masuk angka utama (terbukti lewat order/draft). */
-  count: number;
-  /** Nominal HARGA PRODUK saja dari closing yang dihitung. */
-  nominal: number;
-  source: "wa_closings" | "drafts";
-  /** Closing tanpa order/draft yang bisa dibuktikan: TIDAK masuk angka utama, hanya ditampilkan. */
-  unlinked: number;
-  /** Jumlah nominal bukti transfer closing yang belum tertaut (sudah termasuk ongkir, hanya informasi). */
-  unlinkedNominal: number;
-  /** Closing yang order-nya batal atau draft-nya ditolak: tidak dihitung. */
-  excluded: number;
-  /** Nomor order dari closing yang dihitung (bahan daftar "Produk terjual lewat AI"). */
-  orderNumbers: string[];
-};
-
-type ClosingContext = {
-  draftByInbox: Map<string, ClosingDraft>;
-  orderByNumber: Map<string, ClosingOrder>;
-  manualByClosing: Map<string, ClosingOrder>;
-};
-
-/**
- * Kumpulkan bahan untuk `resolveClosing`: draft tiap closing (`wa_closings.inbox_id` ->
- * `order_drafts.source_inbox_id`), order hasil draft yang di-approve, dan order manual yang cocok
- * untuk closing yang drafnya ditolak/dihapus (nomor HP + total persis sama). Hanya membaca.
- */
-async function loadClosingContext(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  rows: ClosingRow[],
-): Promise<ClosingContext> {
-  const draftByInbox = new Map<string, ClosingDraft>();
-  const inboxIds = [...new Set(rows.map((row) => row.inboxId).filter(Boolean))];
-  for (let i = 0; i < inboxIds.length; i += 100) {
-    const { data, error } = await admin
-      .from("order_drafts")
-      .select("source_inbox_id, status, approved_order_number, payload")
-      .in("source_inbox_id", inboxIds.slice(i, i + 100));
-    if (error) throw new Error(error.message);
-    for (const row of data || []) {
-      const inbox = String(row.source_inbox_id || "");
-      if (!inbox || draftByInbox.has(inbox)) continue;
-      const payload = (row.payload || {}) as { shipping_cost?: unknown };
-      draftByInbox.set(inbox, {
-        status: String(row.status || ""),
-        orderNumber: row.approved_order_number ? String(row.approved_order_number) : null,
-        shippingCost: Math.max(0, Math.round(Number(payload.shipping_cost) || 0)),
-      });
-    }
-  }
-
-  const draftOrderNumbers = [
-    ...new Set(
-      [...draftByInbox.values()].map((draft) => draft.orderNumber).filter((n): n is string => Boolean(n)),
-    ),
-  ];
-  const orderByNumber = new Map<string, ClosingOrder>();
-  for (let i = 0; i < draftOrderNumbers.length; i += 200) {
-    const { data, error } = await admin
-      .from("orders")
-      .select("order_number, status, total, shipping_cost")
-      .in("order_number", draftOrderNumbers.slice(i, i + 200));
-    if (error) throw new Error(error.message);
-    for (const row of data || []) {
-      orderByNumber.set(String(row.order_number), {
-        orderNumber: String(row.order_number),
-        status: String(row.status || ""),
-        total: Number(row.total) || 0,
-        shippingCost: Number(row.shipping_cost) || 0,
-      });
-    }
-  }
-
-  // Closing yang drafnya ditolak atau tidak ada (mis. dihapus): coba buktikan lewat order manual.
-  const needManual = rows.filter((row) => {
-    const draft = draftByInbox.get(row.inboxId);
-    return !draft || draft.status === "rejected";
-  });
-  let manualByClosing = new Map<string, ClosingOrder>();
-  const times = needManual.map((row) => Date.parse(row.createdAt)).filter((t) => Number.isFinite(t));
-  if (times.length > 0) {
-    const from = new Date(Math.min(...times) - MANUAL_MATCH_BEFORE_MS).toISOString();
-    const to = new Date(Math.max(...times) + MANUAL_MATCH_AFTER_MS).toISOString();
-    const candidates: ClosingOrder[] = [];
-    for (let start = 0; ; start += PAGE) {
-      const { data, error } = await admin
-        .from("orders")
-        .select("order_number, customer_whatsapp, status, total, shipping_cost, created_at")
-        .gte("created_at", from)
-        .lte("created_at", to)
-        .order("created_at", { ascending: true })
-        .range(start, start + PAGE - 1);
-      if (error) throw new Error(error.message);
-      for (const row of data || []) {
-        candidates.push({
-          orderNumber: String(row.order_number),
-          whatsapp: row.customer_whatsapp as string | null,
-          status: String(row.status || ""),
-          total: Number(row.total) || 0,
-          shippingCost: Number(row.shipping_cost) || 0,
-          createdAt: String(row.created_at || ""),
-        });
-      }
-      if (!data || data.length < PAGE) break;
-    }
-    manualByClosing = matchManualOrders(needManual, candidates, new Set(draftOrderNumbers));
-  }
-
-  return { draftByInbox, orderByNumber, manualByClosing };
-}
-
-async function academyClosings(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  startIso: string,
-  endIso: string,
-): Promise<ClosingStats | null> {
-  const base = (process.env.ACADEMY_SUPABASE_URL || "").replace(/\/+$/, "");
-  const key = process.env.ACADEMY_SERVICE_ROLE_KEY || "";
-  if (!base || !key) return null;
-
-  const url = new URL(`${base}/rest/v1/wa_closings`);
-  url.searchParams.set("select", "id,inbox_id,sender,nominal,created_at,source");
-  url.searchParams.set("created_at", `gte.${startIso}`);
-  url.searchParams.append("created_at", `lt.${endIso}`);
-  url.searchParams.set("order", "created_at.asc");
-  url.searchParams.set("limit", "5000");
-
-  const res = await fetch(url, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Gagal membaca wa_closings (${res.status}).`);
-  const raw = (await res.json().catch(() => [])) as {
-    id?: string | null;
-    inbox_id?: string | null;
-    sender?: string | null;
-    nominal?: number | string | null;
-    created_at?: string | null;
-  }[];
-  const list: ClosingRow[] = (Array.isArray(raw) ? raw : []).map((row) => ({
-    id: String(row.id || ""),
-    inboxId: String(row.inbox_id || ""),
-    sender: String(row.sender || ""),
-    nominal: Number(row.nominal) || 0,
-    createdAt: String(row.created_at || ""),
-  }));
-
-  let context: ClosingContext | null = null;
-  try {
-    context = await loadClosingContext(admin, list);
-  } catch (error) {
-    console.error("[AI-PERFORMANCE] Gagal menautkan closing ke order:", error instanceof Error ? error.message : error);
-  }
-  if (!context) {
-    // Gagal menautkan: jangan menghilangkan angka. Pakai nominal bukti transfer apa adanya (perilaku lama).
-    return {
-      count: list.length,
-      nominal: list.reduce((sum, row) => sum + Math.max(0, row.nominal), 0),
-      source: "wa_closings",
-      unlinked: 0,
-      unlinkedNominal: 0,
-      excluded: 0,
-      orderNumbers: [],
-    };
-  }
-
-  // Hanya closing dengan lead ber-PIC "Agent" yang dihitung sebagai closing AI (lihat lib/ai-closing-pic).
-  const milikAi = await loadPemilikAi(admin, startIso, endIso);
-  const orderNumbers: string[] = [];
-  let count = 0;
-  let nominal = 0;
-  let unlinked = 0;
-  let unlinkedNominal = 0;
-  let excluded = 0;
-  for (const row of list) {
-    const draft = context.draftByInbox.get(row.inboxId) || null;
-    const order = draft?.orderNumber ? context.orderByNumber.get(draft.orderNumber) || null : null;
-    const manual = context.manualByClosing.get(row.id) || null;
-    const result = resolveClosing(row, draft, order, manual);
-    const nomorOrder = String(draft?.status || "").toLowerCase() === "approved" ? order?.orderNumber : manual?.orderNumber;
-    if (!milikAi(row, nomorOrder)) continue;
-    if (result.counted) {
-      count += 1;
-      nominal += result.nominal;
-      // Draft yang masih menunggu belum punya order, jadi belum ada produk yang bisa dihitung.
-      const orderNumber =
-        result.kind === "draft_menunggu"
-          ? null
-          : String(draft?.status || "").toLowerCase() === "approved"
-            ? order?.orderNumber
-            : manual?.orderNumber;
-      if (orderNumber) orderNumbers.push(orderNumber);
-    } else if (result.kind === "belum_tertaut") {
-      unlinked += 1;
-      unlinkedNominal += Math.max(0, Math.round(row.nominal));
-    } else {
-      excluded += 1;
-    }
-  }
-  return { count, nominal, source: "wa_closings", unlinked, unlinkedNominal, excluded, orderNumbers };
 }
 
 /**
@@ -559,48 +345,14 @@ function chatRamai(rows: { created_at?: string | null }[]) {
   return { perJam, perHari, total };
 }
 
-async function approvedDrafts(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  startIso: string,
-  endIso: string,
-) {
-  const { data, error } = await admin
-    .from("order_drafts")
-    .select("id, approved_order_number, payload, reviewed_at, created_at")
-    .eq("status", "approved")
-    .gte("reviewed_at", startIso)
-    .lt("reviewed_at", endIso)
-    .limit(PAGE);
-  if (error) throw new Error(error.message);
-  return data || [];
-}
-
-async function ordersByNumber(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  numbers: string[],
-) {
-  const found: any[] = [];
-  for (let i = 0; i < numbers.length; i += 200) {
-    const chunk = numbers.slice(i, i + 200);
-    const { data, error } = await admin
-      .from("orders")
-      .select("order_number, status, total, shipping_cost")
-      .in("order_number", chunk);
-    if (error) throw new Error(error.message);
-    found.push(...(data || []));
-  }
-  return new Map(found.map((row) => [String(row.order_number), row]));
-}
-
 async function periodStats(
   admin: ReturnType<typeof getSupabaseAdmin>,
   month: ReturnType<typeof jakartaMonthBounds>,
   withProducts = false,
 ) {
-  const [rows, drafts, closingStats, leadsResult, escalations] = await Promise.all([
+  const [rows, closingAi, leadsResult, escalations] = await Promise.all([
     inboxRows(admin, month.startIso, month.endIso),
-    approvedDrafts(admin, month.startIso, month.endIso),
-    academyClosings(admin, month.startIso, month.endIso).catch(() => null),
+    closingAiDariLead(admin, month),
     // Leads memakai tanggal bisnis (`leads.tanggal`), sama seperti menu Leads —
     // bukan `created_at`, karena import/paste bisa memasukkan lead bertanggal bulan lalu.
     admin
@@ -630,29 +382,7 @@ async function periodStats(
       .filter(Boolean),
   );
 
-  let closing = closingStats?.count || 0;
-  let nominal = closingStats?.nominal || 0;
-  let closingSource: ClosingStats["source"] = closingStats?.source || "drafts";
-  let closingOrderNumbers: string[] = closingStats?.orderNumbers || [];
-
-  // Fallback hanya kalau koneksi Academy belum dikonfigurasi. Kalau sudah ada,
-  // angka wa_closings adalah sumber utama (termasuk closing backfill).
-  if (!closingStats) {
-    const orderNumbers = [...new Set(
-      drafts.map((draft) => String(draft.approved_order_number || "")).filter(Boolean),
-    )];
-    const orders = await ordersByNumber(admin, orderNumbers);
-    closing = 0;
-    nominal = 0;
-    closingOrderNumbers = [];
-    for (const draft of drafts) {
-      const order = orders.get(String(draft.approved_order_number || ""));
-      if (!order || !SALE_STATUSES.includes(String(order.status || "").toLowerCase())) continue;
-      closing += 1;
-      nominal += orderRevenue(order);
-      closingOrderNumbers.push(String(draft.approved_order_number));
-    }
-  }
+  const { count: closing, nominal, orderNumbers: closingOrderNumbers } = closingAi;
 
   // Daftar produk dan rincian cover & hanger hanya untuk bulan yang dipilih (bulan pembanding tidak perlu).
   // Keduanya bergantung pada nomor order closing yang sama tapi tidak saling bergantung: dijalankan bersamaan.
@@ -689,13 +419,6 @@ async function periodStats(
     chatRamai: chatRamai(rows),
     handledRate: conversations > 0 ? Math.round((handled / conversations) * 1000) / 10 : 0,
     closingRate: conversations > 0 ? Math.round((closing / conversations) * 1000) / 10 : 0,
-    closingSource,
-    /** Closing tanpa order/draft yang bisa dibuktikan: tidak masuk angka utama, hanya ditampilkan. */
-    closingUnlinked: closingStats?.unlinked || 0,
-    /** Nominal bukti transfer closing yang belum tertaut (termasuk ongkir, hanya informasi). */
-    nominalUnlinked: closingStats?.unlinkedNominal || 0,
-    /** Closing yang order-nya batal atau draft-nya ditolak: tidak dihitung. */
-    closingExcluded: closingStats?.excluded || 0,
     /** Produk dari order closing bot yang dihitung (hanya bulan terpilih); null = tidak dimuat/gagal. */
     produkTerjual,
     /** Rincian cover & hanger dari order closing yang dihitung (hanya bulan terpilih); null = tidak dimuat/gagal. */

@@ -26,13 +26,6 @@ type Stats = {
   chatRamai?: { perJam: number[]; perHari: number[]; total: number };
   handledRate: number;
   closingRate: number;
-  closingSource?: "wa_closings" | "drafts";
-  /** Closing tanpa order/draft yang bisa dibuktikan: tidak masuk angka utama. */
-  closingUnlinked?: number;
-  /** Nominal bukti transfer closing yang belum tertaut (termasuk ongkir, hanya informasi). */
-  nominalUnlinked?: number;
-  /** Closing yang order-nya batal atau draft-nya ditolak: tidak dihitung. */
-  closingExcluded?: number;
   /** Hanya ada pada bulan terpilih; null/kosong = belum termuat. */
   produkTerjual?: ProdukTerjualData | null;
   /** Cover & hanger dari order closing AI (kartu Rincian Biaya Free Gift versi AI). Hanya bulan terpilih. */
@@ -417,17 +410,11 @@ export default function AiPerformanceView() {
               value={number(stats.closing)}
               delta={stats.growth.closing}
               hint={
-                stats.leadsFromChat > 0
-                  ? `${number(stats.closing)} dari ${number(stats.leadsFromChat)} lead AI (${percent(
-                      stats.leadsFromChat > 0
-                        ? Math.round((stats.closing / stats.leadsFromChat) * 1000) / 10
-                        : 0,
-                    )})`
-                  : `${percent(stats.closingRate)} dari total chat`
+                `Lead ber-PIC Agent yang sudah closing ${periode}`
               }
               icon={<Check size={16} />}
               tone="#8a5a12"
-              chips={[{ label: "Batal & ditolak tidak dihitung", icon: <XCircle size={11} />, color: "#b24a4a" }]}
+              chips={[{ label: "Batal tidak dihitung", icon: <XCircle size={11} />, color: "#b24a4a" }]}
             />
             <KpiCard
               label="Nominal closing"
@@ -455,33 +442,9 @@ export default function AiPerformanceView() {
 
           {stats.promoCover ? <PromoFchSection month={month} data={stats.promoCover} modeAi /> : null}
 
-          {(stats.closingUnlinked || 0) > 0 || (stats.closingExcluded || 0) > 0 ? (
-            <div className="rounded-2xl border px-4 py-3 text-[12px] leading-relaxed" style={{ borderColor: "#f1dfb8", background: "#fff9ec", color: "#7a5a1a" }}>
-              {(stats.closingUnlinked || 0) > 0 ? (
-                <p>
-                  <b>{number(stats.closingUnlinked || 0)} closing belum tertaut order</b> dan tidak masuk angka di atas
-                  (nominal transfer {money(stats.nominalUnlinked || 0)}, masih termasuk ongkir). Biasanya draft-nya dihapus tanpa
-                  input transaksi, atau closing lama dari sebelum ada draft.
-                </p>
-              ) : null}
-              {(stats.closingExcluded || 0) > 0 ? (
-                <p className={(stats.closingUnlinked || 0) > 0 ? "mt-1" : ""}>
-                  <b>{number(stats.closingExcluded || 0)} closing tidak dihitung</b> karena order-nya batal atau draft-nya ditolak.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
           <p className="text-[11px] leading-relaxed" style={{ color: "#8a7d83" }}>
-            {stats.closingSource === "wa_closings" ? (
-              <>
-                Closing = closing yang dicatat bot dan <b>terbukti lewat order</b>: draft yang di-approve (order sah),
-                draft yang menunggu approve, atau transaksi manual yang cocok (nomor HP dan total sama persis).
-                Nominal = <b>harga produk saja</b> (setelah diskon, tanpa ongkir). Order batal dan draft ditolak tidak dihitung.
-              </>
-            ) : (
-              <>Closing dihitung dari draft AI yang <b>disetujui admin</b> dan order-nya masih sah (diproses/dikirim/selesai).</>
-            )}{" "}
+            Closing = lead ber-PIC <b>Agent</b> yang sudah closing (termasuk yang diselesaikan manual karena chatnya belum
+            dikembalikan ke bot), sama dengan baris Agent di Laporan Leads. Nominal = <b>harga produk saja</b>, tanpa ongkir.{" "}
             Chat ditangani AI = percakapan unik periode ini dikurangi yang perlu bantuan admin
             (handover ke Pertanyaan AI atau sudah dibalas admin). Leads dicatat AI = lead periode
             ini yang nomornya ada di percakapan WhatsApp periode ini. Pesan grup dan draft/order
