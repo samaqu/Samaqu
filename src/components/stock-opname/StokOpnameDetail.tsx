@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { usePanelSidebarCollapsed } from "@/lib/use-panel-sidebar";
 import {
   OPNAME_REASONS,
   OPNAME_SIZES,
   OPNAME_STATUS,
+  isOptionalLine,
   displayColor,
   formatRupiah,
   reasonLabel,
@@ -43,6 +43,8 @@ type Line = {
   applied?: boolean;
   /** Baris hitung stok khusus series (ada di baris turunan). */
   is_series?: boolean;
+  /** Stok bersama milik induk (hanya untuk ditampilkan di kotak stok khusus). */
+  shared_stock?: number | null;
 };
 
 type Session = {
@@ -86,13 +88,9 @@ type BlockedRow = {
   final_stock?: number;
 };
 
-/** Latar sel ala spreadsheet: lembut, garis grid tetap terlihat. */
-const CELL_BG: Record<string, string> = {
-  belum: "bg-white",
-  cocok: "bg-emerald-50",
-  kurang: "bg-red-50",
-  lebih: "bg-orange-50",
-  info: "bg-gray-100",
+const sizeRank = (size: string) => {
+  const i = (OPNAME_SIZES as readonly string[]).indexOf(size.toUpperCase());
+  return i < 0 ? OPNAME_SIZES.length : i;
 };
 
 function statusPill(status: OpnameStatus) {
@@ -136,8 +134,6 @@ export default function StokOpnameDetail({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  /** Sidebar panel admin terlipat → ruang tabel lebih lega (kolom Produk & Fisik ikut lebar). */
-  const sidebarCollapsed = usePanelSidebarCollapsed();
   const [busy, setBusy] = useState(false);
 
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -148,15 +144,15 @@ export default function StokOpnameDetail({
   const [kategori, setKategori] = useState("all");
   const [kain, setKain] = useState("all");
   const [series, setSeries] = useState("all");
-  const [onlyUncounted, setOnlyUncounted] = useState(false);
-  const [onlyDiff, setOnlyDiff] = useState(false);
-  const [groupOpen, setGroupOpen] = useState(false);
+  const [tab, setTab] = useState<"semua" | "belum" | "sesuai" | "selisih">("semua");
+  /** Kartu "ikut stok" yang dibuka untuk mengisi stok khusus. */
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** Baris yang membuat approve ditahan (stok akhirnya bakal negatif). */
   const [blockedRows, setBlockedRows] = useState<BlockedRow[]>([]);
-  /** Fokus antar sel ala spreadsheet (Enter / panah bawah / panah atas). */
-  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  /** Wadah daftar kartu, dipakai Enter / panah untuk pindah ke kotak berikutnya. */
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -225,14 +221,6 @@ export default function StokOpnameDetail({
       row.cells[line.size.toUpperCase()] = line;
     }
     return Array.from(map.values());
-  }, [lines]);
-
-  const sizeColumns = useMemo(() => {
-    const found = new Set<string>();
-    for (const line of lines) if (line.size) found.add(line.size.toUpperCase());
-    const standard = OPNAME_SIZES.filter((s) => found.has(s));
-    const extra = Array.from(found).filter((s) => !OPNAME_SIZES.includes(s as any)).sort();
-    return [...standard, ...extra];
   }, [lines]);
 
   const options = useMemo(() => {
@@ -354,7 +342,7 @@ export default function StokOpnameDetail({
 
   // ── Ringkasan progress & nilai ───────────────────────────────────────────
   const summary = useMemo(() => {
-    const countable = lines.filter((l) => !l.is_derived);
+    const countable = lines.filter((l) => !l.is_derived && (!isOptionalLine(l) || countedValue(l) !== null));
     let dihitung = 0;
     let selisih = 0;
     let nilai = 0;
@@ -428,48 +416,54 @@ export default function StokOpnameDetail({
   }, [lines, live, session]);
 
   // ── Filter ───────────────────────────────────────────────────────────────
-  const visibleRows = useMemo(() => {
+  const rowStatus = (row: ProductRow) => {
+    const cells = Object.values(row.cells).filter((c) => !c.is_derived);
+    const wajib = cells.filter((c) => !isOptionalLine(c));
+    const selisih = cells.some((c) => (diffOf(c) ?? 0) !== 0);
+    const belum = wajib.some((c) => countedValue(c) === null);
+    const sesuai = !selisih && !belum && cells.some((c) => countedValue(c) !== null);
+    return { belum, selisih, sesuai };
+  };
+
+  const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((row) => {
       if (kategori !== "all" && row.category !== kategori) return false;
       if (kain !== "all" && row.jenis_kain !== kain) return false;
       if (series !== "all" && row.series !== series) return false;
-      if (q) {
-        const hay = `${row.product_name} ${row.jenis_kain} ${row.series} ${row.sku} ${row.color}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      const cells = Object.values(row.cells).filter((c) => !c.is_derived);
-      if (onlyUncounted && cells.length > 0 && !cells.some((c) => countedValue(c) === null)) return false;
-      if (onlyDiff && !cells.some((c) => diffOf(c) !== null && diffOf(c) !== 0)) return false;
-      return true;
+      if (!q) return true;
+      return `${row.product_name} ${row.jenis_kain} ${row.series} ${row.sku} ${row.color}`.toLowerCase().includes(q);
     });
-  }, [rows, search, kategori, kain, series, onlyUncounted, onlyDiff, counts]);
+  }, [rows, search, kategori, kain, series]);
 
-  /**
-   * Kolom ukuran yang benar-benar dipakai baris yang sedang tampil. Kategori tanpa ukuran
-   * (mis. Cover & Hanger) otomatis hanya menampilkan ALL SIZE — tidak ada kolom kosong.
-   */
-  const visibleSizes = useMemo(() => {
-    const found = new Set<string>();
-    for (const row of visibleRows) for (const size of Object.keys(row.cells)) found.add(size);
-    if (found.size === 0) return sizeColumns;
-    const standard = OPNAME_SIZES.filter((s) => found.has(s));
-    const extra = Array.from(found)
-      .filter((s) => !OPNAME_SIZES.includes(s as any))
-      .sort();
-    return [...standard, ...extra];
-  }, [visibleRows, sizeColumns]);
+  const tabCounts = { semua: filteredRows.length, belum: 0, sesuai: 0, selisih: 0 };
+  for (const row of filteredRows) {
+    const s = rowStatus(row);
+    if (s.belum) tabCounts.belum += 1;
+    if (s.sesuai) tabCounts.sesuai += 1;
+    if (s.selisih) tabCounts.selisih += 1;
+  }
+  const visibleRows = tab === "semua" ? filteredRows : filteredRows.filter((row) => rowStatus(row)[tab]);
 
-  /** Pindah fokus ke sel yang sama di baris berikutnya/sebelumnya (Enter / panah). */
-  const focusRelative = (line: Line, step: number) => {
-    const rowIndex = visibleRows.findIndex((r) => r.cells[line.size]?.id === line.id);
-    if (rowIndex < 0) return;
-    for (let i = rowIndex + step; i >= 0 && i < visibleRows.length; i += step) {
-      const next = visibleRows[i].cells[line.size];
-      if (next && !next.is_derived && !readOnly) {
-        inputRefs.current[next.id]?.focus();
-        return;
-      }
+  /** Pindah ke kotak hitung berikutnya/sebelumnya (Enter / panah). */
+  const focusRelative = (el: HTMLInputElement, step: number) => {
+    const all = Array.from(listRef.current?.querySelectorAll<HTMLInputElement>("input[data-count]:not(:disabled)") || []);
+    all[all.indexOf(el) + step]?.focus();
+  };
+
+  const setCount = (line: Line, value: string) => {
+    setCounts((prev) => ({ ...prev, [line.id]: value }));
+    const parsed = value === "" ? null : Number(value);
+    queueSave(line.id, {
+      counted_stock: parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null,
+    });
+  };
+
+  /** Isi semua kotak wajib yang masih kosong di satu kartu dengan angka sistem (yang sudah diisi tidak ditimpa). */
+  const samakanSistem = (row: ProductRow) => {
+    for (const cell of Object.values(row.cells)) {
+      if (cell.is_derived || isOptionalLine(cell) || countedValue(cell) !== null) continue;
+      setCount(cell, String(cell.system_stock));
     }
   };
 
@@ -490,21 +484,6 @@ export default function StokOpnameDetail({
     }
     return { sys, fisik: counted > 0 ? fisik : null, diff: counted > 0 ? diff : null };
   };
-
-  const groups = useMemo(() => {
-    const kategoriCount = new Map<string, number>();
-    const kainCount = new Map<string, number>();
-    for (const row of rows) {
-      const cells = Object.values(row.cells).filter((c) => !c.is_derived && countedValue(c) === null);
-      if (!cells.length) continue;
-      if (row.category) kategoriCount.set(row.category, (kategoriCount.get(row.category) || 0) + 1);
-      if (row.jenis_kain) kainCount.set(row.jenis_kain, (kainCount.get(row.jenis_kain) || 0) + 1);
-    }
-    return {
-      kategori: Array.from(kategoriCount.entries()).sort((a, b) => b[1] - a[1]),
-      kain: Array.from(kainCount.entries()).sort((a, b) => b[1] - a[1]),
-    };
-  }, [rows, counts]);
 
   /**
    * Baris "Hasil penerapan": hanya yang benar-benar berubah (dari `stock_movements`).
@@ -733,366 +712,249 @@ export default function StokOpnameDetail({
       ) : null}
 
       {/* Progress */}
-      <div className="rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-[#1a1d28] px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-            {summary.dihitung} dari {summary.total} baris sudah dihitung
-            <span className="text-slate-400"> · </span>
-            <span className={summary.selisih > 0 ? "text-orange-600" : "text-slate-500"}>{summary.selisih} ada selisih</span>
-          </p>
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{progress}%</span>
-        </div>
-        <div className="mt-1.5 h-2 w-full rounded-full bg-gray-100 dark:bg-slate-800 overflow-hidden">
-          <div className="h-full rounded-full bg-[#1e3a5f] transition-all" style={{ width: `${progress}%` }} />
-        </div>
-        {movementCount > 0 ? (
-          <p className="mt-2 text-[11px] font-semibold text-amber-600">
-            Ada {movementCount} ukuran yang stok sistemnya bergerak setelah sesi dimulai (transaksi baru). Rinciannya
-            tampil di dialog konfirmasi sebelum diterapkan; penyesuaian memakai stok terbaru.
-          </p>
-        ) : null}
-        <div className="mt-1.5 flex flex-wrap gap-2.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Cocok</span>
-          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-red-500" /> Kurang dari sistem</span>
-          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-orange-500" /> Lebih dari sistem</span>
-          <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-gray-300" /> Belum dihitung</span>
-        </div>
-      </div>
-
-      {/* Toolbar filter */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px]">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari produk, kain, atau series..."
-            className="w-full pl-3.5 pr-3 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-[13px] font-medium text-gray-900 dark:text-slate-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-        <select value={kategori} onChange={(e) => setKategori(e.target.value)} className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-[13px] font-semibold text-gray-700 dark:text-slate-200" title="Saring per kategori produk">
-          <option value="all">Semua Kategori</option>
-          {options.kategori.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <select value={kain} onChange={(e) => setKain(e.target.value)} className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-[13px] font-semibold text-gray-700 dark:text-slate-200" title="Saring per jenis kain">
-          <option value="all">Semua Jenis Kain</option>
-          {options.kain.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <select value={series} onChange={(e) => setSeries(e.target.value)} className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-[13px] font-semibold text-gray-700 dark:text-slate-200" title="Saring per series">
-          <option value="all">Semua Series</option>
-          {options.series.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <button
-          type="button"
-          onClick={() => setOnlyUncounted((v) => !v)}
-          className={`px-2.5 py-2 rounded-lg text-[13px] font-bold border transition-colors ${onlyUncounted ? "bg-[#1e3a5f] text-white border-[#1e3a5f]" : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-200 dark:border-slate-700"}`}
-          title="Tampilkan hanya baris yang belum diisi hitungannya"
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 dark:border-slate-800 dark:bg-[#1a1d28]">
+        <div
+          className="grid h-16 w-16 shrink-0 place-items-center rounded-full"
+          style={{ background: `conic-gradient(#10b981 ${progress * 3.6}deg, #eef0f4 0deg)` }}
+          role="img"
+          aria-label={`${progress}% selesai`}
         >
-          Belum dihitung
-        </button>
-        <button
-          type="button"
-          onClick={() => setOnlyDiff((v) => !v)}
-          className={`px-2.5 py-2 rounded-lg text-[13px] font-bold border transition-colors ${onlyDiff ? "bg-orange-600 text-white border-orange-600" : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-200 dark:border-slate-700"}`}
-          title="Tampilkan hanya baris yang ada selisihnya"
-        >
-          Ada selisih
-        </button>
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setGroupOpen((v) => !v)}
-            className="px-2.5 py-2 rounded-lg text-[13px] font-bold bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-700"
-            title="Fokus satu kategori atau satu jenis kain dulu"
-          >
-            Hitung per kelompok ▾
-          </button>
-          {groupOpen ? (
-            <div className="absolute right-0 z-30 mt-1 w-64 max-h-80 overflow-y-auto rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1a1d28] shadow-xl p-2">
-              <button
-                type="button"
-                onClick={() => { setKategori("all"); setKain("all"); setGroupOpen(false); }}
-                className="w-full text-left px-2.5 py-2 rounded-lg text-sm font-bold hover:bg-gray-100 dark:hover:bg-slate-800"
-              >
-                Semua kelompok
-              </button>
-              <p className="px-2.5 pt-2 pb-1 text-[10px] font-black uppercase tracking-wide text-slate-400">Kategori</p>
-              {groups.kategori.length === 0 ? <p className="px-2.5 pb-1 text-xs text-slate-400">Semua sudah dihitung</p> : null}
-              {groups.kategori.map(([name, count]) => (
-                <button
-                  key={`kat-${name}`}
-                  type="button"
-                  onClick={() => { setKategori(name); setKain("all"); setOnlyUncounted(true); setGroupOpen(false); }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm hover:bg-gray-100 dark:hover:bg-slate-800"
-                >
-                  <span className="truncate">{name}</span>
-                  <span className="text-[11px] font-bold text-slate-400">{count} baris</span>
-                </button>
-              ))}
-              <p className="px-2.5 pt-2 pb-1 text-[10px] font-black uppercase tracking-wide text-slate-400">Jenis kain</p>
-              {groups.kain.map(([name, count]) => (
-                <button
-                  key={`kain-${name}`}
-                  type="button"
-                  onClick={() => { setKain(name); setKategori("all"); setOnlyUncounted(true); setGroupOpen(false); }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm hover:bg-gray-100 dark:hover:bg-slate-800"
-                >
-                  <span className="truncate">Kain {name}</span>
-                  <span className="text-[11px] font-bold text-slate-400">{count} baris</span>
-                </button>
-              ))}
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-sm font-black text-slate-900 dark:bg-[#1a1d28] dark:text-white">{progress}%</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Sudah dihitung</p>
+          <p className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
+            {summary.dihitung}<span className="text-base font-bold text-slate-400"> / {summary.total} ukuran</span>
+          </p>
+        </div>
+        <div className="flex gap-2 text-center">
+          {[
+            { label: "Sesuai", value: summary.dihitung - summary.selisih, cls: "bg-emerald-50 text-emerald-700" },
+            { label: "Selisih", value: summary.selisih, cls: "bg-red-50 text-red-600" },
+            { label: "Belum", value: summary.total - summary.dihitung, cls: "bg-slate-100 text-slate-600" },
+          ].map((s) => (
+            <div key={s.label} className={`min-w-[72px] rounded-xl px-3 py-2 ${s.cls}`}>
+              <p className="text-lg font-black leading-none tabular-nums">{s.value}</p>
+              <p className="mt-1 text-[11px] font-bold">{s.label}</p>
             </div>
-          ) : null}
+          ))}
         </div>
       </div>
+      {movementCount > 0 ? (
+        <p className="text-[12px] font-semibold text-amber-600">
+          Ada {movementCount} ukuran yang stoknya berubah setelah sesi dimulai. Rinciannya tampil sebelum diterapkan.
+        </p>
+      ) : null}
 
-      {/* Legenda tabel — selalu terlihat */}
-      <p className="px-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-        Angka abu-abu = stok di sistem · Kotak = hitungan fisik · Badge = selisih
-      </p>
+      {/* Cari + saring */}
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari produk, kain, atau series..."
+          aria-label="Cari produk"
+          className="min-w-[220px] flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-900 outline-none placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        />
+        {[
+          { value: kategori, set: setKategori, all: "Semua kategori", list: options.kategori },
+          { value: kain, set: setKain, all: "Semua kain", list: options.kain },
+          { value: series, set: setSeries, all: "Semua series", list: options.series },
+        ].map((f) => (
+          <select
+            key={f.all}
+            value={f.value}
+            onChange={(e) => f.set(e.target.value)}
+            aria-label={f.all}
+            className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[13px] font-semibold text-gray-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="all">{f.all}</option>
+            {f.list.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        ))}
+      </div>
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-gray-200 bg-white p-1 dark:border-slate-800 dark:bg-[#1a1d28]">
+        {(["semua", "belum", "sesuai", "selisih"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            aria-pressed={tab === key}
+            className={`rounded-xl px-4 py-2 text-[13px] font-bold capitalize ${tab === key ? "bg-[#1e3a5f] text-white" : "text-slate-600 dark:text-slate-300"}`}
+          >
+            {key} <span className="ml-1 tabular-nums opacity-70">{tabCounts[key]}</span>
+          </button>
+        ))}
+      </div>
 
-      {/* Tabel hitung — compact ala spreadsheet */}
-      <style>{`/* spinner angka disembunyikan: sel terasa seperti sel spreadsheet */
-.opname-table input[type=number]::-webkit-outer-spin-button,
-.opname-table input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.opname-table input[type=number]{-moz-appearance:textfield}`}</style>
-      <div className="opname-table rounded-lg border border-gray-300 dark:border-slate-800 bg-white dark:bg-[#1a1d28]">
-        <div className="overflow-x-auto lg:overflow-visible">
-          <table className="w-full min-w-[660px] table-fixed border-collapse text-[13px] lg:min-w-0">
-            <thead>
-              <tr>
-                <th
-                  className={`sticky top-0 left-0 z-30 h-9 ${sidebarCollapsed ? "w-[34%] min-w-[230px]" : "w-[28%] min-w-[190px]"} rounded-tl-lg border-b border-r border-white/25 bg-[#1e3a5f] px-2 text-left text-[10px] font-bold uppercase tracking-wide text-white`}
-                  title="Nama produk, varian, SKU, dan kategori/kain"
-                >
-                  Produk
-                </th>
-                {visibleSizes.map((size) => (
-                  <th
-                    key={size}
-                    className="sticky top-0 z-20 h-9 w-[64px] border-b border-r border-white/25 bg-[#1e3a5f] px-0.5 text-center text-[10px] font-bold uppercase tracking-wide text-white lg:w-[70px]"
-                    title="Sistem = stok di sistem · Kotak = hitungan fisik · Badge = selisih"
-                  >
-                    {size}
-                  </th>
-                ))}
-                <th
-                  className="sticky top-0 z-20 h-9 w-[68px] border-b border-r border-white/25 bg-[#1e3a5f] px-1 text-center text-[10px] font-bold uppercase tracking-wide text-white"
-                  title="Jumlah stok di sistem satu baris"
-                >
-                  Sistem
-                </th>
-                <th
-                  className={`sticky top-0 z-20 hidden h-9 w-[64px] border-b border-r border-white/25 bg-[#1e3a5f] px-1 text-center text-[10px] font-bold uppercase tracking-wide text-white ${sidebarCollapsed ? "lg:table-cell" : "xl:table-cell"}`}
-                  title="Jumlah hitungan fisik satu baris"
-                >
-                  Fisik
-                </th>
-                <th
-                  className="sticky top-0 z-20 h-9 w-[84px] border-b border-r border-white/25 bg-[#1e3a5f] px-1 text-center text-[10px] font-bold uppercase tracking-wide text-white"
-                  title="Total selisih satu baris"
-                >
-                  Selisih
-                </th>
-                <th
-                  className="sticky top-0 z-20 h-9 w-[150px] rounded-tr-lg border-b border-white/25 bg-[#1e3a5f] px-1 text-left text-[10px] font-bold uppercase tracking-wide text-white lg:w-[165px]"
-                  title="Pilih penyebab kalau ada selisih"
-                >
-                  Penyebab
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRows.length === 0 ? (
-                <tr>
-                  <td colSpan={5 + visibleSizes.length} className="px-4 py-12 text-center text-sm text-slate-400">
-                    Tidak ada baris yang cocok dengan pencarian/filter.
-                  </td>
-                </tr>
-              ) : (
-                visibleRows.map((row, index) => {
-                  const rowDiffLines = Object.values(row.cells).filter((c) => !c.is_derived && (diffOf(c) ?? 0) !== 0);
-                  const rowReason = rowDiffLines.length > 0 ? reasons[rowDiffLines[0].id] || "" : "";
-                  const rowNote = rowDiffLines.length > 0 ? notes[rowDiffLines[0].id] || "" : "";
-                  const totals = rowTotals(row);
-                  const zebra = index % 2 === 0 ? "bg-white" : "bg-slate-50/80";
-                  const info = [row.category, row.jenis_kain].filter(Boolean).join(" · ");
-                  const hasSeries = Object.values(row.cells).some((c) => c.is_series);
-                  return (
-                    <tr key={row.key} className={row.is_derived && !hasSeries ? "opacity-70" : undefined}>
-                      <td
-                        className={`sticky left-0 z-10 h-[72px] border-b border-r border-gray-200/70 px-2 py-1 align-middle ${zebra}`}
-                        title={[info, row.series].filter(Boolean).join(" · ")}
-                      >
-                        <div className="flex h-full min-w-0 flex-col justify-center gap-1 leading-tight">
-                          <span className="truncate text-[14px] font-semibold text-gray-900 dark:text-white">
-                            {row.product_name}
-                            <span className="ml-1 text-[12px] font-normal text-slate-500 dark:text-slate-400">
-                              · {displayColor(row.color, row.product_name)}
-                            </span>
-                          </span>
-                          <span className={`truncate text-[12px] ${row.is_derived ? "font-medium text-amber-700" : "text-slate-600 dark:text-slate-300"}`}>
-                            {row.is_derived
-                              ? `ikut stok ${row.base_product_name}${hasSeries ? " · ada stok khusus" : ""}`
-                              : [row.sku || "-", info].filter(Boolean).join(" · ")}
-                          </span>
+      <style>{`.opname-list input[type=number]::-webkit-outer-spin-button,
+.opname-list input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.opname-list input[type=number]{-moz-appearance:textfield}`}</style>
+      <div ref={listRef} className="opname-list space-y-3">
+        {visibleRows.length === 0 ? (
+          <p className="rounded-2xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-[#1a1d28]">
+            Tidak ada produk yang cocok. Ganti pencarian atau pilih tab Semua.
+          </p>
+        ) : (
+          visibleRows.map((row) => {
+            const cells = Object.values(row.cells).sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
+            const follower = cells.every((c) => c.is_derived || c.is_series);
+            const fillable = cells.some((c) => !c.is_derived);
+            const expanded = !follower || opened[row.key] || cells.some((c) => !c.is_derived && (!isOptionalLine(c) || counts[c.id]));
+            const rowDiffLines = cells.filter((c) => !c.is_derived && (diffOf(c) ?? 0) !== 0);
+            const rowReason = rowDiffLines.length > 0 ? reasons[rowDiffLines[0].id] || "" : "";
+            const rowNote = rowDiffLines.length > 0 ? notes[rowDiffLines[0].id] || "" : "";
+            const totals = rowTotals(row);
+            const colorName = displayColor(row.color, row.product_name);
+            const info = [
+              colorName === row.product_name ? "" : colorName,
+              row.series,
+              row.jenis_kain,
+              follower ? "" : row.sku,
+            ].filter(Boolean).join(" · ");
+            return (
+              <section
+                key={row.key}
+                className={`rounded-2xl border bg-white p-4 dark:bg-[#1a1d28] ${rowDiffLines.length > 0 ? "border-red-200" : "border-gray-200 dark:border-slate-800"}`}
+              >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-[200px] flex-1">
+                    <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">{row.product_name}</h2>
+                    <p className="text-[12px] text-slate-500 dark:text-slate-400">{info}</p>
+                    {follower ? (
+                      <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                        Stok ikut {row.base_product_name}
+                      </span>
+                    ) : null}
+                  </div>
+                  {!follower ? (
+                    <>
+                      {[
+                        { label: "Sistem", value: totals.sys, cls: "text-slate-700 dark:text-slate-200" },
+                        { label: "Fisik", value: totals.fisik ?? "-", cls: "text-slate-900 dark:text-white" },
+                        {
+                          label: "Selisih",
+                          value: totals.diff === null ? "-" : totals.diff > 0 ? `+${totals.diff}` : totals.diff,
+                          cls: totals.diff ? "text-red-600" : totals.diff === 0 ? "text-emerald-600" : "text-slate-400",
+                        },
+                      ].map((s) => (
+                        <div key={s.label} className="min-w-[52px] text-center">
+                          <p className="text-[11px] font-semibold text-slate-400">{s.label}</p>
+                          <p className={`text-lg font-black tabular-nums ${s.cls}`}>{s.value}</p>
                         </div>
-                      </td>
-                      {visibleSizes.map((size) => {
-                        const line = row.cells[size];
-                        if (!line) {
-                          return (
-                            <td
-                              key={size}
-                              className="h-[72px] border-b border-r border-gray-200/70 bg-slate-100/70 dark:bg-slate-800/40"
-                              title="Produk ini tidak punya ukuran ini"
-                            />
-                          );
-                        }
-                        const state = lineStateOf(line);
-                        const diff = diffOf(line);
-                        const disabled = readOnly || line.is_derived;
-                        return (
-                          <td
-                            key={size}
-                            className={`h-[72px] border-b border-r border-gray-200/70 p-0 align-middle ${CELL_BG[state] || "bg-white"}`}
-                          >
-                            <div className="flex h-[72px] flex-col items-center justify-center gap-1">
-                              <span
-                                className="text-[11px] font-medium leading-none text-slate-600 dark:text-slate-300"
-                                title="Stok di sistem"
-                              >
-                                {line.is_series ? "Khusus" : "Sistem"} {line.system_stock}
-                              </span>
-                              <input
-                                ref={(el) => {
-                                  inputRefs.current[line.id] = el;
-                                }}
-                                type="number"
-                                inputMode="numeric"
-                                min={0}
-                                value={counts[line.id] ?? ""}
-                                onChange={(e) => {
-                                  const value = e.target.value;
-                                  setCounts((prev) => ({ ...prev, [line.id]: value }));
-                                  const parsed = value === "" ? null : Number(value);
-                                  queueSave(line.id, {
-                                    counted_stock: Number.isFinite(parsed as number) && (parsed as number) >= 0
-                                      ? Math.round(parsed as number)
-                                      : null,
-                                  });
-                                }}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter" || e.key === "ArrowDown") {
-                                    e.preventDefault();
-                                    focusRelative(line, 1);
-                                  } else if (e.key === "ArrowUp") {
-                                    e.preventDefault();
-                                    focusRelative(line, -1);
-                                  }
-                                }}
-                                disabled={disabled}
-                                placeholder=""
-                                aria-label={`Hitungan di rak ${row.product_name} ${row.color} ${size}`}
-                                title={line.is_series ? "Hitungan stok khusus series ini" : line.is_derived ? `Ikut stok ${row.base_product_name}` : "Hitungan di rak"}
-                                className="h-7 w-[54px] rounded-[3px] border border-gray-300 bg-white px-0 text-center text-[14px] font-semibold tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-blue-400 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-transparent disabled:text-slate-400 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
-                              />
-                              {state === "cocok" ? (
-                                <span className="inline-flex h-[18px] items-center rounded-full bg-emerald-100 px-2 text-[12px] font-bold leading-none text-emerald-700">
-                                  Cocok
-                                </span>
-                              ) : diff !== null && diff !== 0 ? (
-                                <span
-                                  className={`inline-flex h-[18px] items-center rounded-full px-2 text-[12px] font-bold leading-none ${diff < 0 ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"}`}
-                                  title="Selisih (fisik − sistem)"
-                                >
-                                  {diff > 0 ? `+${diff}` : diff}
-                                </span>
-                              ) : (
-                                <span className="h-[18px]" />
-                              )}
-                            </div>
-                          </td>
-                        );
-                      })}
-                      <td
-                        className={`h-[72px] border-b border-r border-gray-200/70 px-1 text-center align-middle text-[14px] font-semibold tabular-nums text-slate-700 dark:text-slate-200 ${zebra}`}
-                        title="Jumlah stok di sistem"
-                      >
-                        {totals.sys}
-                      </td>
-                      <td
-                        className={`hidden h-[72px] border-b border-r border-gray-200/70 px-1 text-center align-middle text-[14px] font-semibold tabular-nums text-slate-700 dark:text-slate-200 ${sidebarCollapsed ? "lg:table-cell" : "xl:table-cell"} ${zebra}`}
-                        title="Jumlah hitungan fisik"
-                      >
-                        {totals.fisik ?? "-"}
-                      </td>
-                      <td className={`h-[72px] border-b border-r border-gray-200/70 px-1 text-center align-middle ${zebra}`} title="Total selisih">
-                        {totals.diff === null ? (
-                          <span className="text-[12px] text-slate-400">-</span>
-                        ) : totals.diff === 0 ? (
-                          <span className="inline-flex h-[20px] items-center rounded-full bg-emerald-100 px-2 text-[12px] font-bold text-emerald-700">
-                            Cocok
-                          </span>
-                        ) : (
-                          <span
-                            className={`inline-flex h-[20px] items-center rounded-full px-2 text-[12px] font-bold ${totals.diff < 0 ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"}`}
-                          >
-                            {totals.diff > 0 ? `+${totals.diff}` : totals.diff}
-                          </span>
-                        )}
-                      </td>
-                      <td className={`h-[72px] border-b border-gray-200/70 px-1.5 py-1 align-middle ${zebra}`}>
-                        {rowDiffLines.length > 0 ? (
-                          <div className="flex flex-col gap-1 py-0.5">
-                            <select
-                              value={rowReason}
-                              onChange={(e) => setRowReason(row, e.target.value)}
-                              disabled={readOnly}
-                              className={`h-7 w-full rounded border bg-white px-1 text-[11px] font-semibold outline-none focus:ring-1 focus:ring-blue-400 dark:bg-slate-900 ${
-                                rowReason
-                                  ? "border-gray-300 text-slate-700 dark:border-slate-600 dark:text-slate-200"
-                                  : "border-red-300 text-red-600"
-                              } dark:border-slate-600`}
-                              title="Pilih penyebab selisih"
-                            >
-                              <option value="">Pilih penyebab</option>
-                              {OPNAME_REASONS.map((r) => (
-                                <option key={r.value} value={r.value}>{r.label}</option>
-                              ))}
-                            </select>
-                            {!rowReason ? (
-                              <span className="text-[10px] font-medium text-red-600">Pilih penyebab</span>
-                            ) : null}
-                            {rowReason === "lainnya" ? (
-                              <input
-                                type="text"
-                                value={rowNote}
-                                onChange={(e) => {
-                                  const value = e.target.value;
-                                  setNotes((prev) => {
-                                    const next = { ...prev };
-                                    for (const cell of rowDiffLines) next[cell.id] = value;
-                                    return next;
-                                  });
-                                  for (const cell of rowDiffLines) queueSave(cell.id, { reason_note: value || null });
-                                }}
-                                disabled={readOnly}
-                                placeholder="Catatan"
-                                className="h-6 w-full rounded border border-gray-300 bg-white px-1 text-[11px] dark:border-slate-600 dark:bg-slate-900"
-                              />
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                      ))}
+                      {!readOnly ? (
+                        <button
+                          type="button"
+                          onClick={() => samakanSistem(row)}
+                          title="Isi kotak yang masih kosong dengan angka sistem"
+                          className="rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          = Sama sistem
+                        </button>
+                      ) : null}
+                    </>
+                  ) : !expanded && fillable && !readOnly ? (
+                    <button
+                      type="button"
+                      onClick={() => setOpened((prev) => ({ ...prev, [row.key]: true }))}
+                      className="rounded-xl border border-gray-200 px-3 py-2 text-[12px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      + Isi stok khusus
+                    </button>
+                  ) : null}
+                </div>
+
+                {expanded && fillable ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {cells.filter((c) => !c.is_derived).map((line) => {
+                      const state = lineStateOf(line);
+                      const diff = diffOf(line);
+                      return (
+                        <div
+                          key={line.id}
+                          className={`w-[92px] rounded-xl border p-2 text-center ${
+                            state === "cocok"
+                              ? "border-emerald-200 bg-emerald-50"
+                              : state === "kurang" || state === "lebih"
+                                ? "border-red-200 bg-red-50"
+                                : "border-gray-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
+                          }`}
+                        >
+                          <p className="text-sm font-black text-slate-900 dark:text-white">{line.size}</p>
+                          <p className="text-[11px] font-medium text-slate-500">
+                            {line.is_series ? `khusus ${line.system_stock}` : `sistem ${line.system_stock}`}
+                          </p>
+                          <input
+                            data-count
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            value={counts[line.id] ?? ""}
+                            onChange={(e) => setCount(line, e.target.value)}
+                            onFocus={(e) => e.currentTarget.select()}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === "ArrowDown") {
+                                e.preventDefault();
+                                focusRelative(e.currentTarget, 1);
+                              } else if (e.key === "ArrowUp") {
+                                e.preventDefault();
+                                focusRelative(e.currentTarget, -1);
+                              }
+                            }}
+                            disabled={readOnly}
+                            aria-label={`Hitungan ${line.is_series ? "stok khusus " : ""}${row.product_name} ${row.series} ukuran ${line.size}`}
+                            className="mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white text-center text-base font-bold tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-blue-400 disabled:border-transparent disabled:bg-transparent dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+                          />
+                          <p className={`mt-1 h-4 text-[11px] font-bold ${diff ? "text-red-600" : "text-emerald-600"}`}>
+                            {diff === null ? "" : diff === 0 ? "Cocok" : diff > 0 ? `+${diff}` : diff}
+                          </p>
+                          {line.is_series && line.shared_stock !== null && line.shared_stock !== undefined ? (
+                            <p className="text-[10px] text-slate-400">bersama {line.shared_stock}</p>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {rowDiffLines.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <select
+                      value={rowReason}
+                      onChange={(e) => setRowReason(row, e.target.value)}
+                      disabled={readOnly}
+                      aria-label={`Penyebab selisih ${row.product_name}`}
+                      className={`h-10 rounded-xl border bg-white px-3 text-[13px] font-semibold dark:bg-slate-900 ${rowReason ? "border-gray-300 text-slate-700 dark:text-slate-200" : "border-red-300 text-red-600"}`}
+                    >
+                      <option value="">Pilih penyebab selisih</option>
+                      {OPNAME_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                    </select>
+                    {rowReason === "lainnya" ? (
+                      <input
+                        type="text"
+                        value={rowNote}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setNotes((prev) => {
+                            const next = { ...prev };
+                            for (const cell of rowDiffLines) next[cell.id] = value;
+                            return next;
+                          });
+                          for (const cell of rowDiffLines) queueSave(cell.id, { reason_note: value || null });
+                        }}
+                        disabled={readOnly}
+                        placeholder="Catatan singkat"
+                        aria-label="Catatan penyebab"
+                        className="h-10 min-w-[180px] flex-1 rounded-xl border border-gray-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })
+        )}
       </div>
 
       {/* Hasil penerapan — hanya untuk sesi yang sudah Selesai */}
@@ -1178,7 +1040,7 @@ export default function StokOpnameDetail({
           <div className="mx-auto flex max-w-6xl items-center gap-2">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                {summary.dihitung}/{summary.total} dihitung · {summary.selisih} baris selisih
+                {summary.dihitung}/{summary.total} dihitung · {summary.selisih} selisih
                 <span
                   className={`ml-2 font-semibold ${
                     saveState === "gagal"
@@ -1195,7 +1057,7 @@ export default function StokOpnameDetail({
                       ? `· tersimpan ${savedAt ?? ""}`
                       : saveState === "gagal"
                         ? "· gagal menyimpan, coba lagi"
-                        : ""}
+                        : "· tersimpan otomatis"}
                 </span>
               </p>
               <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
@@ -1203,14 +1065,6 @@ export default function StokOpnameDetail({
                 {summary.nilai === 0 ? "-" : `${summary.nilai < 0 ? "−" : "+"}Rp ${formatRupiah(summary.nilai)}`}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => saveDraft()}
-              disabled={busy}
-              className="px-4 py-2.5 rounded-xl border-2 border-gray-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 disabled:opacity-60"
-            >
-              {busy ? "Menyimpan…" : "Simpan draft"}
-            </button>
             <button
               type="button"
               onClick={openApply}

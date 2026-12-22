@@ -63,6 +63,11 @@ export type OpnameLine = {
   is_series?: boolean;
 };
 
+/** Kotak stok khusus yang stoknya 0: boleh dibiarkan kosong dan tidak dihitung sebagai "belum". */
+export function isOptionalLine(line: { is_series?: boolean; system_stock: number }): boolean {
+  return Boolean(line.is_series) && Number(line.system_stock) === 0;
+}
+
 /** Selisih = hitungan fisik − stok sistem. `null` = belum dihitung. */
 export function lineDiff(line: OpnameLine): number | null {
   if (line.is_derived) return null;
@@ -155,10 +160,10 @@ export function buildOpnameLines(
     const baseId = v.base_product_id ? String(v.base_product_id) : null;
     const baseSize = String(v.base_size || size).toUpperCase();
     const isDerived = Boolean(baseId);
-    // Turunan yang punya stok khusus: barisnya DIGANTI jadi baris hitung untuk stok khusus itu saja
-    // (stok bersama tetap dihitung di baris induk).
+    // Setiap turunan jadi baris hitung untuk STOK KHUSUS saja (boleh 0, pengisian opsional), supaya barang khusus
+    // yang baru ketemu di rak bisa dicatat. Stok bersama tetap dihitung di baris induk.
     const seriesStock = isDerived ? Math.max(0, Number(v.series_stock) || 0) : 0;
-    const isSeries = seriesStock > 0;
+    const isSeries = isDerived;
     const systemStock = isDerived
       ? stockMap.get(key(baseId as string, color, baseSize)) ?? 0
       : Number(v.stock) || 0;
@@ -180,7 +185,7 @@ export function buildOpnameLines(
       reason: null,
       reason_note: null,
       price,
-      is_derived: isDerived && !isSeries,
+      is_derived: false,
       is_series: isSeries,
       base_product_id: baseId,
       base_product_name: baseId

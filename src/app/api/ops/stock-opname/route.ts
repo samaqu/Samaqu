@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import {
+  isOptionalLine,
   buildOpnameLines,
   nextOpnameCode,
   normalizeOpnameStatus,
@@ -44,9 +45,11 @@ async function readStockSource() {
 }
 
 function summarize(
-  lines: Array<Pick<OpnameLine, "is_derived" | "system_stock" | "counted_stock" | "price">>,
+  lines: Array<Pick<OpnameLine, "is_derived" | "is_series" | "system_stock" | "counted_stock" | "price">>,
 ) {
-  const countable = lines.filter((l) => !l.is_derived);
+  const countable = lines.filter(
+    (l) => !l.is_derived && (!isOptionalLine(l) || (l.counted_stock !== null && l.counted_stock !== undefined)),
+  );
   const dihitung = countable.filter((l) => l.counted_stock !== null && l.counted_stock !== undefined);
   const selisih = dihitung.filter((l) => Number(l.counted_stock) !== Number(l.system_stock));
   const nilai = selisih.reduce(
@@ -76,7 +79,7 @@ export async function GET(req: NextRequest) {
     const { data: liveRaw } = productIds.length
       ? await admin
           .from("product_variants")
-          .select("product_id, color, size, stock, series_stock")
+          .select("product_id, color, size, stock, series_stock, base_product_id, base_size")
           .in("product_id", productIds)
       : { data: [] as any[] };
     // Baris stok khusus dibandingkan dengan series_stock-nya, bukan stock (yang di baris turunan selalu 0).
@@ -103,7 +106,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       session: { ...session, status: normalizeOpnameStatus(session.status) },
       movements: movements || [],
-      lines: (lines || []).sort((a: any, b: any) =>
+      // `shared_stock` = stok bersama terkini milik induk, hanya untuk ditampilkan di kotak stok khusus.
+      lines: (lines || []).map((l: any) => {
+        if (!l.is_series) return l;
+        const own = (liveRaw || []).find((r: any) => liveKey(r.product_id, r.color, r.size) === liveKey(l.product_id, l.color, l.size));
+        const base = own?.base_product_id
+          ? (liveRaw || []).find((r: any) => liveKey(r.product_id, r.color, r.size) === liveKey(own.base_product_id, l.color, own.base_size || l.size))
+          : null;
+        return { ...l, shared_stock: base ? Number(base.stock) || 0 : null };
+      }).sort((a: any, b: any) =>
         `${a.product_name}|${a.color}|${a.size}`.localeCompare(
           `${b.product_name}|${b.color}|${b.size}`,
           "id",
@@ -125,7 +136,7 @@ export async function GET(req: NextRequest) {
   const { data: lines } = ids.length
     ? await admin
         .from("stock_opname_lines")
-        .select("session_id, is_derived, system_stock, counted_stock, price")
+        .select("session_id, is_derived, is_series, system_stock, counted_stock, price")
         .in("session_id", ids)
     : { data: [] as any[] };
 
