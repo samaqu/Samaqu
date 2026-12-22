@@ -58,6 +58,7 @@ import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
 import DuplicateOrderWarning from "@/components/ops/transaksi/DuplicateOrderWarning";
 import WilayahSelect from "@/components/ops/transaksi/WilayahSelect";
 import { useToast } from "@/components/ops/ui/use-toast";
+import { Toaster, usePromiseToast } from "@/components/kokonutui/promise-toast";
 
 const inputClass =
   "w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border-2 border-gray-200 dark:border-slate-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30 text-sm font-semibold text-slate-900 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed";
@@ -325,6 +326,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
   // Tema pink hanya untuk panel admin; dashboard ops tetap slate/black.
   const isPanelForm = variant === "panel";
   const { toast } = useToast();
+  // Toast "janji" Kokonut: Mencatat… → Tercatat/Gagal (dengan Coba lagi). Dipasang di bawah-kanan layar.
+  const saveToaster = usePromiseToast();
   const queryClient = useQueryClient();
 
   const [form, setForm] = useState(null);
@@ -1831,8 +1834,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
     return () => clearTimeout(timer);
   }, [scrollKick]);
 
-  const mutation = useMutation({
-    mutationFn: async (data) => {
+  // Penyimpanan sebenarnya (tanpa tampilan): dipanggil lewat toast supaya statusnya terlihat jelas.
+  const runSave = async (data) => {
       if (!isEdit) return base44.entities.Transaction.createManual(data);
       // Ubah pesanan: kode affiliate dipasang lewat aksi sendiri SETELAH perubahan tersimpan (hanya bila belum ada affiliate).
       const { affiliate_code: affiliateCode, ...rest } = data;
@@ -1846,21 +1849,51 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
         }
       }
       return result;
-    },
+  };
+
+  const affiliateNoteOf = (result) =>
+    result?.affiliate
+      ? result.affiliate.commission === null
+        ? `Kode ${result.affiliate.code} terpasang, TAPI komisi gagal dicatat (cek manual)`
+        : `Komisi Rp ${Number(result.affiliate.commission).toLocaleString("id-ID")} untuk ${result.affiliate.name || result.affiliate.code}`
+      : "";
+
+  const mutation = useMutation({
+    // Hasil disalurkan balik ke useMutation (onSuccess/onError tetap jalan seperti sebelumnya);
+    // toast menampilkan prosesnya. "Coba lagi" di toast menjalankan penyimpanan yang sama sekali lagi
+    // dan menyegarkan daftar; peringatan pesanan kembar tetap ditahan server.
+    mutationFn: (data) =>
+      new Promise((resolve, reject) => {
+        saveToaster.show(
+          async () => {
+            try {
+              const result = await runSave(data);
+              resolve(result);
+              queryClient.invalidateQueries({ queryKey: ["transaksi"] });
+              return result;
+            } catch (error) {
+              reject(error);
+              throw error;
+            }
+          },
+          {
+            loading: isEdit ? "Menyimpan perubahan…" : "Mencatat transaksi…",
+            waiting: recipientName || initialData?.customer_name || "",
+            success: (result) => [
+              isEdit ? "Transaksi diperbarui" : "Transaksi tercatat",
+              [result?.order_number ? `No. Order ${result.order_number}` : "", affiliateNoteOf(result), result?.warning || ""]
+                .filter(Boolean)
+                .join(" · "),
+            ],
+            error: (error) =>
+              error?.code === "possible_duplicate"
+                ? ["Mirip pesanan yang masih terbuka", "Periksa peringatan di form, pilih Tetap simpan kalau memang beda."]
+                : ["Gagal menyimpan transaksi", error instanceof Error ? error.message : "Coba lagi."],
+          },
+        );
+      }),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["transaksi"] });
-      const affiliateNote = result?.affiliate
-        ? result.affiliate.commission === null
-          ? `Kode ${result.affiliate.code} terpasang, TAPI komisi gagal dicatat (cek manual)`
-          : `Komisi Rp ${Number(result.affiliate.commission).toLocaleString("id-ID")} untuk ${result.affiliate.name || result.affiliate.code}`
-        : "";
-      toast({
-        title: isEdit ? "✅ Transaksi diperbarui" : "✅ Transaksi tercatat",
-        description: [result?.order_number ? `No. Order ${result.order_number}` : "", affiliateNote, result?.warning || ""]
-          .filter(Boolean)
-          .join(" · "),
-        variant: "success",
-      });
       onSaved?.();
       setTouched(false);
       // Lanjut ke panel "Transaksi tercatat" (bukan menutup drawer) supaya bisa langsung
@@ -2064,6 +2097,10 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
   }, [isOpen]);
 
   return (
+    <>
+    <div className="pointer-events-none fixed bottom-4 right-4 z-[10000] w-[min(360px,calc(100vw-2rem))]">
+      <Toaster toaster={saveToaster} className="pointer-events-none [&_li]:pointer-events-auto" />
+    </div>
     <AnimatePresence>
       {isOpen && form && (
         <>
@@ -5059,5 +5096,6 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
         </>
       )}
     </AnimatePresence>
+    </>
   );
 }
