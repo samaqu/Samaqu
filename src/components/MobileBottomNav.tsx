@@ -16,8 +16,8 @@ import MeniscusTabBar, { type MeniscusItem } from "@/components/ui/meniscus-liqu
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { useIsCustomerLoggedIn } from "@/lib/use-customer-login";
 
-/** Warna manik: krem pasir, selaras dengan palet toko. */
-const ACCENT = "#e3cfa8";
+/** Warna manik: hitam, selaras dengan palet toko (ikon aktif putih). */
+const ACCENT = "#111111";
 
 type NavItem = {
   href: string;
