@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Minus, Plus, Trash2, Tag, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
-import { colorMap } from "@/lib/katalog-data";
 import PublicPhoto from "@/components/PublicPhoto";
 import { isPaketItem, showItemColor } from "@/lib/item-label";
 
@@ -93,28 +92,28 @@ export default function CartPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: -60 }}
                     transition={{ duration: 0.25 }}
-                    className="p-3 rounded-xl"
-                    style={{ background: "rgba(255,255,255,.65)", border: "1px solid rgba(0,0,0,.15)", boxShadow: "0 1px 3px rgba(0,0,0,.04)" }}>
-                    <div className="flex gap-3">
+                    className="p-4 rounded-2xl bg-white"
+                    style={{ border: "1px solid rgba(0,0,0,.08)" }}>
+                    <div className="flex gap-3.5">
                       {/* Image */}
-                      <div className="relative w-[72px] h-[72px] rounded-xl overflow-hidden shrink-0" style={{ background: "#e5e5e5" }}>
-                        <PublicPhoto src={item.image} alt={item.name} sizes="72px" fallbackLabel={item.name} />
+                      <div className="relative w-[80px] h-[100px] rounded-xl overflow-hidden shrink-0" style={{ background: "#efede8" }}>
+                        <PublicPhoto src={item.image} alt={item.name} sizes="80px" fallbackLabel={item.name} />
                       </div>
                       {/* Details */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-[13px] font-ui font-semibold leading-tight truncate" style={{ color: "var(--espresso)" }}>
+                          <p className="text-[14px] font-ui font-semibold leading-snug line-clamp-2" style={{ color: "#000" }}>
                             {item.name}
                           </p>
-                          <button onClick={() => removeItem(i)}
-                            className="shrink-0 p-1 rounded transition-all hover:scale-110" style={{ color: "var(--stone)" }}>
-                            <Trash2 size={14} />
+                          <button onClick={() => removeItem(i)} aria-label={`Hapus ${item.name} dari keranjang`}
+                            className="shrink-0 -mr-2 -mt-1.5 w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-black/5" style={{ color: "var(--stone)" }}>
+                            <Trash2 size={16} />
                           </button>
                         </div>
-                        {item.model && <p className="text-[11px] font-ui mt-0.5" style={{ color: "var(--coffee)" }}>Model: {item.model}</p>}
+                        {item.model && <p className="text-[12px] font-ui mt-1" style={{ color: "var(--stone)" }}>Model: {item.model}</p>}
                         <div className="flex items-center gap-1.5 mt-0.5">
                           {item.kain && (
-                            <span className="text-[11px] font-ui" style={{ color: "var(--coffee)" }}>
+                            <span className="text-[12px] font-ui" style={{ color: "var(--stone)" }}>
                               Kain {item.kain}
                             </span>
                           )}
@@ -127,16 +126,14 @@ export default function CartPage() {
                           {((item.kain || item.series) && showItemColor(item)) && <span className="text-[10px]" style={{ color: "var(--clay)" }}>·</span>}
                           {showItemColor(item) && (
                             <span className="flex items-center gap-1 text-[11px] font-ui" style={{ color: "var(--coffee)" }}>
-                              {/* Cover & Hanger: variannya NAMA paket, jadi tanpa bulatan warna */}
-                              {!isPaketItem(item) && <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: colorMap[item.color] || "#ccc", border: "1px solid rgba(0,0,0,.1)" }} />}
                               {item.color}
                             </span>
                           )}
                           {/* Ukuran tidak berlaku untuk paket (Cover & Hanger) */}
                           {!isPaketItem(item) && (
                             <>
-                              {(item.kain || item.series || showItemColor(item)) && <span className="text-[10px]" style={{ color: "var(--clay)" }}>|</span>}
-                              <span className="text-[11px] font-ui" style={{ color: "var(--coffee)" }}>UK {item.size}</span>
+                              {(item.kain || item.series || showItemColor(item)) && <span className="text-[10px]" style={{ color: "var(--clay)" }}>·</span>}
+                              <span className="text-[12px] font-ui" style={{ color: "var(--stone)" }}>Ukuran {item.size}</span>
                             </>
                           )}
                         </div>
@@ -156,22 +153,24 @@ dihapus); ditampilkan aman kalau ada, tidak dipakai lagi di alur beli. */}
                         {/* Qty + subtotal */}
                         <div className="flex items-center justify-between mt-2">
                           <div className="inline-flex items-center gap-0 rounded-full"
-                            style={{ background: "var(--cream)", border: "1px solid rgba(0,0,0,.2)", padding: "2px 4px" }}>
+                            style={{ background: "#f3f1ec", padding: "2px" }}>
                             <button onClick={() => updateQty(i, item.qty - 1)}
-                              className="w-7 h-7 rounded-full flex items-center justify-center transition-all active:scale-90"
-                              style={{ color: "var(--espresso)" }}>
-                              <Minus size={13} />
+                              aria-label="Kurangi jumlah"
+                              className="w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 hover:bg-white"
+                              style={{ color: "#000" }}>
+                              <Minus size={15} />
                             </button>
                             <span className="w-7 text-center text-[13px] font-ui font-semibold" style={{ color: "var(--espresso)" }}>
                               {item.qty}
                             </span>
                             <button onClick={() => updateQty(i, item.qty + 1)}
-                              className="w-7 h-7 rounded-full flex items-center justify-center transition-all active:scale-90"
-                              style={{ color: "var(--espresso)" }}>
-                              <Plus size={13} />
+                              aria-label="Tambah jumlah"
+                              className="w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 hover:bg-white"
+                              style={{ color: "#000" }}>
+                              <Plus size={15} />
                             </button>
                           </div>
-                          <p className="text-[14px] font-ui font-semibold" style={{ color: "var(--gold)" }}>
+                          <p className="text-[15px] font-ui font-semibold tabular-nums" style={{ color: "#000" }}>
                             Rp {((item.create_your_price_enabled && item.customer_price ? item.customer_price : item.price) * item.qty).toLocaleString("id-ID")}
                           </p>
                         </div>

@@ -59,9 +59,9 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
           mengambil alih dasar layar. */}
       {!isCheckout && !isCekResi && <MobileBottomNav />}
       {!hideNavbar && (
-        // Checkout & Cek Resi (mobile/tablet < lg): tombol chat melayang disembunyikan supaya
-        // tidak menutupi form/bar aksi. Desktop ≥1024 tetap seperti semula.
-        isCheckout || isCekResi ? (
+        // Checkout: tombol chat melayang tidak dirender sama sekali (mengganggu form dan tombol bayar).
+        // Cek Resi (mobile/tablet < lg): disembunyikan; desktop ≥1024 tetap tampil.
+        isCheckout ? null : isCekResi ? (
           <div className="hidden lg:block">
             <ChatWidget />
           </div>

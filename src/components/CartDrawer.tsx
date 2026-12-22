@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
-import { X, Minus, Plus, Trash2, Tag, ShoppingBag, ShoppingCart } from "lucide-react";
+import { X, Minus, Plus, Trash2, Tag, ShoppingBag, ShoppingCart, ChevronDown } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
-import { colorMap } from "@/lib/katalog-data";
-import { showItemColor } from "@/lib/item-label";
+import { isPaketItem, showItemColor } from "@/lib/item-label";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
 import { useSafeLocale } from "@/lib/safe-i18n";
@@ -17,6 +16,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
   const { items, removeItem, updateQty, subtotal, voucher, applyVoucher, removeVoucher } = useCart();
   const [promoCode, setPromoCode] = useState("");
   const [promoError, setPromoError] = useState("");
+  const [promoOpen, setPromoOpen] = useState(false);
   const promoApplied = voucher.discount > 0;
 
   const total = subtotal - voucher.discount;
@@ -66,7 +66,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
             exit={{ x: "100%" }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="fixed top-0 right-0 bottom-0 z-[9999] w-full max-w-[400px] flex flex-col"
-            style={{ background: "var(--cream)", boxShadow: "-8px 0 40px -12px rgba(0,0,0,.18)" }}>
+            style={{ background: "#f7f5f0", boxShadow: "-8px 0 40px -12px rgba(0,0,0,.18)" }}>
 
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 shrink-0"
@@ -113,137 +113,135 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                 </div>
               ) : (
                 <>
-                  {/* Item list */}
-                  <div className="space-y-3 mb-4">
-                    <AnimatePresence>
-                      {items.map((item, i) => (
-                        <motion.div
-                          key={`${item.id}-${item.color}-${item.size}-${item.series ?? ""}`}
-                          layout
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, x: -40 }}
-                          transition={{ duration: 0.2 }}
-                          className="flex gap-3 p-3 rounded-xl"
-                          style={{ background: "rgba(255,255,255,.6)", border: "1px solid rgba(0,0,0,.12)" }}>
-                          {/* Image */}
-                          <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0" style={{ background: "#e5e5e5" }}>
-                            <PublicPhoto
-                              src={cloudinaryUrl(item.image, { width: 160 })}
-                              alt={item.name}
-                              sizes="64px"
-                              fallbackLabel={item.name}
-                            />
-                          </div>
-                          {/* Details */}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start justify-between gap-1">
-                              <p className="text-[12px] font-ui font-semibold leading-tight truncate" style={{ color: "var(--espresso)" }}>
-                                {item.name}
-                              </p>
-                              <button onClick={() => removeItem(i)}
-                                className="shrink-0 p-0.5 rounded transition-all hover:scale-110" style={{ color: "var(--stone)" }}>
-                                <Trash2 size={12} />
-                              </button>
+                  {/* Daftar item: satu kartu putih, baris dipisah garis tipis */}
+                  <div className="rounded-2xl bg-white px-4" style={{ border: "1px solid rgba(0,0,0,.08)" }}>
+                    <AnimatePresence initial={false}>
+                      {items.map((item, i) => {
+                        const detail = [
+                          item.kain ? `Kain ${item.kain}` : null,
+                          item.series || null,
+                          showItemColor(item) ? item.color : null,
+                          isPaketItem(item) ? null : `Ukuran ${item.size}`,
+                        ].filter(Boolean).join(" · ");
+                        return (
+                          <motion.div
+                            key={`${item.id}-${item.color}-${item.size}-${item.series ?? ""}`}
+                            layout
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0, x: -32 }}
+                            transition={{ duration: 0.2 }}
+                            className="flex gap-3.5 py-4 first:pt-4 [&:not(:last-child)]:border-b"
+                            style={{ borderColor: "rgba(0,0,0,.07)" }}>
+                            <div className="relative w-[72px] h-[88px] rounded-xl overflow-hidden shrink-0" style={{ background: "#efede8" }}>
+                              <PublicPhoto
+                                src={cloudinaryUrl(item.image, { width: 200 })}
+                                alt={item.name}
+                                sizes="72px"
+                                fallbackLabel={item.name}
+                              />
                             </div>
-                            <div className="flex items-center gap-1 mt-0.5">
-                              {item.kain && (
-                                <span className="text-[10px] font-ui" style={{ color: "var(--coffee)" }}>
-                                  Kain {item.kain}
-                                </span>
-                              )}
-                              {item.kain && item.series && <span className="text-[9px]" style={{ color: "var(--clay)" }}>·</span>}
-                              {item.series && (
-                                <span className="text-[10px] font-ui" style={{ color: "var(--coffee)" }}>
-                                  {item.series}
-                                </span>
-                              )}
-                              {((item.kain || item.series) && showItemColor(item)) && <span className="text-[9px]" style={{ color: "var(--clay)" }}>·</span>}
-                              {showItemColor(item) && (
-                                <span className="flex items-center gap-1 text-[10px] font-ui" style={{ color: "var(--coffee)" }}>
-                                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colorMap[item.color] || "#ccc", border: "1px solid rgba(0,0,0,.1)" }} />
-                                  {item.color}
-                                </span>
-                              )}
-                              {(item.kain || item.series || showItemColor(item)) && <span className="text-[9px]" style={{ color: "var(--clay)" }}>|</span>}
-                              <span className="text-[10px] font-ui" style={{ color: "var(--coffee)" }}>UK {item.size}</span>
-                            </div>
-                            {/* Catatan per item (hanya keranjang lama) — ditampilkan aman kalau ada. */}
-                            {item.notes && (
-                              <p className="text-[10px] font-ui mt-0.5" style={{ color: "var(--stone)" }}>Catatan: {item.notes}</p>
-                            )}
-                            <div className="flex items-center justify-between mt-1.5">
-                              {/* Qty pill */}
-                              <div className="inline-flex items-center rounded-full"
-                                style={{ background: "var(--cream)", border: "1px solid rgba(0,0,0,.2)", padding: "1px 2px" }}>
-                                <button onClick={() => updateQty(i, item.qty - 1)}
-                                  className="w-6 h-6 rounded-full flex items-center justify-center transition-all active:scale-90"
-                                  style={{ color: "var(--espresso)" }}>
-                                  <Minus size={11} />
-                                </button>
-                                <span className="w-6 text-center text-[12px] font-ui font-semibold" style={{ color: "var(--espresso)" }}>
-                                  {item.qty}
-                                </span>
-                                <button onClick={() => updateQty(i, item.qty + 1)}
-                                  className="w-6 h-6 rounded-full flex items-center justify-center transition-all active:scale-90"
-                                  style={{ color: "var(--espresso)" }}>
-                                  <Plus size={11} />
+                            <div className="flex-1 min-w-0 flex flex-col">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-[13.5px] font-ui font-semibold leading-snug line-clamp-2" style={{ color: "#000" }}>
+                                  {item.name}
+                                </p>
+                                <button onClick={() => removeItem(i)}
+                                  aria-label={`Hapus ${item.name} dari keranjang`}
+                                  className="shrink-0 -mr-1.5 -mt-1 w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-black/5"
+                                  style={{ color: "var(--stone)" }}>
+                                  <Trash2 size={15} />
                                 </button>
                               </div>
-                              {item.create_your_price_enabled && (
-                                <p className="text-[10px] font-ui" style={{ color: "#000000" }}>
-                                  Harga pilihanmu
-                                </p>
+                              {detail && (
+                                <p className="mt-1 text-[12px] font-ui leading-snug" style={{ color: "var(--stone)" }}>{detail}</p>
                               )}
-                              <p className="text-[13px] font-ui font-semibold" style={{ color: "#000000" }}>
-                                Rp {((item.create_your_price_enabled && item.customer_price ? item.customer_price : item.price) * item.qty).toLocaleString("id-ID")}
-                              </p>
+                              {/* Catatan per item (hanya keranjang lama) — ditampilkan aman kalau ada. */}
+                              {item.notes && (
+                                <p className="mt-0.5 text-[11px] font-ui" style={{ color: "var(--stone)" }}>Catatan: {item.notes}</p>
+                              )}
+                              <div className="mt-auto pt-3 flex items-end justify-between gap-3">
+                                <div className="inline-flex items-center rounded-full" style={{ background: "#f3f1ec", padding: "2px" }}>
+                                  <button onClick={() => updateQty(i, item.qty - 1)}
+                                    aria-label="Kurangi jumlah"
+                                    className="w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-90 hover:bg-white"
+                                    style={{ color: "#000" }}>
+                                    <Minus size={14} />
+                                  </button>
+                                  <span className="w-7 text-center text-[13px] font-ui font-semibold tabular-nums" style={{ color: "#000" }}>
+                                    {item.qty}
+                                  </span>
+                                  <button onClick={() => updateQty(i, item.qty + 1)}
+                                    aria-label="Tambah jumlah"
+                                    className="w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-90 hover:bg-white"
+                                    style={{ color: "#000" }}>
+                                    <Plus size={14} />
+                                  </button>
+                                </div>
+                                <div className="text-right">
+                                  {item.create_your_price_enabled && (
+                                    <p className="text-[10.5px] font-ui leading-none mb-1" style={{ color: "var(--stone)" }}>Harga pilihanmu</p>
+                                  )}
+                                  <p className="text-[14px] font-ui font-semibold tabular-nums" style={{ color: "#000" }}>
+                                    Rp {((item.create_your_price_enabled && item.customer_price ? item.customer_price : item.price) * item.qty).toLocaleString("id-ID")}
+                                  </p>
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        </motion.div>
-                      ))}
+                          </motion.div>
+                        );
+                      })}
                     </AnimatePresence>
                   </div>
 
-                  {/* Promo code */}
-                  <div className="p-3 rounded-xl mb-4"
-                    style={{ background: "rgba(255,255,255,.5)", border: "1px solid rgba(0,0,0,.12)" }}>
+                  {/* Kode promo: ringkas, terbuka kalau diketuk */}
+                  <div className="mt-3 rounded-2xl bg-white px-4 py-3" style={{ border: "1px solid rgba(0,0,0,.08)" }}>
                     {promoApplied ? (
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <Tag size={14} style={{ color: "#000000" }} />
-                          <span className="text-[12px] font-ui font-semibold" style={{ color: "#000000" }}>{voucher.code}</span>
+                          <Tag size={15} style={{ color: "#000" }} />
+                          <span className="text-[13px] font-ui font-semibold" style={{ color: "#000" }}>{voucher.code}</span>
+                          <span className="text-[12px] font-ui" style={{ color: "var(--stone)" }}>terpasang</span>
                         </div>
-                        <button onClick={handleRemovePromo} className="text-[11px] font-ui underline" style={{ color: "var(--stone)" }}>Hapus</button>
+                        <button onClick={handleRemovePromo} className="text-[12px] font-ui underline underline-offset-2" style={{ color: "var(--stone)" }}>Hapus</button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }}
-                          placeholder="Kode promo"
-                          className="flex-1 text-[12px] font-ui bg-transparent outline-none px-2 py-1.5 rounded-lg"
-                          style={{ border: `1px solid ${promoError ? "#e74c3c" : "rgba(0,0,0,.2)"}`, color: "var(--espresso)" }} />
-                        <button onClick={handleApplyPromo}
-                          className="px-3 py-1.5 rounded-lg text-[11px] font-ui font-semibold transition-all hover:scale-105 shrink-0"
-                          style={{ background: "var(--espresso)", color: "white" }}>
-                          Pakai
+                      <>
+                        <button onClick={() => setPromoOpen((v) => !v)} aria-expanded={promoOpen}
+                          className="w-full flex items-center justify-between text-[13px] font-ui font-medium" style={{ color: "#000" }}>
+                          <span className="flex items-center gap-2"><Tag size={15} />Punya kode promo?</span>
+                          <ChevronDown size={16} className={`transition-transform duration-200 ${promoOpen ? "rotate-180" : ""}`} style={{ color: "var(--stone)" }} />
                         </button>
-                      </div>
+                        {promoOpen && (
+                          <div className="mt-3 flex items-center gap-2">
+                            <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }}
+                              placeholder="Masukkan kode"
+                              aria-label="Kode promo"
+                              className="flex-1 min-w-0 text-[13px] font-ui bg-transparent outline-none px-3 h-10 rounded-xl"
+                              style={{ border: `1px solid ${promoError ? "#e74c3c" : "rgba(0,0,0,.18)"}`, color: "#000" }} />
+                            <button onClick={handleApplyPromo}
+                              className="px-4 h-10 rounded-xl text-[12.5px] font-ui font-semibold transition-all active:scale-95 shrink-0"
+                              style={{ background: "#000", color: "white" }}>
+                              Pakai
+                            </button>
+                          </div>
+                        )}
+                      </>
                     )}
-                    {promoError && <p className="text-[10px] font-ui mt-1 ml-1" style={{ color: "#e74c3c" }}>{promoError}</p>}
+                    {promoError && <p className="text-[11px] font-ui mt-2" style={{ color: "#e74c3c" }}>{promoError}</p>}
                   </div>
 
-                  {/* Summary */}
-                  <div className="rounded-xl p-3.5"
-                    style={{ background: "rgba(255,255,255,.4)", border: "1px solid rgba(0,0,0,.1)" }}>
-                    <div className="space-y-1.5">
+                  {/* Ringkasan */}
+                  <div className="mt-3 rounded-2xl bg-white px-4 py-4" style={{ border: "1px solid rgba(0,0,0,.08)" }}>
+                    <div className="space-y-2">
                       <SummaryLine label="Subtotal" value={`Rp ${subtotal.toLocaleString("id-ID")}`} />
                       {promoApplied && <SummaryLine label={`Diskon (${voucher.code})`} value={`- Rp ${voucher.discount.toLocaleString("id-ID")}`} valueColor="#000000" />}
-                      <SummaryLine label="Pengiriman" value="Dihitung saat checkout" />
+                      <SummaryLine label="Ongkir" value="Dihitung di checkout" />
                     </div>
-                    <div className="h-px my-2.5" style={{ background: "rgba(0,0,0,.15)" }} />
-                    <div className="flex justify-between items-end">
-                      <span className="text-[11px] font-ui" style={{ color: "var(--stone)" }}>Total</span>
-                      <span className="text-[17px] font-ui font-semibold" style={{ color: "#000000" }}>
+                    <div className="h-px my-3" style={{ background: "rgba(0,0,0,.08)" }} />
+                    <div className="flex justify-between items-baseline">
+                      <span className="text-[13px] font-ui font-medium" style={{ color: "#000" }}>Total</span>
+                      <span className="text-[20px] font-ui font-semibold tabular-nums" style={{ color: "#000" }}>
                         Rp {total.toLocaleString("id-ID")}
                       </span>
                     </div>
@@ -254,11 +252,12 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
 
             {/* Footer checkout button */}
             {items.length > 0 && (
-              <div className="px-5 py-4 shrink-0" style={{ borderTop: "1px solid rgba(0,0,0,.12)" }}>
+              <div className="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0 bg-white" style={{ borderTop: "1px solid rgba(0,0,0,.08)" }}>
                 <button onClick={handleCheckout}
-                  className="w-full py-3.5 rounded-xl text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-300 active:scale-[0.98]"
-                  style={{ background: "#000000", color: "white", boxShadow: "0 6px 20px -6px rgba(0,0,0,.25)" }}>
-                  Checkout — Rp {total.toLocaleString("id-ID")}
+                  className="w-full h-[52px] rounded-2xl text-[14px] font-ui font-semibold flex items-center justify-between px-5 transition-all duration-200 active:scale-[0.98]"
+                  style={{ background: "#000000", color: "white" }}>
+                  <span>Lanjut ke checkout</span>
+                  <span className="tabular-nums">Rp {total.toLocaleString("id-ID")}</span>
                 </button>
               </div>
             )}
@@ -272,8 +271,8 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
 function SummaryLine({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) {
   return (
     <div className="flex justify-between">
-      <span className="text-[11px] font-ui" style={{ color: "var(--coffee)" }}>{label}</span>
-      <span className="text-[11px] font-ui font-medium" style={{ color: valueColor || "var(--espresso)" }}>{value}</span>
+      <span className="text-[13px] font-ui" style={{ color: "var(--stone)" }}>{label}</span>
+      <span className="text-[13px] font-ui font-medium tabular-nums" style={{ color: valueColor || "var(--espresso)" }}>{value}</span>
     </div>
   );
 }
