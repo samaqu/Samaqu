@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import OrderDetailPanel from "@/components/ops/transaksi/OrderDetailPanel";
 import TrackSheet from "@/components/akun/TrackSheet";
 import UlasanPesananSection from "@/components/akun/UlasanPesananSection";
-import { formatTrackingTime, sortHistoryDesc, trackingRow, trackingSummary } from "@/lib/jnt/track-status";
+import { sortHistoryDesc, trackingRow } from "@/lib/jnt/track-status";
+import { customerTrackEvent } from "@/lib/jnt/customer-track";
 import { orderSourceLabel } from "@/lib/transaksi";
 
 type CustomerOrder = Record<string, any>;
@@ -105,8 +106,7 @@ export default function CustomerOrderDrawer({
       }
     : null;
 
-  const trackRows = sortHistoryDesc(trackHistory).map(trackingRow);
-  const trackSummary = trackingSummary(trackHistory);
+  const trackEvents = sortHistoryDesc(trackHistory).map((h: any) => customerTrackEvent(trackingRow(h), h.status_code));
 
   return createPortal(
     <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label="Detail pesanan">
@@ -169,8 +169,7 @@ export default function CustomerOrderDrawer({
         open={trackOpen}
         onOpenChange={setTrackOpen}
         awb={awb}
-        summary={trackSummary}
-        rows={trackRows}
+        events={trackEvents}
         busy={trackBusy}
         error={trackError}
         onRefresh={() => loadTrack(true)}
