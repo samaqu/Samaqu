@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Nav bawah ala aplikasi (mobile) untuk halaman toko: Beranda · Kategori · Open Order ·
- * Pesanan · Akun. Muncul di bawah breakpoint `lg` — sama dengan navbar atas yang beralih ke
+ * Nav bawah ala aplikasi (mobile) untuk halaman toko: Beranda · Katalog · Open Order ·
+ * Pesanan · Akun, memakai bar "liquid" Meniscus (manik yang bisa digeser). Muncul di bawah breakpoint `lg` — sama dengan navbar atas yang beralih ke
  * drawer di sana — dan hanya dipasang di route group `(customer)`.
  *
  * Bar aksi bawah milik halaman (keranjang, checkout, detail produk) digeser naik setinggi
@@ -10,22 +10,20 @@
  * sebesar variabel yang sama (lihat globals.css).
  */
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
-import { SquaresFour } from "@phosphor-icons/react/dist/csr/SquaresFour";
-import { Package } from "@phosphor-icons/react/dist/csr/Package";
-import { TShirt } from "@phosphor-icons/react/dist/csr/TShirt";
-import { User } from "@phosphor-icons/react/dist/csr/User";
-import HouseIcon from "@/components/icons/HouseIcon";
+import { useRef, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import MeniscusTabBar, { type MeniscusItem } from "@/components/ui/meniscus-liquid-tab-bar";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { useIsCustomerLoggedIn } from "@/lib/use-customer-login";
+
+/** Warna manik: krem pasir, selaras dengan palet toko. */
+const ACCENT = "#e3cfa8";
 
 type NavItem = {
   href: string;
   label: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  Icon: ComponentType<any>;
+  /** Ikon garis 24×24. */
+  icon: ReactNode;
   match: (path: string) => boolean;
 };
 
@@ -35,63 +33,100 @@ function barePath(pathname: string | null): string {
 }
 
 const ITEMS: NavItem[] = [
-  { href: "/", label: "Beranda", Icon: HouseIcon, match: (p) => p === "/" },
-  { href: "/katalog", label: "Katalog", Icon: SquaresFour, match: (p) => p.startsWith("/katalog") },
-  { href: "/open-order", label: "Open Order", Icon: TShirt, match: (p) => p.startsWith("/open-order") },
-  { href: "/akun/pesanan", label: "Pesanan", Icon: Package, match: (p) => p.startsWith("/akun/pesanan") },
+  {
+    href: "/",
+    label: "Beranda",
+    match: (p) => p === "/",
+    icon: (
+      <>
+        <path d="M3.5 10.6 12 3.9l8.5 6.7" />
+        <path d="M5.7 9.2v9.1a1.6 1.6 0 0 0 1.6 1.6h9.4a1.6 1.6 0 0 0 1.6-1.6V9.2" />
+        <path d="M9.9 19.9v-4.8a1.2 1.2 0 0 1 1.2-1.2h1.8a1.2 1.2 0 0 1 1.2 1.2v4.8" />
+      </>
+    ),
+  },
+  {
+    href: "/katalog",
+    label: "Katalog",
+    match: (p) => p.startsWith("/katalog"),
+    icon: (
+      <>
+        <rect x="4" y="4" width="6.6" height="6.6" rx="1.7" />
+        <rect x="13.4" y="4" width="6.6" height="6.6" rx="1.7" />
+        <rect x="4" y="13.4" width="6.6" height="6.6" rx="1.7" />
+        <rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.7" />
+      </>
+    ),
+  },
+  {
+    href: "/open-order",
+    label: "Open Order",
+    match: (p) => p.startsWith("/open-order"),
+    icon: <path d="M8.6 4 4 6.9l1.9 3.5 2.1-1.1V20h8V9.3l2.1 1.1L20 6.9 15.4 4a3.6 3.6 0 0 1-6.8 0Z" />,
+  },
+  {
+    href: "/akun/pesanan",
+    label: "Pesanan",
+    match: (p) => p.startsWith("/akun/pesanan"),
+    icon: (
+      <>
+        <path d="M12 3.2 4.2 7.3v9.4l7.8 4.1 7.8-4.1V7.3L12 3.2Z" />
+        <path d="m4.4 7.4 7.6 4.1 7.6-4.1M12 11.5v9.1" />
+      </>
+    ),
+  },
   {
     href: "/akun",
     label: "Akun",
-    Icon: User,
     match: (p) => p === "/akun" || (p.startsWith("/akun") && !p.startsWith("/akun/pesanan")),
+    icon: (
+      <>
+        <circle cx="12" cy="8.5" r="3.7" />
+        <path d="M4.9 20.1a7.35 7.35 0 0 1 14.2 0" />
+      </>
+    ),
   },
 ];
 
+const BAR_ITEMS: MeniscusItem[] = ITEMS.map(({ label, icon }) => ({ label, icon, accent: ACCENT }));
+
 export default function MobileBottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const locale = useSafeLocale();
   const customerLoggedIn = useIsCustomerLoggedIn();
   const bare = barePath(pathname);
 
+  // Halaman di luar lima menu (mis. /cart): manik tetap di menu terakhir yang cocok.
+  const last = useRef(0);
+  const found = ITEMS.findIndex((item) => item.match(bare));
+  if (found >= 0) last.current = found;
+  else if (bare.startsWith("/cart")) last.current = 1; // keranjang = konteks belanja → manik di Katalog
+  const active = last.current;
+
+  function go(index: number) {
+    const { href } = ITEMS[index];
+    router.push(href === "/" ? (customerLoggedIn ? `/${locale}/akun` : `/${locale}`) : `/${locale}${href}`);
+  }
+
   return (
     <nav
       aria-label="Navigasi bawah"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40"
-      style={{
-        background: "rgba(248,245,241,.97)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-        borderTop: "1px solid rgba(0,0,0,.35)",
-        boxShadow: "0 -6px 24px -14px rgba(0,0,0,.18)",
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
+      style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 8px)" }}
     >
-      <div className="mx-auto flex h-[62px] max-w-lg items-stretch justify-around px-2">
-        {ITEMS.map(({ href, label, Icon, match }) => {
-          const active = match(bare);
-          return (
-            <Link
-              key={href}
-              href={
-                href === "/"
-                  ? customerLoggedIn
-                    ? `/${locale}/akun`
-                    : `/${locale}`
-                  : `/${locale}${href}`
-              }
-              aria-current={active ? "page" : undefined}
-              className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors duration-200"
-              style={{ color: active ? "#000" : "var(--text-muted)" }}
-            >
-              <Icon size={21} weight={active ? "bold" : "regular"} style={{ color: active ? "#000" : undefined }} />
-              <span className="text-[10px] font-medium tracking-[0.02em]">{label}</span>
-              <span
-                className="h-1 w-1 rounded-full"
-                style={{ background: active ? "#000" : "transparent" }}
-              />
-            </Link>
-          );
-        })}
+      <div className="pointer-events-auto w-full max-w-[460px]">
+        <MeniscusTabBar
+          items={BAR_ITEMS}
+          value={active}
+          onChange={(i) => {
+            // Ketuk menu yang sedang dibuka di halaman induknya = diam; dari subhalaman = kembali ke induk.
+            if (bare !== ITEMS[i].href) go(i);
+          }}
+          theme="light"
+          height={72}
+          ariaLabel="Navigasi bawah"
+        />
       </div>
     </nav>
   );
