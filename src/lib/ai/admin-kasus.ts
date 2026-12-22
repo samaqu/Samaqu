@@ -8,6 +8,7 @@
  * Server-only.
  */
 
+import { findMatchableLead } from "@/lib/ops-lead-sync";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { fmtWibDateTime } from "@/lib/ops-followup";
 import { kelompokkanKasus, type Pesanan } from "@/lib/ai/kasus-kelompok";
@@ -153,6 +154,45 @@ async function buktiTerakhir(sender: string) {
   return { ...data, url: waMediaSignedUrl(data.media_key) || String(data.media_url || "") };
 }
 
+/**
+ * Cari produk untuk closing: semua kata harus cocok di nama, series, ATAU kain. Dulu hanya nama (maks. 8), sehingga
+ * "Imron B-01" dianggap tidak ada (22 Des 2026).
+ */
+async function cariProdukClosing(cari: string): Promise<string> {
+  const kata = cari.toLowerCase().replace(/[%(),]/g, " ").split(/\s+/).filter((k) => k && k !== "kain" && k !== "thobe");
+  const db = getSupabaseAdmin();
+  const { data, error } = await db.from("products").select("id, name, series, price, category, jenis_kain(name)").limit(1000);
+  if (error) throw new Error(error.message);
+  const cocok = ((data || []) as any[]).filter((p) => {
+    const teks = `${p.name} ${p.series || ""} ${p.jenis_kain?.name || ""} ${p.category || ""}`.toLowerCase();
+    return kata.every((k) => teks.includes(k));
+  });
+  if (!cocok.length) return "Produk tidak ditemukan dengan kata itu. Coba kata yang lebih sedikit (mis. warna saja) sebelum menyimpulkan tidak ada.";
+  const tampil = cocok.slice(0, 20);
+  const varian = await db.from("product_variants").select("product_id, color, size").in("product_id", tampil.map((p) => p.id));
+  if (varian.error) throw new Error(varian.error.message);
+  const baris = tampil.map((p) => {
+    const milik = (varian.data || []).filter((v) => v.product_id === p.id);
+    const unik = (k: "color" | "size") => [...new Set(milik.map((v) => v[k]).filter(Boolean))].join("/");
+    return `- product_id=${p.id} · ${p.name}${p.series ? ` (${p.series})` : ""}${p.jenis_kain?.name ? ` · kain ${p.jenis_kain.name}` : ""} · Rp${p.price} · warna ${unik("color") || "default"} · ukuran ${unik("size") || "ALL SIZE"}`;
+  });
+  if (cocok.length > tampil.length) baris.push(`(Masih ada ${cocok.length - tampil.length} produk lain yang cocok; persempit dengan series atau kain.)`);
+  return baris.join("\n");
+}
+
+/** Closing dihitung ke PIC lead yang cocok dengan nomor customer (aturan yang sama dengan saat order dibuat). */
+async function keteranganPic(nomor: string): Promise<string> {
+  try {
+    const db = getSupabaseAdmin();
+    const lead = await findMatchableLead(db, { whatsapp: nomor });
+    if (!lead) return "PIC: belum ada lead untuk nomor ini, jadi closing tidak terhitung ke admin mana pun. Catat leadnya dulu.";
+    const { data } = await db.from("leads").select("pic").eq("id", lead.id).maybeSingle();
+    return `PIC lead: ${data?.pic || "belum diisi"} (closing dihitung ke PIC ini)`;
+  } catch {
+    return "PIC lead: tidak terbaca, cek di menu Leads.";
+  }
+}
+
 /** `lewat` = asal situs + header login admin yang sedang bertanya, supaya cek ongkir memakai route ops yang sama. */
 export async function executeKasusTool(
   name: string,
@@ -182,22 +222,7 @@ export async function executeKasusTool(
       };
     }
 
-    if (name === "cari_produk_closing") {
-      const cari = String(args.nama || "").replace(/[%(),]/g, " ").trim().slice(0, 60);
-      const { data, error } = await getSupabaseAdmin().from("products").select("id, name, series, price").ilike("name", `%${cari}%`).limit(8);
-      if (error) throw new Error(error.message);
-      if (!data?.length) return { text: "Produk tidak ditemukan. Coba kata yang lebih pendek." };
-      const varian = await getSupabaseAdmin().from("product_variants").select("product_id, color, size").in("product_id", data.map((p) => p.id));
-      return {
-        text: data
-          .map((p) => {
-            const milik = (varian.data || []).filter((v) => v.product_id === p.id);
-            const unik = (k: "color" | "size") => [...new Set(milik.map((v) => v[k]).filter(Boolean))].join("/");
-            return `- product_id=${p.id} · ${p.name}${p.series ? ` (${p.series})` : ""} · Rp${p.price} · warna ${unik("color") || "default"} · ukuran ${unik("size") || "ALL SIZE"}`;
-          })
-          .join("\n"),
-      };
-    }
+    if (name === "cari_produk_closing") return { text: await cariProdukClosing(String(args.nama || "")) };
 
     const { menunggu, beres } = await kasusMenunggu();
     if (name === "daftar_kasus") {
@@ -281,7 +306,7 @@ export async function executeKasusTool(
           jenis: "closing",
           sender: kasus.sender,
           nama,
-          pesan: `${hasil.ringkas}\nBukti: gambar ${fmtWibDateTime(bukti.created_at)} (cocokkan nominalnya)`,
+          pesan: `${hasil.ringkas}\n${await keteranganPic(kasus.sender)}\nBukti: gambar ${fmtWibDateTime(bukti.created_at)} (cocokkan nominalnya)`,
           args: { ...hasil.args, nomor: kasus.sender, inbox_id: bukti.id },
           bukti: bukti.url || undefined,
         },
