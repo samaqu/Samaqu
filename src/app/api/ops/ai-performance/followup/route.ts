@@ -204,11 +204,30 @@ export async function GET(req: NextRequest) {
     aktif().gte("next_followup_at", startIso).lt("next_followup_at", endIso),
   ]);
   const hitungOk = !cTotal.error && !cLate.error && !cToday.error;
+  // Kemajuan akun yang login: lead Agent berbeda yang hasilnya dicatat hari ini. Gagal baca = 0.
+  let selesaiSaya = 0;
+  try {
+    const me = await opsActorEmail(req);
+    if (me) {
+      const { data: done } = await admin
+        .from("lead_activities")
+        .select("lead_id, leads(pic)")
+        .eq("action", "result")
+        .eq("actor", me)
+        .gte("created_at", startIso)
+        .lt("created_at", endIso)
+        .limit(2000);
+      selesaiSaya = new Set((done || []).filter((r: any) => r.leads?.pic === AGENT_PIC).map((r: any) => r.lead_id)).size;
+    }
+  } catch {
+    selesaiSaya = 0;
+  }
   const stats = {
     total: hitungOk ? cTotal.count ?? items.length : items.length,
     terlambat: hitungOk ? cLate.count ?? 0 : items.filter((i) => i.state === "terlambat").length,
     hariIni: hitungOk ? cToday.count ?? 0 : items.filter((i) => i.state === "hari_ini").length,
     adaDraf: items.filter((i) => i.draft).length,
+    selesaiSaya,
   };
   return NextResponse.json({ items, stats, sentSummary: sent.summary });
 }

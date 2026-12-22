@@ -145,11 +145,31 @@ export async function GET(req: NextRequest) {
       .or(nonTerminalOutcome),
   ]);
 
+  // Kemajuan akun yang login: lead berbeda (bukan jalur Agent) yang hasilnya dicatat HARI INI. Gagal baca = 0.
+  let selesaiSaya = 0;
+  try {
+    const me = await opsActorEmail(req);
+    if (me) {
+      const { data: done } = await admin
+        .from("lead_activities")
+        .select("lead_id, leads(pic)")
+        .eq("action", "result")
+        .eq("actor", me)
+        .gte("created_at", startIso)
+        .lt("created_at", endIso)
+        .limit(2000);
+      selesaiSaya = new Set((done || []).filter((r: any) => r.leads?.pic !== "Agent").map((r: any) => r.lead_id)).size;
+    }
+  } catch {
+    selesaiSaya = 0;
+  }
+
   const stats = {
     overdue: overdueQ.count || 0,
     today: todayQ.count || 0,
     noReply: noReplyQ.count || 0,
     unscheduled: unscheduledQ.count || 0,
+    selesaiSaya,
   };
 
   // ── Opsi filter (PIC & sumber) dari data yang ada ──

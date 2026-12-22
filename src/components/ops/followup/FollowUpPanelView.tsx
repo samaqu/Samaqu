@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { IconCalendarClock, IconCheckCircle } from "@/components/ops/icons";
+import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
 import { useToast } from "@/components/ops/ui/use-toast";
 import {
   LOST_REASONS,
@@ -654,7 +655,7 @@ export default function FollowUpPanelView() {
     },
   });
 
-  const stats = query.data?.stats || { today: 0, overdue: 0, unscheduled: 0, noReply: 0 };
+  const stats = query.data?.stats || { today: 0, overdue: 0, unscheduled: 0, noReply: 0, selesaiSaya: 0 };
   const options = query.data?.options || { pics: [], sumbers: [] };
   const rawItems: TaskLead[] = view === "history" ? [] : query.data?.items || [];
   const rawActivities: ActivityItem[] = view === "history" ? query.data?.items || [] : [];
@@ -731,6 +732,7 @@ export default function FollowUpPanelView() {
               ? `${nfmt(stats.overdue)} pelanggan lain menunggu dikejar. Mulai dari yang paling baru supaya peluangnya masih hangat.`
               : "Semua tugas sudah beres. Kerja bagus."}
         </p>
+        {!loading ? <ProgressHariIni className="mt-4 max-w-md" selesai={Number(stats.selesaiSaya) || 0} sisa={stats.today} /> : null}
       </div>
 
       {/* Tiga kartu angka = tiga daftar */}
