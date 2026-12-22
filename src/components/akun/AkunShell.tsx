@@ -8,6 +8,8 @@ import { useAkunCustomer } from "./AkunContext";
 import AkunPageTransition from "./AkunPageTransition";
 import AkunBreadcrumb from "./AkunBreadcrumb";
 import { logoutCustomer } from "@/lib/customer-auth";
+import ProfileDropdown from "@/components/kokonutui/profile-dropdown";
+import { Lock, MapPin, Package, User } from "lucide-react";
 import { CartBadge } from "@/components/CartBadge";
 
 interface NavItem {
@@ -186,16 +188,26 @@ export default function AkunShell({ children }: { children: ReactNode }) {
       <div className="md:ml-64 flex flex-col min-h-screen">
         <header className="hidden md:block bg-white border-b border-[#E0E0E0] sticky top-0 z-30">
           <div className="h-16 flex items-center gap-3 px-4 sm:px-6">
-            <div className="w-9 h-9 rounded-full grid place-items-center text-[12px] font-extrabold shrink-0" style={{ background: "#000000", color: "#fff" }}>
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <p className="font-bold text-[#000000] text-sm leading-tight truncate">{customer?.name || "Pelanggan"}</p>
-              <p className="text-[11px] text-[#8b9793] truncate">{customer?.email || ""}</p>
-            </div>
-            <Link href={to("/akun/profil")} className="ml-auto text-sm font-bold px-3 py-1.5 rounded-[8px] transition hover:bg-[#f5f1ea]" style={{ color: "#000000" }}>
-              <span className="hidden sm:inline">Profil</span>
-            </Link>
+            <p className="min-w-0 truncate text-sm font-semibold text-[#000000]">
+              Halo, {(customer?.name || "Pelanggan").split(" ")[0]}
+            </p>
+            {/* Menu akun: nama + email, pintasan profil/alamat/pesanan/password, keluar (tahan tombol). */}
+            <ProfileDropdown
+              className="ml-auto"
+              accounts={[{ id: "me", name: customer?.name || "Pelanggan", email: customer?.email || "", initials }]}
+              items={[
+                { label: "Informasi Profil", icon: <User className="size-4" />, href: to("/akun/profil") },
+                { label: "Alamat Pengiriman", icon: <MapPin className="size-4" />, href: to("/akun/alamat") },
+                { label: "Pesanan Saya", icon: <Package className="size-4" />, href: to("/akun/pesanan") },
+                { label: "Ubah Password", icon: <Lock className="size-4" />, href: to("/akun/ubah-password") },
+              ]}
+              showStatus={false}
+              showTheme={false}
+              signOutLabel="Keluar"
+              holdHint="Tahan"
+              holdingHint="Tahan terus"
+              onSignOut={handleLogout}
+            />
           </div>
         </header>
 
