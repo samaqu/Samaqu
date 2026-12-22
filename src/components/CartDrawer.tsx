@@ -117,7 +117,10 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                   <div className="rounded-2xl bg-white px-4" style={{ border: "1px solid rgba(0,0,0,.08)" }}>
                     <AnimatePresence initial={false}>
                       {items.map((item, i) => {
+                        // Model sudah ditulis di baris detail; buang akhiran "Lengan Pendek/Panjang" dari nama agar tidak dobel.
+                        const shownName = item.model ? item.name.replace(/\s*[-—]?\s*lengan\s+(pendek|panjang)\s*$/i, "") : item.name;
                         const detail = [
+                          item.model ? `Model ${item.model}` : null,
                           item.kain ? `Kain ${item.kain}` : null,
                           item.series || null,
                           showItemColor(item) ? item.color : null,
@@ -144,7 +147,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                             <div className="flex-1 min-w-0 flex flex-col">
                               <div className="flex items-start justify-between gap-2">
                                 <p className="text-[13.5px] font-ui font-semibold leading-snug line-clamp-2" style={{ color: "#000" }}>
-                                  {item.name}
+                                  {shownName}
                                 </p>
                                 <button onClick={() => removeItem(i)}
                                   aria-label={`Hapus ${item.name} dari keranjang`}
