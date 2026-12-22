@@ -283,10 +283,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
    * warna × ukuran. Label & validasi ukuran dilewati, dan judul cukup nama produk.
    */
   const isPaket = isPaketKategori(product?.category);
-  // Kandora satu warna yang namanya sudah ada di judul: pilihan warna cuma mengulang judul, sembunyikan.
+  // Produk satu warna yang namanya sudah ada di judul: pilihan warna cuma mengulang judul, sembunyikan.
   // selectedColor tetap terisi otomatis (dipakai keranjang/pesanan), hanya tampilannya yang disembunyikan.
   const warnaSudahDiJudul =
-    product?.category === "Kandora" &&
+    !!product &&
+    !isPaket &&
     product.colors.length === 1 &&
     String(product.name || "").toLowerCase().includes(String(product.colors[0]).toLowerCase());
   // ID produk yang sedang ditampilkan (bisa beda dari URL slug saat ganti series)

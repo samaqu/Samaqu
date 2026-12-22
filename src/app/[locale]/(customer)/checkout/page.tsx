@@ -14,7 +14,7 @@ import { localPhone } from "@/lib/whatsapp";
 import { trackInitiateCheckout, sendCAPIEvent, getMetaBrowserIds } from "@/lib/meta-pixel";
 import { metaCatalogItemId } from "@/lib/meta-catalog";
 import { trackCheckout } from "@/lib/checkout-track";
-import { isPaketItem, isPaketSize, variantName } from "@/lib/item-label";
+import { isPaketItem, isPaketSize, showItemColor, variantName } from "@/lib/item-label";
 import { PaymentIcon } from "@/lib/payment-icons";
 import { fetchActivePaymentMethods, isOnlinePaymentMethod, normalizeMethodType, paymentMethodLabel, type PaymentMethodRow } from "@/lib/payment-methods";
 import { startOnlinePayment } from "@/lib/mayar-client";
@@ -1318,7 +1318,7 @@ function CheckoutContent() {
                       <p className="text-base sm:text-[17px] font-ui font-semibold leading-snug" style={{ color: "var(--espresso)" }}>{item.name}</p>
                       {item.model && <p className="inline-block mt-1.5 rounded-full px-2.5 py-0.5 text-xs font-ui font-medium" style={{ background: "rgba(0,0,0,.07)", color: "var(--espresso)" }}>Model: {item.model}</p>}
                       <p className="text-[13px] sm:text-sm font-ui mt-1.5 leading-snug" style={{ color: "var(--text-muted)" }}>
-                        {[item.kain ? `Kain ${item.kain}` : null, item.series, (item.color !== "-" && item.color !== "default") ? (isPaketItem(item) ? item.color : `Warna: ${item.color}`) : null, isPaketItem(item) ? null : `Ukuran: ${item.size}`, `×${item.qty}`].filter(Boolean).join(' · ')}
+                        {[item.kain ? `Kain ${item.kain}` : null, item.series, showItemColor(item) ? (isPaketItem(item) ? item.color : `Warna: ${item.color}`) : null, isPaketItem(item) ? null : `Ukuran: ${item.size}`, `×${item.qty}`].filter(Boolean).join(' · ')}
                       </p>
                       <p className="text-xs font-ui mt-1" style={{ color: "var(--text-muted)" }}>
                         Berat: {(() => { const w = variantWeights[variantWeightKey(item.id, item.color, item.size)] ?? productWeights[item.id] ?? 800; return w >= 1000 ? `${(w/1000).toFixed(1)} kg` : `${w} g`; })()} / item

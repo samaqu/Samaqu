@@ -5,6 +5,7 @@ import { m as motion, AnimatePresence } from "framer-motion";
 import { X, Minus, Plus, Trash2, Tag, ShoppingBag, ShoppingCart } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { colorMap } from "@/lib/katalog-data";
+import { showItemColor } from "@/lib/item-label";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
 import { useSafeLocale } from "@/lib/safe-i18n";
@@ -157,14 +158,14 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                                   {item.series}
                                 </span>
                               )}
-                              {((item.kain || item.series) && item.color !== "-" && item.color !== "default") && <span className="text-[9px]" style={{ color: "var(--clay)" }}>·</span>}
-                              {item.color !== "-" && item.color !== "default" && (
+                              {((item.kain || item.series) && showItemColor(item)) && <span className="text-[9px]" style={{ color: "var(--clay)" }}>·</span>}
+                              {showItemColor(item) && (
                                 <span className="flex items-center gap-1 text-[10px] font-ui" style={{ color: "var(--coffee)" }}>
                                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: colorMap[item.color] || "#ccc", border: "1px solid rgba(0,0,0,.1)" }} />
                                   {item.color}
                                 </span>
                               )}
-                              <span className="text-[9px]" style={{ color: "var(--clay)" }}>|</span>
+                              {(item.kain || item.series || showItemColor(item)) && <span className="text-[9px]" style={{ color: "var(--clay)" }}>|</span>}
                               <span className="text-[10px] font-ui" style={{ color: "var(--coffee)" }}>UK {item.size}</span>
                             </div>
                             {/* Catatan per item (hanya keranjang lama) — ditampilkan aman kalau ada. */}

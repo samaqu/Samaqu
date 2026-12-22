@@ -311,3 +311,15 @@ export function labelItemName(item?: {
   if (!name) return series;
   return name.toLowerCase().includes(series.toLowerCase()) ? name : `${name} ${series}`;
 }
+
+/**
+ * Tampilkan baris warna di keranjang/checkout? Tidak bila warnanya kosong ("default"/"-") atau sudah
+ * tertulis di nama produk ("Kandora Superblack" + warna "Superblack" = mengulang). Hanya tampilan:
+ * data item (color) tidak diubah, jadi pesanan dan WA tetap membawa warnanya.
+ */
+export function showItemColor(item: { name?: string | null; color?: string | null; size?: string | null }): boolean {
+  const color = String(item.color ?? "").trim();
+  if (!color || color === "-" || color.toLowerCase() === "default") return false;
+  if (isPaketSize(item.size)) return true;
+  return !String(item.name ?? "").toLowerCase().includes(color.toLowerCase());
+}
