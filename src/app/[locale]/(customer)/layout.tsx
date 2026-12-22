@@ -38,9 +38,9 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
   const isCekResi = bare === "/cek-resi";
   // Keranjang: sama seperti checkout, tombol chat melayang tidak dirender (menutupi item dan tombol checkout).
   const isCart = bare === "/cart";
-  // Detail produk & Open Order: nav bawah disembunyikan di mobile (halaman fokus, punya
-  // navigasi sendiri) — lihat class `pd-mobile` di globals.css. Desktop tidak terpengaruh.
-  const focusMobile = isProductDetail || bare === "/open-order";
+  // Detail produk: nav bawah disembunyikan di mobile (punya bar harga sendiri) — lihat class
+  // `pd-mobile` di globals.css. Open Order sekarang TAMPIL nav bawah supaya navigasi tetap mudah.
+  const focusMobile = isProductDetail;
 
   return (
     // Detail produk & Open Order (mobile) tampil tanpa nav bawah: lewat class `pd-mobile`,

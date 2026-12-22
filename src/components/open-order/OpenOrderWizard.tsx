@@ -981,7 +981,7 @@ export default function OpenOrderWizard({
 
       {/* Toast ala mockup (pengingat / kabari periode berikutnya / klik tombol terkunci). */}
       <div
-        className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black px-5 py-3 text-sm text-white shadow-xl transition-all duration-500 ${
+        className={`fixed bottom-[calc(var(--mobile-nav-h,0px)+1.5rem)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-black px-5 py-3 text-sm text-white shadow-xl transition-all duration-500 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-24 opacity-0"
         }`}
       >

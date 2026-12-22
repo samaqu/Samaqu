@@ -581,6 +581,9 @@ export default function StepProduct({
         Mengikuti wireframe needmcp "orange-food-details" (Sticky Bottom CTA Bar): bar putih
         translucent menempel di dasar layar, total di kiri, tombol pill di kanan. Versi desktop
         tetap pakai tombol lebar di atas (blok `hidden md:block`). */}
+    {/* Selama langkah produk terbuka, nav bawah toko disembunyikan (bar aksi ini menggantikannya),
+        sama seperti halaman detail produk. Langkah lain di Open Order tetap menampilkan nav. */}
+    <style>{`@media (max-width: 767px) { nav[aria-label="Navigasi bawah"] { display: none !important; } }`}</style>
     <div
       className="md:hidden fixed bottom-0 inset-x-0 z-40"
       style={{ background: "rgba(255,255,255,.95)", backdropFilter: "blur(8px)", borderTop: "1px solid rgba(0,0,0,.12)" }}
