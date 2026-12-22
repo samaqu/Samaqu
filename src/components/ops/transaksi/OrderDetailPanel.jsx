@@ -13,6 +13,7 @@ import { NEUTRAL_ITEM_PHOTO } from "@/lib/order-photo";
 import { isPotongPanjangLine } from "@/lib/layanan";
 import { isPaketItem, variantName } from "@/lib/item-label";
 import { ORDER_STAGE_LABEL, SHIPPING_STATUS_LABEL, orderStage } from "@/lib/order-flow";
+import { isPreorderDpPending, normalizePreorderEstimate, preorderBalanceDue } from "@/lib/preorder";
 import CopyButton from "@/components/ui/CopyButton";
 import { usePaymentMethodName } from "@/lib/use-payment-methods";
 import { paymentChannelLabel } from "@/lib/payment-channel";
@@ -24,6 +25,8 @@ import { formatRupiah, formatTanggalJamID } from "@/components/ops/transaksi/tra
 
 const STAGE_KEY = {
   belum_bayar: "bayar",
+  menunggu_stok: "packing",
+  menunggu_ongkir: "bayar",
   belum_dipacking: "packing",
   sudah_dipacking: "siap",
   dikirim: "kirim",
@@ -38,9 +41,11 @@ const BANNER = {
   dikirim: ["Pesanan dalam perjalanan", "Paket sedang diantar oleh kurir ke alamat pembeli."],
   selesai: ["Pesanan selesai", "Pesanan telah diterima oleh pembeli."],
   dibatalkan: ["Pesanan dibatalkan", ""],
+  menunggu_ongkir: ["Menunggu ongkir", "Ongkos kirim sedang dihitung."],
+  menunggu_stok: ["Pre-Order sedang disiapkan", ""],
 };
 
-const STEP_LEVEL = { belum_bayar: 0, belum_dipacking: 1, sudah_dipacking: 2, dikirim: 3, selesai: 4 };
+const STEP_LEVEL = { belum_bayar: 0, menunggu_stok: 1, menunggu_ongkir: 0, belum_dipacking: 1, sudah_dipacking: 2, dikirim: 3, selesai: 4 };
 
 export default function OrderDetailPanel({
   order,
@@ -54,7 +59,12 @@ export default function OrderDetailPanel({
   const isMono = theme === "mono";
   const stage = orderStage(order);
   const panelKey = STAGE_KEY[stage] || "batal";
-  const banner = BANNER[stage] || ["Pesanan", ""];
+  // Pre-Order: estimasi dan aturan batal tampil di banner; DP yang belum lunas tampil di ringkasan.
+  const menungguStok = stage === "menunggu_stok";
+  const banner = menungguStok
+    ? [BANNER.menunggu_stok[0], `Estimasi ${normalizePreorderEstimate(order.preorder_estimate)} sejak pembayaran diterima. Pre-Order tidak bisa dibatalkan.`]
+    : BANNER[stage] || ["Pesanan", ""];
+  const sisaDp = isPreorderDpPending(order) ? preorderBalanceDue(order) : 0;
   const stepLevel = STEP_LEVEL[stage] ?? 0;
   const awb = order.awb_no || "";
   const totalItemWeight = (order.items || []).reduce((sum, item) => {
@@ -91,7 +101,7 @@ export default function OrderDetailPanel({
             <b>{banner[0]}</b>
             <p>{stage === "dibatalkan" ? order.notes || banner[1] : banner[1]}</p>
           </div>
-          <span className={`bd s-${panelKey}`}>{ORDER_STAGE_LABEL[stage]}</span>
+          <span className={`bd s-${panelKey}`}>{menungguStok ? "Pre-Order" : order.is_preorder ? `${ORDER_STAGE_LABEL[stage]} · Pre-Order` : ORDER_STAGE_LABEL[stage]}</span>
         </div>
         {stage !== "dibatalkan" ? (
           <div className="stp">
@@ -161,7 +171,7 @@ export default function OrderDetailPanel({
                 </b>
               </div>
             )}
-            {!awb ? <p className="adr">Resi belum dibuat untuk pesanan ini.</p> : null}
+            {!awb ? <p className="adr">{menungguStok ? "Resi dibuat setelah barang Pre-Order siap." : "Resi belum dibuat untuk pesanan ini."}</p> : null}
           </>
         )}
       </div>
@@ -254,6 +264,18 @@ export default function OrderDetailPanel({
           <span>Total Pesanan</span>
           <span style={{ color: accent }}>Rp {formatRupiah(order.total)}</span>
         </div>
+        {sisaDp > 0 ? (
+          <>
+            <div className="rw">
+              <span>DP sudah dibayar</span>
+              <span style={{ color: "#2f9e5b" }}>Rp {formatRupiah(order.preorder_dp_amount)}</span>
+            </div>
+            <div className="rw t">
+              <span>Sisa tagihan</span>
+              <span style={{ color: "#b45309" }}>Rp {formatRupiah(sisaDp)}</span>
+            </div>
+          </>
+        ) : null}
       </div>
 
       <div className="sec2">

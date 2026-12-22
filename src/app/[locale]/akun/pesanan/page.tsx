@@ -35,6 +35,7 @@ interface Order {
   awb_no?: string | null;
   shipping_status?: string | null;
   tracking_status_code?: number | null;
+  is_preorder?: boolean | null;
   order_items: OrderItem[];
 }
 
@@ -220,7 +221,7 @@ export default function PesananPage() {
                         </div>
                       </td>
                       <td className="is-right"><span className="akun-cell-total">{rupiah(o.total)}</span></td>
-                      <td><span className={`akun-pill ${sc.pill}`}>{sc.label}</span></td>
+                      <td><span className={`akun-pill ${sc.pill}`}>{o.is_preorder ? `${sc.label} · Pre-Order` : sc.label}</span></td>
                       <td className="is-right">
                         <button
                           type="button"
@@ -264,7 +265,7 @@ export default function PesananPage() {
                       <p className="font-bold text-sm truncate" style={{ color: "#000000" }}>{item?.product_name || "Produk"}</p>
                       <p className="text-[12px] text-[#6c7a75] mt-0.5">{o.order_items?.length || 0} item • {rupiah(o.total)}</p>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className={sc.pill}>{sc.label}</span>
+                        <span className={sc.pill}>{o.is_preorder ? `${sc.label} · Pre-Order` : sc.label}</span>
                         <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#9aa5a1]" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6" /></svg>
                       </div>
                     </div>
