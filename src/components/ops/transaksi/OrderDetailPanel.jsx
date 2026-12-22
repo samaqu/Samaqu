@@ -14,7 +14,7 @@ import { NEUTRAL_ITEM_PHOTO } from "@/lib/order-photo";
 import { isPotongPanjangLine } from "@/lib/layanan";
 import { isPaketItem, variantName } from "@/lib/item-label";
 import { ORDER_STAGE_LABEL, SHIPPING_STATUS_LABEL, orderStage } from "@/lib/order-flow";
-import { isPreorderDpPending, normalizePreorderEstimate, preorderBalanceDue } from "@/lib/preorder";
+import { PREORDER_CUSTOMER_DAYS, addDaysToDate, isPreorderDpPending, normalizePreorderEstimate, preorderBalanceDue } from "@/lib/preorder";
 import CopyButton from "@/components/ui/CopyButton";
 import { usePaymentMethodName } from "@/lib/use-payment-methods";
 import { paymentChannelLabel } from "@/lib/payment-channel";
@@ -22,7 +22,7 @@ import { formatWeightExact } from "@/lib/shipping-weight";
 import { formatTrackingTime } from "@/lib/jnt/track-status";
 import { jntServiceTag } from "@/lib/jnt/layanan";
 import JntBadge from "@/components/JntBadge";
-import { formatRupiah, formatTanggalJamID } from "@/components/ops/transaksi/transaksi-format";
+import { formatRupiah, formatTanggalJamID, formatTanggalSingkatID, isoToWibInput } from "@/components/ops/transaksi/transaksi-format";
 
 const STAGE_KEY = {
   belum_bayar: "bayar",
@@ -75,8 +75,13 @@ export default function OrderDetailPanel({
   const panelKey = STAGE_KEY[stage] || "batal";
   // Pre-Order: estimasi dan aturan batal tampil di banner; DP yang belum lunas tampil di ringkasan.
   const menungguStok = stage === "menunggu_stok";
+  // Customer: tanggal perkiraan siap = tanggal bayar + estimasi customer (21 hari), bukan target produksi internal.
+  const poDays = Number(/\d+/.exec(String(order.preorder_estimate || ""))?.[0]) || PREORDER_CUSTOMER_DAYS;
+  const poDate = isCustomer ? addDaysToDate(isoToWibInput(order.paid_at || order.created_at).date, poDays) : "";
   const banner = menungguStok
-    ? [BANNER.menunggu_stok[0], `Estimasi ${normalizePreorderEstimate(order.preorder_estimate)} sejak pembayaran diterima. Pre-Order tidak bisa dibatalkan.`]
+    ? [BANNER.menunggu_stok[0], poDate
+        ? `Perkiraan siap sekitar ${formatTanggalSingkatID(poDate)}, lalu langsung kami kirim. Pre-Order tidak bisa dibatalkan.`
+        : `Estimasi ${normalizePreorderEstimate(order.preorder_estimate)} sejak pembayaran diterima. Pre-Order tidak bisa dibatalkan.`]
     : (isCustomer && BANNER_CUSTOMER[stage]) || BANNER[stage] || ["Pesanan", ""];
   const stageLabel = (isCustomer && STAGE_LABEL_CUSTOMER[stage]) || ORDER_STAGE_LABEL[stage];
   const sisaDp = stage !== "belum_bayar" && isPreorderDpPending(order) ? preorderBalanceDue(order) : 0;
