@@ -5,12 +5,17 @@
 // ExternalLink, Users. Nama seperti `CircleHelp`/`BadgeCheck`/`Share2` hanya alias dan
 // ditolak TypeScript di sini.
 import {
+  BookOpen,
   ExternalLink,
+  Home,
+  Store,
   MessageCircle,
   Package,
   Ruler,
   Search,
+  Shirt,
   ShieldCheck,
+  Star,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -28,15 +33,17 @@ export interface DrawerNavItem {
   path: string;
   /** Key terjemahan namespace `nav`. */
   labelKey: string;
+  /** Ikon di kiri baris menu. */
+  icon: LucideIcon;
 }
 
 /** Menu utama (urutan render). */
 export const DRAWER_NAV: DrawerNavItem[] = [
-  { path: "", labelKey: "nav.home" }, // "" = beranda (homeHref dihitung pemanggil)
-  { path: "/katalog", labelKey: "nav.katalog" },
-  { path: "/testimoni", labelKey: "nav.testimoni" },
-  { path: "/sama-quran", labelKey: "nav.sama_quran" },
-  { path: "/tentang-kami", labelKey: "nav.tentang" },
+  { path: "", labelKey: "nav.home", icon: Home }, // "" = beranda (homeHref dihitung pemanggil)
+  { path: "/katalog", labelKey: "nav.katalog", icon: Shirt },
+  { path: "/testimoni", labelKey: "nav.testimoni", icon: Star },
+  { path: "/sama-quran", labelKey: "nav.sama_quran", icon: BookOpen },
+  { path: "/tentang-kami", labelKey: "nav.tentang", icon: Store },
 ];
 
 /** Satu tombol di grid Bantuan. */

@@ -29,12 +29,12 @@
 
 .sectionLabel {
   margin: 0;
-  color: #595959;
-  font-size: 10px;
+  color: #111111;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0;
   line-height: 1.2;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* ── Kartu Create Your Price ── */
@@ -293,19 +293,53 @@
 
 .navLink {
   display: flex;
-  height: 38px;
+  min-height: 50px;
   align-items: center;
-  border-bottom: 1px solid #efefef;
-  color: #1a1a1a;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  gap: 14px;
+  padding: 0 10px 0 6px;
+  border-radius: 16px;
+  color: #111111;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
   text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.navLink:active {
+  background: #f4f1ea;
+}
+
+.navIcon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #f4f1ea;
+  color: #111111;
+}
+
+.navText {
+  flex: 1;
+  min-width: 0;
+}
+
+.navChevron {
+  flex: none;
+  color: #b3ad9f;
 }
 
 .navLink[aria-current="page"] {
-  color: #111111;
+  background: #f4f1ea;
+  font-weight: 700;
+}
+
+.navLink[aria-current="page"] .navIcon {
+  background: #111111;
+  color: #ffffff;
 }
 
 /* ── Grid Bantuan ── */
@@ -319,21 +353,22 @@
 .helpGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 /* Tombol Bantuan: ikon di atas, label di bawah. Tinggi dinaikkan dari 36px karena
    sekarang dua baris; rasio 3 kolom tetap sama supaya grid tidak berubah bentuk. */
 .helpLink {
   display: flex;
-  min-height: 52px;
+  min-height: 64px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 7px 8px;
-  border-radius: 10px;
-  background: #f4f4f4;
+  gap: 6px;
+  padding: 10px 8px;
+  border: 1px solid #ece8df;
+  border-radius: 16px;
+  background: #ffffff;
   color: #111111;
   font-size: 11px;
   font-weight: 600;
@@ -360,6 +395,11 @@
   gap: 8px;
   margin-top: auto;
   padding-top: 12px;
+  /* Tetap terlihat di dasar drawer walau isi menu lebih tinggi dari layar. */
+  position: sticky;
+  bottom: 0;
+  padding-bottom: 4px;
+  background: #ffffff;
 }
 
 .langSwitch {
@@ -535,8 +575,13 @@
   }
 
   .navLink {
-    height: 32px;
+    min-height: 46px;
     font-size: 15px;
+  }
+
+  .navIcon {
+    width: 32px;
+    height: 32px;
   }
 
   /* Dua baris (ikon + label) → pakai min-height, bukan height tetap. */
@@ -581,7 +626,7 @@
   }
 
   .navLink {
-    height: 30px;
+    min-height: 42px;
     font-size: 14px;
   }
 

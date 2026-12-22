@@ -1,6 +1,7 @@
 "use client";
 
 import s from "./drawer-menu.module.css";
+import { ChevronRight } from "lucide-react";
 import { DRAWER_NAV, DRAWER_HELP } from "./drawer-nav";
 
 /** Menu utama drawer — baris link besar dengan garis pemisah. */
@@ -23,6 +24,7 @@ export function NavList({
     <nav className={s.navList} aria-label="Menu utama">
       {DRAWER_NAV.map((item) => {
         const href = hrefOf(item.path);
+        const Icon = item.icon;
         return (
           <a
             key={item.labelKey}
@@ -31,7 +33,9 @@ export function NavList({
             className={s.navLink}
             aria-current={currentPath === href ? "page" : undefined}
           >
-            {t(item.labelKey)}
+            <span className={s.navIcon}><Icon size={18} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className={s.navText}>{t(item.labelKey)}</span>
+            <ChevronRight size={18} strokeWidth={1.8} aria-hidden="true" className={s.navChevron} />
           </a>
         );
       })}

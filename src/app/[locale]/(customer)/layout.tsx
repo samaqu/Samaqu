@@ -36,6 +36,8 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
   // Halaman Cek Resi: fokus ke form & hasil lacak. Nav bawah + chatbot disembunyikan
   // HANYA di mobile/tablet (< lg); desktop tetap seperti biasa.
   const isCekResi = bare === "/cek-resi";
+  // Keranjang: sama seperti checkout, tombol chat melayang tidak dirender (menutupi item dan tombol checkout).
+  const isCart = bare === "/cart";
   // Detail produk & Open Order: nav bawah disembunyikan di mobile (halaman fokus, punya
   // navigasi sendiri) — lihat class `pd-mobile` di globals.css. Desktop tidak terpengaruh.
   const focusMobile = isProductDetail || bare === "/open-order";
@@ -61,7 +63,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
       {!hideNavbar && (
         // Checkout: tombol chat melayang tidak dirender sama sekali (mengganggu form dan tombol bayar).
         // Cek Resi (mobile/tablet < lg): disembunyikan; desktop ≥1024 tetap tampil.
-        isCheckout ? null : isCekResi ? (
+        isCheckout || isCart ? null : isCekResi ? (
           <div className="hidden lg:block">
             <ChatWidget />
           </div>

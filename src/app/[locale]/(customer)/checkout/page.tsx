@@ -1388,18 +1388,29 @@ function CheckoutContent() {
             {/* Kartu Extra Cover & Hanger: pilih jenis + jumlah → "Tambahkan" → kartu jadi baca-saja
                 dengan "Edit" dan "Hapus". Bawaan tidak ditambahkan; "belum termasuk" ditegaskan. */}
             {coverAda && (!extraCover || coverEditing) && (
-              <div className="mt-6 rounded-2xl p-4" style={{ background: "white", border: "1.5px solid rgba(0,0,0,.15)" }}>
-                <p className="text-xs font-ui" style={{ color: "var(--text-muted)" }}>Lengkapi dengan</p>
-                <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="text-base font-ui font-semibold" style={{ color: "var(--espresso)" }}>Extra Cover & Hanger</span>
-                  <span className="text-sm font-ui font-semibold whitespace-nowrap" style={{ color: "var(--espresso)" }}>+Rp {coverHargaSatuan.toLocaleString("id-ID")}<span className="font-normal text-xs" style={{ color: "var(--text-muted)" }}> / set</span></span>
+              <div className="mt-6 rounded-3xl bg-white p-4 sm:p-5" style={{ border: "1px solid rgba(0,0,0,.1)", boxShadow: "0 8px 30px -18px rgba(0,0,0,.25)" }}>
+                <div className="flex gap-3.5">
+                  <div className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden shrink-0" style={{ background: "#efede8" }}>
+                    <PublicPhoto
+                      src={cloudinaryUrl(coverCatalog?.image || "", { width: 160 })}
+                      alt="Extra Cover & Hanger"
+                      sizes="72px"
+                      fallbackLabel="Cover & Hanger"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-ui font-semibold" style={{ color: "var(--text-muted)" }}>Lengkapi pesananmu</p>
+                    <p className="mt-0.5 text-[16px] font-ui font-semibold leading-snug" style={{ color: "#000" }}>Extra Cover & Hanger</p>
+                    <p className="mt-0.5 text-[13px] font-ui font-semibold tabular-nums" style={{ color: "#000" }}>
+                      +Rp {coverHargaSatuan.toLocaleString("id-ID")}<span className="font-normal text-xs" style={{ color: "var(--text-muted)" }}> / set</span>
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-1 text-xs font-ui leading-snug" style={{ color: "var(--text-muted)" }}>
-                  {coverEditing ? "Ubah jenis atau jumlah set, lalu simpan." : "Belum termasuk dalam pesananmu. Cover pelindung + hanger Samaqu."}
+                <p className="mt-3 text-[13px] font-ui leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                  {coverEditing ? "Ubah jenis atau jumlah set, lalu simpan." : "Cover pelindung dan hanger SAMAQU supaya pakaian tetap rapi. Belum termasuk di pesananmu."}
                 </p>
 
-                <p className="mt-4 mb-1.5 text-xs font-ui font-semibold" style={{ color: "var(--text-secondary)" }}>Jenis</p>
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Jenis cover">
+                <div className="mt-4 grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Jenis cover">
                   {ADDON_COVER_OPTIONS.map((o) => {
                     const aktif = o.color === draftPilih;
                     const ada = coverTersedia(o.color);
@@ -1412,11 +1423,14 @@ function CheckoutContent() {
                         aria-checked={aktif}
                         disabled={!ada}
                         onClick={() => setCoverDraftKind(o.color)}
-                        className="rounded-xl px-3 py-2.5 text-left text-[13px] font-ui font-semibold transition disabled:opacity-40"
-                        style={{ background: aktif ? "var(--espresso)" : "white", color: aktif ? "var(--cream)" : "var(--espresso)", border: `1.5px solid ${aktif ? "var(--espresso)" : "rgba(0,0,0,.2)"}` }}
+                        className="relative flex flex-col items-start justify-start rounded-2xl px-3.5 py-3 text-left transition disabled:opacity-40 active:scale-[.98]"
+                        style={{ background: aktif ? "#f7f5f0" : "white", color: "#000", border: `${aktif ? 2 : 1}px solid ${aktif ? "#000" : "rgba(0,0,0,.15)"}`, padding: aktif ? "calc(0.75rem - 1px) calc(0.875rem - 1px)" : undefined }}
                       >
-                        <span className="block leading-tight">{o.label}</span>
-                        <span className="mt-0.5 block text-[11px] font-medium opacity-70">{ada ? (sedikit ? "Stok terbatas" : "Tersedia") : "Habis"}</span>
+                        {aktif && (
+                          <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: "#000", color: "#fff" }}><Check size={12} strokeWidth={3} /></span>
+                        )}
+                        <span className="block pr-6 text-[13px] font-ui font-semibold leading-snug">{o.label}</span>
+                        <span className="mt-1 block text-[11px] font-ui" style={{ color: ada ? (sedikit ? "#b45309" : "var(--text-muted)") : "#b91c1c" }}>{ada ? (sedikit ? "Stok terbatas" : "Tersedia") : "Habis"}</span>
                       </button>
                     );
                   })}
@@ -1424,30 +1438,32 @@ function CheckoutContent() {
 
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-ui font-semibold" style={{ color: "var(--text-secondary)" }}>Jumlah set</p>
-                    <p className="text-[11px] font-ui" style={{ color: "var(--text-muted)" }}>Maksimal {draftMaks} set</p>
+                    <p className="text-[13px] font-ui font-semibold" style={{ color: "#000" }}>Jumlah set</p>
+                    <p className="text-[11px] font-ui" style={{ color: "var(--text-muted)" }}>Maksimal {draftMaks} set per pesanan</p>
                   </div>
-                  <div className="flex items-center rounded-xl" style={{ border: "1.5px solid rgba(0,0,0,.2)", background: "white" }}>
-                    <button type="button" aria-label="Kurangi jumlah set" disabled={draftJumlah <= 1} onClick={() => setCoverDraftQty(Math.max(1, draftJumlah - 1))} className="w-11 h-11 flex items-center justify-center text-lg font-ui disabled:opacity-30" style={{ color: "var(--espresso)" }}>−</button>
-                    <span className="w-8 text-center text-[15px] font-ui font-semibold tabular-nums" style={{ color: "var(--espresso)" }} aria-live="polite">{draftJumlah}</span>
-                    <button type="button" aria-label="Tambah jumlah set" disabled={draftJumlah >= draftMaks} onClick={() => setCoverDraftQty(Math.min(draftMaks, draftJumlah + 1))} className="w-11 h-11 flex items-center justify-center text-lg font-ui disabled:opacity-30" style={{ color: "var(--espresso)" }}>+</button>
+                  <div className="flex items-center rounded-full shrink-0" style={{ background: "#f3f1ec", padding: 2 }} title={`Maksimal ${draftMaks} set`}>
+                    <button type="button" aria-label="Kurangi jumlah set" disabled={draftJumlah <= 1} onClick={() => setCoverDraftQty(Math.max(1, draftJumlah - 1))} className="w-10 h-10 rounded-full flex items-center justify-center text-lg font-ui transition hover:bg-white disabled:opacity-30" style={{ color: "#000" }}>−</button>
+                    <span className="w-7 text-center text-[15px] font-ui font-semibold tabular-nums" style={{ color: "#000" }} aria-live="polite">{draftJumlah}</span>
+                    <button type="button" aria-label="Tambah jumlah set" disabled={draftJumlah >= draftMaks} onClick={() => setCoverDraftQty(Math.min(draftMaks, draftJumlah + 1))} className="w-10 h-10 rounded-full flex items-center justify-center text-lg font-ui transition hover:bg-white disabled:opacity-30" style={{ color: "#000" }}>+</button>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={tambahCover}
-                  className="mt-4 w-full rounded-xl py-3 text-sm font-ui font-semibold transition-all active:scale-[.99]"
-                  style={{ background: "var(--espresso)", color: "var(--cream)", border: "1.5px solid var(--espresso)" }}
-                >
-                  {coverEditing ? "Simpan perubahan" : "Tambahkan ke pesanan"} · Rp {(coverHargaSatuan * draftJumlah).toLocaleString("id-ID")}
-                </button>
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={tambahCover}
+                    className="w-full h-12 rounded-full px-5 text-[14px] font-ui font-semibold transition-all active:scale-[.98] flex items-center justify-between"
+                    style={{ background: "#000", color: "#fff" }}
+                  >
+                    <span>{coverEditing ? "Simpan" : "Tambahkan"}</span>
+                    <span className="tabular-nums">Rp {(coverHargaSatuan * draftJumlah).toLocaleString("id-ID")}</span>
+                  </button>
+                </div>
                 {coverEditing && (
                   <button
                     type="button"
                     onClick={() => setCoverEditing(false)}
-                    className="mt-2 w-full rounded-xl py-3 text-sm font-ui font-semibold transition-all active:scale-[.99]"
-                    style={{ background: "white", color: "var(--espresso)", border: "1.5px solid rgba(0,0,0,.2)" }}
+                    className="mt-3 w-full rounded-full py-3 text-sm font-ui font-semibold transition-all active:scale-[.99]"
+                    style={{ background: "white", color: "#000", border: "1px solid rgba(0,0,0,.2)" }}
                   >
                     Batal
                   </button>

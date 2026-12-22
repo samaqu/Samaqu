@@ -83,7 +83,16 @@ export default function DrawerMenu({
 
   return (
     <div className={s.wrap}>
-      {/* 1. Grup PROGRAM — kartu langsung tampil, tanpa label judul. */}
+      {/* 2. Menu utama */}
+      <NavList
+        locale={locale}
+        homeHref={homeHref}
+        currentPath={currentPath}
+        onNavigate={onNavigate}
+        t={t}
+      />
+
+      {/* Promo: di bawah menu utama supaya navigasi selalu terlihat tanpa scroll. */}
       <section className={s.programSection}>
         <CypCard
           href={cypHref}
@@ -112,15 +121,6 @@ export default function DrawerMenu({
           />
         ) : null}
       </section>
-
-      {/* 2. Menu utama */}
-      <NavList
-        locale={locale}
-        homeHref={homeHref}
-        currentPath={currentPath}
-        onNavigate={onNavigate}
-        t={t}
-      />
 
       {/* 3. Grid Bantuan */}
       <HelpGrid locale={locale} onNavigate={onNavigate} t={t} />
