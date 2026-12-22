@@ -13,6 +13,7 @@ import {
   reasonLabel,
   type OpnameStatus,
 } from "@/lib/stock-opname";
+import { useOpnameAutosave } from "@/components/stock-opname/useOpnameAutosave";
 
 /**
  * Halaman hitung Stok Opname.
@@ -236,94 +237,8 @@ export default function StokOpnameDetail({
     return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
   };
 
-  /* ── Simpan otomatis ────────────────────────────────────────────────────
-     Dulu hitungan hanya tersimpan saat tombol "Simpan draft" diklik. Kalau halaman
-     di-refresh atau ditinggal sebelum itu, semua isian hilang tanpa peringatan.
-     Sekarang setiap perubahan dikirim ke server dengan jeda singkat (debounce),
-     jadi refresh tidak menghapus apa pun. `saveDraft` manual tetap ada. */
-  const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "menyimpan" | "tersimpan" | "gagal">("idle");
-  /** Isian yang belum terkirim ke server. */
-  const pending = useRef<Record<string, { counted_stock: number | null; reason: string | null; reason_note: string | null }>>({});
-  const savingRef = useRef(false);
-  const timerRef = useRef<number | null>(null);
-
-  const flushPending = useCallback(async () => {
-    if (savingRef.current) return;
-    const changes = pending.current;
-    if (Object.keys(changes).length === 0) return;
-    pending.current = {};
-    savingRef.current = true;
-    setSaveState("menyimpan");
-    try {
-      const { data: { session: auth } } = await supabase.auth.getSession();
-      const res = await fetch("/api/ops/stock-opname", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(auth?.access_token ? { Authorization: `Bearer ${auth.access_token}` } : {}),
-        },
-        body: JSON.stringify({
-          id: sessionId,
-          action: "save",
-          // `patch` = hanya baris yang berubah, bukan seluruh 571 baris tiap ketikan.
-          patch: Object.entries(changes).map(([lineId, v]) => ({ id: lineId, ...v })),
-        }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "Gagal menyimpan.");
-      setSaveState("tersimpan");
-      setSavedAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
-    } catch {
-      // Kembalikan ke antrean supaya percobaan berikutnya tidak menghilangkan isian.
-      for (const [lineId, v] of Object.entries(changes)) {
-        if (!pending.current[lineId]) pending.current[lineId] = v;
-      }
-      setSaveState("gagal");
-    } finally {
-      savingRef.current = false;
-    }
-  }, [sessionId]);
-
-  /** Catat satu baris sebagai berubah, lalu jadwalkan pengiriman. */
-  const queueSave = useCallback(
-    (lineId: string, patch: Partial<{ counted_stock: number | null; reason: string | null; reason_note: string | null }>) => {
-      const current = pending.current[lineId] || { counted_stock: null, reason: null, reason_note: null };
-      pending.current[lineId] = { ...current, ...patch };
-      setSaveState("idle");
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => {
-        void flushPending();
-      }, 700);
-    },
-    [flushPending],
-  );
-
-  // Kirim sisa isian saat halaman ditinggal (refresh / pindah halaman).
-  useEffect(() => {
-    const onHide = () => {
-      if (Object.keys(pending.current).length === 0) return;
-      void flushPending();
-    };
-    window.addEventListener("pagehide", onHide);
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      window.removeEventListener("pagehide", onHide);
-      document.removeEventListener("visibilitychange", onHide);
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-    };
-  }, [flushPending]);
-
-  // Peringatan kalau masih ada isian belum terkirim.
-  useEffect(() => {
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (Object.keys(pending.current).length === 0) return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, []);
+  // Simpan otomatis (antrean, coba lagi, status) ada di useOpnameAutosave.
+  const { saveState, savedAt, saveError, queueSave, flush } = useOpnameAutosave(sessionId);
 
   const lineStateOf = (line: Line) => {
     if (line.is_derived) return "info";
@@ -575,38 +490,6 @@ export default function StokOpnameDetail({
     return json;
   };
 
-  const collectPayload = () =>
-    lines
-      .filter((l) => !l.is_derived)
-      .map((line) => ({
-        product_id: line.product_id,
-        color: line.color,
-        size: line.size,
-        counted_stock: countedValue(line),
-        reason: reasons[line.id] || null,
-        reason_note: notes[line.id] || null,
-      }));
-
-  const saveDraft = async (silent = false) => {
-    if (busy || readOnly) return false;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      // Kirim sisa isian otomatis dulu supaya tidak hilang saat simpan penuh berikutnya.
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-      await flushPending();
-      await call({ action: "save", lines: collectPayload() });
-      if (!silent) setNotice("Hitungan tersimpan sebagai draft. Stok belum berubah.");
-      return true;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menyimpan draft.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const openApply = () => {
     const beda = lines.filter((l) => !l.is_derived && diffOf(l) !== null && diffOf(l) !== 0);
     const tanpa = beda.filter((l) => !reasons[l.id]);
@@ -626,9 +509,15 @@ export default function StokOpnameDetail({
   /** Simpan draft lalu terapkan ke stok (satu transaksi di server). */
   const applySession = async () => {
     setConfirmOpen(false);
-    const ok = await saveDraft(true);
-    if (!ok) return;
     setBusy(true);
+    setError("");
+    setNotice("");
+    // Stok hanya diterapkan kalau semua isian sudah benar-benar tersimpan.
+    if (!(await flush())) {
+      setError("Belum diterapkan: masih ada hitungan yang gagal disimpan. Tekan Coba lagi di bawah.");
+      setBusy(false);
+      return;
+    }
     setBlockedRows([]);
     try {
       const result = await call({ action: "apply" });
@@ -1003,6 +892,15 @@ export default function StokOpnameDetail({
       {/* Ruang kosong seukuran bar bawah supaya baris terakhir tidak tertutup. */}
       {showActions ? <div className="h-14" aria-hidden="true" /> : null}
 
+      {showActions && saveState === "gagal" ? (
+        <div role="alert" className="fixed bottom-16 left-1/2 z-40 flex w-[min(560px,92vw)] -translate-x-1/2 items-center gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 shadow-lg">
+          <p className="min-w-0 flex-1 text-[13px] font-semibold text-red-700">Hitungan gagal disimpan: {saveError}</p>
+          <button type="button" onClick={() => void flush()} className="shrink-0 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white">
+            Coba lagi
+          </button>
+        </div>
+      ) : null}
+
       {/* Bar aksi bawah — selalu terlihat */}
       {showActions ? (
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 dark:border-slate-800 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur px-3 py-1.5">
@@ -1011,21 +909,15 @@ export default function StokOpnameDetail({
               <p className="truncate text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 {summary.dihitung}/{summary.total} dihitung · {summary.selisih} selisih
                 <span
-                  className={`ml-2 font-semibold ${
-                    saveState === "gagal"
-                      ? "text-red-600"
-                      : saveState === "tersimpan"
-                        ? "text-emerald-600"
-                        : "text-slate-400"
-                  }`}
-                  title="Hitungan tersimpan otomatis ke server"
+                  role="status"
+                  className={`ml-2 font-semibold ${saveState === "gagal" ? "text-red-600" : saveState === "tersimpan" ? "text-emerald-600" : "text-slate-400"}`}
                 >
-                  {saveState === "menyimpan"
+                  {saveState === "menunggu" || saveState === "menyimpan"
                     ? "· menyimpan…"
                     : saveState === "tersimpan"
-                      ? `· tersimpan ${savedAt ?? ""}`
+                      ? `· tersimpan ${savedAt}`
                       : saveState === "gagal"
-                        ? "· gagal menyimpan, coba lagi"
+                        ? "· BELUM tersimpan"
                         : "· tersimpan otomatis"}
                 </span>
               </p>
