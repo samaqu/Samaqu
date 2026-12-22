@@ -46,7 +46,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
     // Detail produk & Open Order (mobile) tampil tanpa nav bawah: lewat class `pd-mobile`,
     // nav bawah disembunyikan dan --mobile-nav-h di-nol-kan (lihat globals.css).
     // Semua hanya berlaku < md, jadi tablet & desktop tak berubah.
-    <div className={focusMobile ? "pd-mobile" : isCheckout ? "checkout-mobile" : undefined}>
+    <div className={focusMobile ? "pd-mobile" : isCheckout || isCart ? "checkout-mobile" : undefined}>
       {!hideNavbar && (
         // `hidden md:block` → hilang < md (mobile), tampil ≥ md (desktop, tak diubah).
         <div className={hideNavbarOnMobile ? "hidden md:block" : undefined}>
@@ -59,7 +59,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
       {/* Nav bawah mobile: dirender di semua halaman toko KECUALI checkout dan Cek Resi
           (route-gated → tak bisa bocor ke halaman lain). Di checkout, bar "Buat Pesanan"
           mengambil alih dasar layar. */}
-      {!isCheckout && !isCekResi && <MobileBottomNav />}
+      {!isCheckout && !isCart && !isCekResi && <MobileBottomNav />}
       {!hideNavbar && (
         // Checkout: tombol chat melayang tidak dirender sama sekali (mengganggu form dan tombol bayar).
         // Cek Resi (mobile/tablet < lg): disembunyikan; desktop ≥1024 tetap tampil.

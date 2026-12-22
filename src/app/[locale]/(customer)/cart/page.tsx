@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Minus, Plus, Trash2, Tag, ShoppingBag } from "lucide-react";
+import { ArrowLeft, ChevronDown, Minus, Plus, Trash2, Tag, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import PublicPhoto from "@/components/PublicPhoto";
 import { isPaketItem, showItemColor } from "@/lib/item-label";
@@ -15,6 +15,7 @@ export default function CartPage() {
   const [promoCode, setPromoCode] = useState("");
   const [promoApplied, setPromoApplied] = useState(false);
   const [promoError, setPromoError] = useState("");
+  const [promoOpen, setPromoOpen] = useState(false);
 
   const discount = promoApplied ? Math.round(subtotal * 0.1) : 0;
   const total = subtotal - discount;
@@ -187,51 +188,47 @@ dihapus); ditampilkan aman kalau ada, tidak dipakai lagi di alur beli. */}
               <PreorderCartNote className="mb-5" mixed={items.some((i) => !i.preorder)} />
             ) : null}
 
-            {/* Promo Code */}
-            <div className="p-4 rounded-xl mb-5"
-              style={{ background: "rgba(255,255,255,.65)", border: "1px solid rgba(0,0,0,.15)" }}>
+            {/* Kode promo: ringkas ("Punya kode promo?"), sama dengan drawer keranjang di desktop */}
+            <div className="mb-5 rounded-2xl bg-white px-4 py-3" style={{ border: "1px solid rgba(0,0,0,.08)" }}>
               {promoApplied ? (
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(0,0,0,.1)" }}>
-                      <Tag size={16} style={{ color: "var(--gold)" }} />
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-ui" style={{ color: "var(--stone)" }}>Kode Promo</p>
-                      <p className="text-[13px] font-ui font-semibold" style={{ color: "var(--gold)" }}>{promoCode.toUpperCase()}</p>
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <Tag size={15} style={{ color: "#000" }} />
+                    <span className="text-[13px] font-ui font-semibold" style={{ color: "#000" }}>{promoCode.toUpperCase()}</span>
+                    <span className="text-[12px] font-ui" style={{ color: "var(--stone)" }}>terpasang</span>
                   </div>
-                  <button onClick={removePromo}
-                    className="text-[12px] font-ui font-medium px-3 py-1.5 rounded-full transition-all hover:scale-105"
-                    style={{ color: "var(--gold)", border: "1px solid rgba(0,0,0,.3)" }}>
-                    Hapus
-                  </button>
+                  <button onClick={removePromo} className="text-[12px] font-ui underline underline-offset-2" style={{ color: "var(--stone)" }}>Hapus</button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 flex items-center gap-2 px-3 py-2.5 rounded-lg"
-                    style={{ border: `1px solid ${promoError ? "#e74c3c" : "rgba(0,0,0,.25)"}`, background: "rgba(248,245,241,.5)" }}>
-                    <Tag size={15} style={{ color: "var(--clay)" }} />
-                    <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }}
-                      placeholder="Masukkan kode promo"
-                      className="flex-1 text-[13px] font-ui bg-transparent outline-none"
-                      style={{ color: "var(--espresso)" }} />
-                  </div>
-                  <button onClick={applyPromo}
-                    className="px-4 py-2.5 rounded-lg text-[12px] font-ui font-semibold transition-all duration-200 hover:scale-105 shrink-0"
-                    style={{ background: "var(--espresso)", color: "white" }}>
-                    Pakai
+                <>
+                  <button onClick={() => setPromoOpen((v) => !v)} aria-expanded={promoOpen}
+                    className="w-full flex items-center justify-between text-[13px] font-ui font-medium" style={{ color: "#000" }}>
+                    <span className="flex items-center gap-2"><Tag size={15} />Punya kode promo?</span>
+                    <ChevronDown size={16} className={`transition-transform duration-200 ${promoOpen ? "rotate-180" : ""}`} style={{ color: "var(--stone)" }} />
                   </button>
-                </div>
+                  {promoOpen && (
+                    <div className="mt-3 flex items-center gap-2">
+                      <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }}
+                        placeholder="Masukkan kode" aria-label="Kode promo"
+                        className="flex-1 min-w-0 text-[13px] font-ui bg-transparent outline-none px-3 h-10 rounded-xl"
+                        style={{ border: `1px solid ${promoError ? "#e74c3c" : "rgba(0,0,0,.18)"}`, color: "#000" }} />
+                      <button onClick={applyPromo}
+                        className="px-4 h-10 rounded-xl text-[12.5px] font-ui font-semibold transition-all active:scale-95 shrink-0"
+                        style={{ background: "#000", color: "white" }}>
+                        Pakai
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
               {promoError && (
-                <p className="text-[11px] font-ui mt-1.5 ml-1" style={{ color: "#e74c3c" }}>{promoError}</p>
+                <p className="text-[11px] font-ui mt-2" style={{ color: "#e74c3c" }}>{promoError}</p>
               )}
             </div>
 
             {/* Order Summary */}
-            <div className="rounded-xl p-4 sm:p-5"
-              style={{ background: "rgba(255,255,255,.5)", border: "1px solid rgba(0,0,0,.12)" }}>
+            <div className="rounded-2xl bg-white p-4 sm:p-5"
+              style={{ border: "1px solid rgba(0,0,0,.08)" }}>
               <div className="space-y-2.5">
                 <SummaryLine label="Subtotal" value={`Rp ${subtotal.toLocaleString("id-ID")}`} />
                 {promoApplied && (
