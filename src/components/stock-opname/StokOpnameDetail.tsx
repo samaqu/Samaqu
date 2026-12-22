@@ -712,19 +712,19 @@ export default function StokOpnameDetail({
       ) : null}
 
       {/* Progress */}
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 dark:border-slate-800 dark:bg-[#1a1d28]">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-[#1a1d28]">
         <div
-          className="grid h-16 w-16 shrink-0 place-items-center rounded-full"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
           style={{ background: `conic-gradient(#10b981 ${progress * 3.6}deg, #eef0f4 0deg)` }}
           role="img"
           aria-label={`${progress}% selesai`}
         >
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-sm font-black text-slate-900 dark:bg-[#1a1d28] dark:text-white">{progress}%</span>
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-[10px] font-black text-slate-900 dark:bg-[#1a1d28] dark:text-white">{progress}%</span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Sudah dihitung</p>
-          <p className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
-            {summary.dihitung}<span className="text-base font-bold text-slate-400"> / {summary.total} ukuran</span>
+          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Sudah dihitung</p>
+          <p className="text-base font-black tabular-nums text-slate-900 dark:text-white">
+            {summary.dihitung}<span className="text-xs font-bold text-slate-400"> / {summary.total} ukuran</span>
           </p>
         </div>
         <div className="flex gap-2 text-center">
@@ -733,8 +733,8 @@ export default function StokOpnameDetail({
             { label: "Selisih", value: summary.selisih, cls: "bg-red-50 text-red-600" },
             { label: "Belum", value: summary.total - summary.dihitung, cls: "bg-slate-100 text-slate-600" },
           ].map((s) => (
-            <div key={s.label} className={`min-w-[72px] rounded-xl px-3 py-2 ${s.cls}`}>
-              <p className="text-lg font-black leading-none tabular-nums">{s.value}</p>
+            <div key={s.label} className={`min-w-[56px] rounded-lg px-2 py-1 ${s.cls}`}>
+              <p className="text-sm font-black leading-none tabular-nums">{s.value}</p>
               <p className="mt-1 text-[11px] font-bold">{s.label}</p>
             </div>
           ))}
@@ -790,7 +790,7 @@ export default function StokOpnameDetail({
       <style>{`.opname-list input[type=number]::-webkit-outer-spin-button,
 .opname-list input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .opname-list input[type=number]{-moz-appearance:textfield}`}</style>
-      <div ref={listRef} className="opname-list space-y-3">
+      <div ref={listRef} className="opname-list space-y-1.5">
         {visibleRows.length === 0 ? (
           <p className="rounded-2xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-[#1a1d28]">
             Tidak ada produk yang cocok. Ganti pencarian atau pilih tab Semua.
@@ -815,14 +815,14 @@ export default function StokOpnameDetail({
             return (
               <section
                 key={row.key}
-                className={`rounded-2xl border bg-white p-4 dark:bg-[#1a1d28] ${rowDiffLines.length > 0 ? "border-red-200" : "border-gray-200 dark:border-slate-800"}`}
+                className={`rounded-xl border bg-white px-3 py-2 dark:bg-[#1a1d28] ${rowDiffLines.length > 0 ? "border-red-200" : "border-gray-200 dark:border-slate-800"}`}
               >
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <div className="min-w-[200px] flex-1">
-                    <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">{row.product_name}</h2>
-                    <p className="text-[12px] text-slate-500 dark:text-slate-400">{info}</p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <div className="min-w-[190px] flex-1 lg:w-[230px] lg:flex-none">
+                    <h2 className="text-[13px] font-bold text-slate-900 dark:text-white">{row.product_name}</h2>
+                    <p className="text-[11px] leading-tight text-slate-500 dark:text-slate-400">{info}</p>
                     {follower ? (
-                      <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                      <span className="mt-0.5 inline-block rounded-full bg-amber-50 px-1.5 text-[10px] font-bold text-amber-700">
                         Stok ikut {row.base_product_name}
                       </span>
                     ) : null}
@@ -838,9 +838,9 @@ export default function StokOpnameDetail({
                           cls: totals.diff ? "text-red-600" : totals.diff === 0 ? "text-emerald-600" : "text-slate-400",
                         },
                       ].map((s) => (
-                        <div key={s.label} className="min-w-[52px] text-center">
-                          <p className="text-[11px] font-semibold text-slate-400">{s.label}</p>
-                          <p className={`text-lg font-black tabular-nums ${s.cls}`}>{s.value}</p>
+                        <div key={s.label} className="order-2 min-w-[40px] text-center">
+                          <p className="text-[10px] font-semibold leading-tight text-slate-400">{s.label}</p>
+                          <p className={`text-sm font-black leading-tight tabular-nums ${s.cls}`}>{s.value}</p>
                         </div>
                       ))}
                       {!readOnly ? (
@@ -848,7 +848,7 @@ export default function StokOpnameDetail({
                           type="button"
                           onClick={() => samakanSistem(row)}
                           title="Isi kotak yang masih kosong dengan angka sistem"
-                          className="rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold text-emerald-700 hover:bg-emerald-100"
+                          className="order-2 rounded-lg bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
                         >
                           = Sama sistem
                         </button>
@@ -858,22 +858,21 @@ export default function StokOpnameDetail({
                     <button
                       type="button"
                       onClick={() => setOpened((prev) => ({ ...prev, [row.key]: true }))}
-                      className="rounded-xl border border-gray-200 px-3 py-2 text-[12px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                      className="ml-auto rounded-lg border border-gray-200 px-2 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
                     >
                       + Isi stok khusus
                     </button>
                   ) : null}
-                </div>
 
                 {expanded && fillable ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="order-last flex w-full flex-wrap gap-1.5 lg:order-1 lg:w-auto lg:flex-1">
                     {cells.filter((c) => !c.is_derived).map((line) => {
                       const state = lineStateOf(line);
                       const diff = diffOf(line);
                       return (
                         <div
                           key={line.id}
-                          className={`w-[92px] rounded-xl border p-2 text-center ${
+                          className={`w-[62px] rounded-lg border p-1 text-center ${
                             state === "cocok"
                               ? "border-emerald-200 bg-emerald-50"
                               : state === "kurang" || state === "lebih"
@@ -881,8 +880,8 @@ export default function StokOpnameDetail({
                                 : "border-gray-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
                           }`}
                         >
-                          <p className="text-sm font-black text-slate-900 dark:text-white">{line.size}</p>
-                          <p className="text-[11px] font-medium text-slate-500">
+                          <p className="text-[11px] font-black leading-tight text-slate-900 dark:text-white">{line.size}</p>
+                          <p className="text-[10px] font-medium leading-tight text-slate-500">
                             {line.is_series ? `khusus ${line.system_stock}` : `sistem ${line.system_stock}`}
                           </p>
                           <input
@@ -904,28 +903,27 @@ export default function StokOpnameDetail({
                             }}
                             disabled={readOnly}
                             aria-label={`Hitungan ${line.is_series ? "stok khusus " : ""}${row.product_name} ${row.series} ukuran ${line.size}`}
-                            className="mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white text-center text-base font-bold tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-blue-400 disabled:border-transparent disabled:bg-transparent dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+                            className="mt-0.5 h-8 w-full rounded-md border border-gray-300 bg-white text-center text-sm font-bold tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-blue-400 disabled:border-transparent disabled:bg-transparent dark:border-slate-600 dark:bg-slate-900 dark:text-white"
                           />
-                          <p className={`mt-1 h-4 text-[11px] font-bold ${diff ? "text-red-600" : "text-emerald-600"}`}>
-                            {diff === null ? "" : diff === 0 ? "Cocok" : diff > 0 ? `+${diff}` : diff}
-                          </p>
+                          {diff ? <p className="text-[10px] font-bold leading-tight text-red-600">{diff > 0 ? `+${diff}` : diff}</p> : null}
                           {line.is_series && line.shared_stock !== null && line.shared_stock !== undefined ? (
-                            <p className="text-[10px] text-slate-400">bersama {line.shared_stock}</p>
+                            <p className="text-[9px] leading-tight text-slate-400">bersama {line.shared_stock}</p>
                           ) : null}
                         </div>
                       );
                     })}
                   </div>
                 ) : null}
+                </div>
 
                 {rowDiffLines.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <select
                       value={rowReason}
                       onChange={(e) => setRowReason(row, e.target.value)}
                       disabled={readOnly}
                       aria-label={`Penyebab selisih ${row.product_name}`}
-                      className={`h-10 rounded-xl border bg-white px-3 text-[13px] font-semibold dark:bg-slate-900 ${rowReason ? "border-gray-300 text-slate-700 dark:text-slate-200" : "border-red-300 text-red-600"}`}
+                      className={`h-8 rounded-lg border bg-white px-2 text-[12px] font-semibold dark:bg-slate-900 ${rowReason ? "border-gray-300 text-slate-700 dark:text-slate-200" : "border-red-300 text-red-600"}`}
                     >
                       <option value="">Pilih penyebab selisih</option>
                       {OPNAME_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
@@ -946,7 +944,7 @@ export default function StokOpnameDetail({
                         disabled={readOnly}
                         placeholder="Catatan singkat"
                         aria-label="Catatan penyebab"
-                        className="h-10 min-w-[180px] flex-1 rounded-xl border border-gray-300 bg-white px-3 text-[13px] dark:border-slate-600 dark:bg-slate-900"
+                        className="h-8 min-w-[180px] flex-1 rounded-lg border border-gray-300 bg-white px-2 text-[12px] dark:border-slate-600 dark:bg-slate-900"
                       />
                     ) : null}
                   </div>
