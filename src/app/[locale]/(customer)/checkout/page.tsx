@@ -3,7 +3,7 @@
 import { realEmail } from "@/lib/customer-id";
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Truck, Loader2, RefreshCw, Check } from "lucide-react";
+import { Lock, Truck, Loader2, RefreshCw, Check, ChevronDown, Tag } from "lucide-react";
 import { getProductById as getStaticProductById, type Product } from "@/lib/katalog-data";
 import { getProductById as getDbProductById } from "@/lib/db";
 import { sumWeightGramsBySize, productWeightMapFromRows, variantWeightMapFromRows, variantWeightKey } from "@/lib/shipping-weight";
@@ -192,6 +192,7 @@ function CheckoutContent() {
   const [qty, setQty] = useState(qtyParam || 1);
   const [promoCode, setPromoCode] = useState("");
   const [promoError, setPromoError] = useState("");
+  const [promoOpen, setPromoOpen] = useState(false);
   const promoApplied = voucher.discount > 0;
   const discount = voucher.discount;
   const voucherCode = voucher.code;
@@ -1500,13 +1501,23 @@ function CheckoutContent() {
                 <button type="button" onClick={() => { removeVoucher(); setPromoCode(""); }} className="text-xs font-ui font-medium" style={{ color: "#8b6f42" }}>Ganti</button>
               </div>
             ) : (
-              <>
-                <div className="flex gap-2 mt-6 min-w-0">
-                  <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} className="checkout-input flex-1 min-w-0 w-full rounded-xl px-3.5 sm:px-4 py-3 text-base sm:text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" }} placeholder="Kode promo" />
-                  <button type="button" onClick={applyPromo} className="shrink-0 whitespace-nowrap rounded-xl px-4 sm:px-5 py-3 text-sm font-ui font-semibold" style={{ background: "#e8e2da", color: "var(--espresso)" }}>Terapkan</button>
-                </div>
-                {promoError && <p className="text-[11px] mt-1.5 font-ui" style={{ color: "#e74c3c" }}>{promoError}</p>}
-              </>
+              <div className="mt-6">
+                <button type="button" onClick={() => setPromoOpen((v) => !v)} aria-expanded={promoOpen || !!promoError}
+                  className="w-full flex items-center justify-between rounded-xl px-4 py-3 text-sm font-ui font-medium"
+                  style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)" }}>
+                  <span className="flex items-center gap-2"><Tag size={15} aria-hidden />Punya kode promo?</span>
+                  <ChevronDown size={16} aria-hidden className={`transition-transform duration-200 ${promoOpen || promoError ? "rotate-180" : ""}`} style={{ color: "var(--text-muted)" }} />
+                </button>
+                {(promoOpen || promoError) && (
+                  <>
+                    <div className="flex gap-2 mt-2.5 min-w-0">
+                      <input type="text" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); setPromoError(""); }} autoFocus className="checkout-input flex-1 min-w-0 w-full rounded-xl px-3.5 sm:px-4 py-3 text-base sm:text-sm font-ui" style={{ background: "white", border: "1px solid rgba(0,0,0,.14)", color: "var(--espresso)", outline: "none" }} placeholder="Masukkan kode" aria-label="Kode promo" />
+                      <button type="button" onClick={applyPromo} className="shrink-0 whitespace-nowrap rounded-xl px-4 sm:px-5 py-3 text-sm font-ui font-semibold" style={{ background: "#000", color: "#fff" }}>Terapkan</button>
+                    </div>
+                    {promoError && <p className="text-[11px] mt-1.5 font-ui" style={{ color: "#e74c3c" }}>{promoError}</p>}
+                  </>
+                )}
+              </div>
             )}
 
             {/* Totals */}
