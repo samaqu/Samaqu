@@ -141,7 +141,7 @@ export default function CustomerOrderDrawer({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <OrderDetailPanel
             order={panelOrder}
-            theme="mono"
+            theme="customer"
             latestTracking={latestTracking}
             trackingState="done"
           />

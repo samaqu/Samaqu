@@ -4,6 +4,7 @@
  * Isi detail pesanan bergaya panel admin — SATU komponen untuk tiga surface:
  *   theme="panel" → panel admin (aksen pink)
  *   theme="mono"  → dashboard ops & dashboard admin (aksen hitam/slate)
+ *   theme="customer" → akun customer (hitam/putih/krem, teks dari sudut pandang pembeli)
  *
  * Yang berbeda hanya warna aksen; susunan, data, dan ikonnya sama.
  */
@@ -45,6 +46,18 @@ const BANNER = {
   menunggu_stok: ["Pre-Order sedang disiapkan", ""],
 };
 
+// Teks banner untuk customer (sudut pandang pembeli); tahap lain memakai BANNER biasa.
+const BANNER_CUSTOMER = {
+  belum_bayar: ["Menunggu pembayaran", "Selesaikan pembayaran dalam 24 jam, kalau tidak pesanan dibatalkan otomatis."],
+  belum_dipacking: ["Pesananmu sedang disiapkan", "Tim kami sedang mengemas pesananmu sebelum diserahkan ke kurir."],
+  sudah_dipacking: ["Menunggu dijemput kurir", "Resi sudah dibuat, paket tinggal dijemput kurir J&T."],
+  dikirim: ["Pesananmu sedang dikirim", "Paket sedang diantar kurir ke alamatmu."],
+  selesai: ["Pesananmu sudah sampai", "Terima kasih sudah belanja di SAMAQU."],
+  menunggu_ongkir: ["Menunggu ongkir", "Ongkos kirim sedang kami hitung."],
+};
+
+const STAGE_LABEL_CUSTOMER = { belum_dipacking: "Disiapkan", sudah_dipacking: "Menunggu kurir" };
+
 const STEP_LEVEL = { belum_bayar: 0, menunggu_stok: 1, menunggu_ongkir: 0, belum_dipacking: 1, sudah_dipacking: 2, dikirim: 3, selesai: 4 };
 
 export default function OrderDetailPanel({
@@ -56,14 +69,16 @@ export default function OrderDetailPanel({
   onOpenTrack,
   serviceCode = "",
 }) {
-  const isMono = theme === "mono";
+  const isCustomer = theme === "customer";
+  const isMono = theme === "mono" || isCustomer;
   const stage = orderStage(order);
   const panelKey = STAGE_KEY[stage] || "batal";
   // Pre-Order: estimasi dan aturan batal tampil di banner; DP yang belum lunas tampil di ringkasan.
   const menungguStok = stage === "menunggu_stok";
   const banner = menungguStok
     ? [BANNER.menunggu_stok[0], `Estimasi ${normalizePreorderEstimate(order.preorder_estimate)} sejak pembayaran diterima. Pre-Order tidak bisa dibatalkan.`]
-    : BANNER[stage] || ["Pesanan", ""];
+    : (isCustomer && BANNER_CUSTOMER[stage]) || BANNER[stage] || ["Pesanan", ""];
+  const stageLabel = (isCustomer && STAGE_LABEL_CUSTOMER[stage]) || ORDER_STAGE_LABEL[stage];
   const sisaDp = stage !== "belum_bayar" && isPreorderDpPending(order) ? preorderBalanceDue(order) : 0;
   const stepLevel = STEP_LEVEL[stage] ?? 0;
   const awb = order.awb_no || "";
@@ -94,14 +109,14 @@ export default function OrderDetailPanel({
     : "";
 
   return (
-    <div className={`panel-tx${isMono ? " panel-mono" : ""}`}>
+    <div className={`panel-tx${isMono ? " panel-mono" : ""}${isCustomer ? " panel-customer" : ""}`}>
       <div className={`ban b-${panelKey}`}>
         <div className="bt">
           <div>
             <b>{banner[0]}</b>
             <p>{stage === "dibatalkan" ? order.notes || banner[1] : banner[1]}</p>
           </div>
-          <span className={`bd s-${panelKey}`}>{menungguStok ? "Pre-Order" : order.is_preorder ? `${ORDER_STAGE_LABEL[stage]} · Pre-Order` : ORDER_STAGE_LABEL[stage]}</span>
+          <span className={`bd s-${panelKey}`}>{menungguStok ? "Pre-Order" : order.is_preorder ? `${stageLabel} · Pre-Order` : stageLabel}</span>
         </div>
         {stage !== "dibatalkan" ? (
           <div className="stp">
@@ -236,7 +251,7 @@ export default function OrderDetailPanel({
                   ) : null}
                 </small>
               ) : null}
-              {item.customer_price && item.minimum_price ? (
+              {!isCustomer && item.customer_price && item.minimum_price ? (
                 <small style={{ color: minAccent, fontWeight: 600 }}>
                   Min: Rp {formatRupiah(item.minimum_price)} · Dipilih: Rp {formatRupiah(item.customer_price)}
                 </small>
@@ -286,7 +301,7 @@ export default function OrderDetailPanel({
         </div>
       </div>
 
-      {order.notes ? <div className="note">Catatan pembeli: {order.notes}</div> : null}
+      {order.notes ? <div className="note">{isCustomer ? "Catatanmu" : "Catatan pembeli"}: {order.notes}</div> : null}
 
       <div className="sec2">
         <div className="kv">

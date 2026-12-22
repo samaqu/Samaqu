@@ -1,0 +1,54 @@
+/* Detail pesanan customer: hitam, putih, krem. Hanya aktif di .panel-customer,
+ * jadi dashboard admin/ops (.panel-mono) tidak berubah. Ditimpa di atas panel-mono.css. */
+
+.panel-tx.panel-customer { color: #111; --pc-line: #ece5d6; --pc-cream: #f7f2e8; --pc-mute: #8a8372; }
+
+/* Banner status */
+.panel-tx.panel-customer .ban { background: var(--pc-cream); color: #111; border: 1px solid var(--pc-line); border-radius: 20px; padding: 20px; gap: 20px; margin-bottom: 4px; }
+.panel-tx.panel-customer .ban b { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.panel-tx.panel-customer .ban p { color: #5c5648; font-size: 13px; line-height: 1.5; }
+.panel-tx.panel-customer .ban .bd { background: #fff; border: 1px solid var(--pc-line); color: #111; }
+.panel-tx.panel-customer .b-batal { background: #f4f2ee; color: #6b665a; }
+.panel-tx.panel-customer .b-batal b { color: #6b665a; }
+
+/* Progres: batang hitam untuk tahap lewat, tahap terakhir yang tercapai ditebalkan */
+.panel-tx.panel-customer .stp { gap: 8px; }
+.panel-tx.panel-customer .stp i { height: 4px; background: #ddd4c1; }
+.panel-tx.panel-customer .stp .d i { background: #111; }
+.panel-tx.panel-customer .stp span { color: var(--pc-mute); font-weight: 600; }
+.panel-tx.panel-customer .stp .d span { color: #111; }
+.panel-tx.panel-customer .stp .d:has(+ div:not(.d)) span,
+.panel-tx.panel-customer .stp .d:last-child span { font-weight: 800; }
+
+/* Lencana status: netral, tanpa ungu/pink/biru */
+.panel-tx.panel-customer .bd { font-size: 11px; }
+.panel-tx.panel-customer .s-bayar,
+.panel-tx.panel-customer .s-packing,
+.panel-tx.panel-customer .s-siap { background: #efe8d6; color: #4a4435; }
+.panel-tx.panel-customer .s-kirim,
+.panel-tx.panel-customer .s-selesai { background: #111; color: #fff; }
+.panel-tx.panel-customer .s-batal { background: #f1e3e0; color: #9b3b2e; }
+.panel-tx.panel-customer .ban .bd.s-kirim,
+.panel-tx.panel-customer .ban .bd.s-selesai { background: #111; color: #fff; border-color: #111; }
+
+/* Bagian-bagian */
+.panel-tx.panel-customer .sec2 { border-bottom: 1px solid var(--pc-line); padding: 20px 0; }
+.panel-tx.panel-customer .sh svg { color: #111; }
+.panel-tx.panel-customer .sh b { font-size: 14.5px; font-weight: 800; }
+.panel-tx.panel-customer .kv span { color: var(--pc-mute); }
+.panel-tx.panel-customer .kv b { color: #111; }
+.panel-tx.panel-customer .adr { color: #5c5648; }
+.panel-tx.panel-customer .adr b { color: #111; }
+.panel-tx.panel-customer .adr span { color: var(--pc-mute); }
+
+/* Produk */
+.panel-tx.panel-customer .it .th { background: var(--pc-cream); border: 1px solid var(--pc-line); border-radius: 12px; }
+.panel-tx.panel-customer .it small { color: var(--pc-mute); }
+.panel-tx.panel-customer .rw { color: #5c5648; }
+.panel-tx.panel-customer .rw.t { border-top: 1px solid var(--pc-line); color: #111; }
+.panel-tx.panel-customer .note { background: var(--pc-cream); border: 1px solid var(--pc-line); color: #4a4435; border-radius: 14px; }
+
+@media (max-width: 520px) {
+  .panel-tx.panel-customer .ban { padding: 16px; border-radius: 18px; }
+  .panel-tx.panel-customer .ban b { font-size: 16px; }
+}

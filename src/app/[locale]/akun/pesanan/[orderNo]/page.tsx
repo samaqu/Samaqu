@@ -16,6 +16,7 @@ import { PayNowButton } from "@/components/akun/PayNowButton";
 import { useResolvedPaymentMethod } from "@/lib/use-payment-methods";
 import "@/app/(internal)/panel-admin/panel-transaksi.css";
 import "@/app/(internal)/panel-admin/panel-mono.css";
+import "@/app/(internal)/panel-admin/panel-customer.css";
 
 /**
  * Detail pesanan customer — layout sama dengan detail di dashboard admin:
@@ -147,7 +148,7 @@ export default function DetailPesananPage() {
           <div className="px-5 py-4">
             <OrderDetailPanel
               order={panelOrder}
-              theme="mono"
+              theme="customer"
               latestTracking={latestTracking}
               trackingState="done"
             />
