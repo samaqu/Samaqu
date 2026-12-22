@@ -15,6 +15,8 @@ import { trackInitiateCheckout, sendCAPIEvent, getMetaBrowserIds } from "@/lib/m
 import { metaCatalogItemId } from "@/lib/meta-catalog";
 import { trackCheckout } from "@/lib/checkout-track";
 import { isPaketItem, isPaketSize, showItemColor, variantName } from "@/lib/item-label";
+import { PreorderBadge } from "@/components/PreorderNotice";
+import { WEB_PO_ESTIMATE, formatReadyDate, webPreorderReadyDate } from "@/lib/preorder-web";
 import { PaymentIcon } from "@/lib/payment-icons";
 import { fetchActivePaymentMethods, isOnlinePaymentMethod, normalizeMethodType, paymentMethodLabel, type PaymentMethodRow } from "@/lib/payment-methods";
 import { startOnlinePayment } from "@/lib/mayar-client";
@@ -186,6 +188,12 @@ function CheckoutContent() {
   const product = dbProduct || staticProduct;
   const { items, clearCart, voucher, applyVoucher, removeVoucher } = useCart();
   const isCartMode = !productId && items.length > 0;
+  // Pre-Order web: baris yang ditandai PO di keranjang. Syaratnya dicek ulang server; di sini hanya
+  // menampilkan penjelasan + persetujuan wajib, dan menyembunyikan COD (PO wajib lunas di muka).
+  const poItems = isCartMode ? items.filter((item) => item.preorder === true) : [];
+  const hasPreorder = poItems.length > 0;
+  const hasReadyWithPreorder = hasPreorder && items.some((item) => item.preorder !== true);
+  const [poConsent, setPoConsent] = useState(false);
 
   console.log("[CHECKOUT] 🚀 Page loaded:", { productId, isCartMode, itemsCount: items.length, colorParam, sizeParam, qtyParam });
 
@@ -286,6 +294,9 @@ function CheckoutContent() {
     router.push(`/${localePath}/akun/login?redirect=${encodeURIComponent("/checkout" + window.location.search)}`);
   }
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRow[]>([]);
+  const visiblePaymentMethods = hasPreorder
+    ? paymentMethods.filter((m) => normalizeMethodType(m.method_type) !== "cod")
+    : paymentMethods;
 
   // ── Shipping state ──
   const [berat, setBerat] = useState(800);
@@ -759,7 +770,8 @@ function CheckoutContent() {
     if (!selectedAddr && !kecamatanName.trim()) e.kecamatan = "Kecamatan wajib diisi";
     if (kodepos && !/^\d{5}$/.test(kodepos)) e.kodepos = "Kode pos harus 5 digit";
     if (!selectedShipping) e.shipping = "Pilih metode pengiriman";
-    if (!payment || !paymentMethods.some((m) => m.id === payment)) e.payment = "Pilih metode pembayaran";
+    if (hasPreorder && !poConsent) e.poConsent = "Centang persetujuan Pre-Order dulu.";
+    if (!payment || !visiblePaymentMethods.some((m) => m.id === payment)) e.payment = "Pilih metode pembayaran";
     if (!isCartMode && !product) e.submit = "Keranjang Anda kosong. Pilih produk terlebih dahulu.";
 
     if (Object.keys(e).length > 0) {
@@ -801,6 +813,8 @@ function CheckoutContent() {
           weight: berat,
         },
         paymentMethod: payment,
+        // Pre-Order: persetujuan "tidak bisa dibatalkan"; server menolak PO tanpa ini.
+        preorderConsent: hasPreorder ? poConsent : undefined,
         // Hanya pilihannya; baris, harga, stok, dan berat cover ditentukan server.
         addonCover: coverDipakai ? coverPilih : null,
         addonQty: coverDipakai ? coverJumlah : 1,
@@ -826,6 +840,7 @@ function CheckoutContent() {
               customer_price: item.customer_price || null,
               minimum_price: item.minimum_price || null,
               create_your_price_enabled: item.create_your_price_enabled || false,
+              preorder: item.preorder === true ? true : undefined,
             }))
           : [{
               productId: product!.id,
@@ -1263,7 +1278,7 @@ function CheckoutContent() {
                 <p className="text-xs font-ui" style={{ color: "var(--text-muted)" }}>
                   Metode pembayaran belum tersedia. Hubungi admin.
                 </p>
-              ) : paymentMethods.map((pm) => {
+              ) : visiblePaymentMethods.map((pm) => {
                 const type = normalizeMethodType(pm.method_type);
                 const active = payment === pm.id;
                 const note = (type === "bank" || type === "ewallet") && pm.account_name ? `a.n. ${pm.account_name}` : null;
@@ -1288,6 +1303,40 @@ function CheckoutContent() {
             </div>
           </section>
           {errors.payment && <p className="text-[11px] font-ui" style={{ color: "#e74c3c" }}>{errors.payment}</p>}
+
+          {/* Pre-Order: penjelasan + persetujuan wajib (tidak bisa dibatalkan, bayar lunas di muka). */}
+          {hasPreorder && (
+            <section data-field="poConsent" className="rounded-2xl p-5 sm:p-7 bg-white" style={{ ...CARD_STYLE, border: errors.poConsent ? "1.5px solid #e74c3c" : undefined }}>
+              <div className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm" style={{ background: "#111", color: "#fff" }}><Check size={15} strokeWidth={3} aria-hidden /></span>
+                <h2 className="text-[17px] sm:text-lg font-ui font-semibold tracking-tight" style={{ color: "var(--espresso)" }}>Konfirmasi Pre-Order</h2>
+              </div>
+              <ul className="mt-4 space-y-2 text-[13.5px] font-ui leading-snug" style={{ color: "var(--text-secondary)" }}>
+                {poItems.map((item) => (
+                  <li key={`${item.id}-${item.size}`} className="flex justify-between gap-3">
+                    <span className="min-w-0">{item.name} · Ukuran {item.size}</span>
+                    <span className="shrink-0" style={{ color: "var(--espresso)" }}>×{item.qty}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 rounded-xl px-4 py-3 text-[13px] font-ui leading-relaxed" style={{ background: "#f7f5f0", color: "var(--text-secondary)" }}>
+                Perkiraan siap sekitar <b style={{ color: "var(--espresso)" }}>{formatReadyDate(webPreorderReadyDate())}</b> ({WEB_PO_ESTIMATE} sejak pembayaranmu diterima).
+                {hasReadyWithPreorder ? " Barang ready di pesanan ini ikut dikirim bareng saat Pre-Order siap." : ""}
+              </div>
+              <label className="mt-4 flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={poConsent}
+                  onChange={(e) => { setPoConsent(e.target.checked); setErrors((p) => ({ ...p, poConsent: "" })); }}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-black"
+                />
+                <span className="text-[13.5px] font-ui leading-snug" style={{ color: "var(--espresso)" }}>
+                  Saya paham Pre-Order dibuat setelah pembayaran, estimasi {WEB_PO_ESTIMATE}, harus dibayar lunas, dan <b>tidak bisa dibatalkan</b>.
+                </span>
+              </label>
+              {errors.poConsent && <p className="mt-2 text-[12px] font-ui" style={{ color: "#e74c3c" }}>{errors.poConsent}</p>}
+            </section>
+          )}
 
           {/* Submit error */}
           {errors.submit && (
@@ -1317,6 +1366,7 @@ function CheckoutContent() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-base sm:text-[17px] font-ui font-semibold leading-snug" style={{ color: "var(--espresso)" }}>{item.name}</p>
+                      {item.preorder ? <PreorderBadge className="mt-1.5" /> : null}
                       {item.model && <p className="inline-block mt-1.5 rounded-full px-2.5 py-0.5 text-xs font-ui font-medium" style={{ background: "rgba(0,0,0,.07)", color: "var(--espresso)" }}>Model: {item.model}</p>}
                       <p className="text-[13px] sm:text-sm font-ui mt-1.5 leading-snug" style={{ color: "var(--text-muted)" }}>
                         {[item.kain ? `Kain ${item.kain}` : null, item.series, showItemColor(item) ? (isPaketItem(item) ? item.color : `Warna: ${item.color}`) : null, isPaketItem(item) ? null : `Ukuran: ${item.size}`, `×${item.qty}`].filter(Boolean).join(' · ')}

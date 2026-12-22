@@ -1,5 +1,7 @@
 "use client";
 
+import { PreorderBadge } from "@/components/PreorderNotice";
+import { WEB_PO_ESTIMATE, formatReadyDate, webPreorderReadyDate } from "@/lib/preorder-web";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -26,7 +28,8 @@ interface OrderData {
   shipping_method: string;
   payment_method: string;
   created_at: string;
-  order_items: { product_id?: string | null; product_name: string; color: string; size: string; series?: string | null; quantity: number; price: number }[];
+  is_preorder?: boolean | null;
+  order_items: { is_preorder_item?: boolean | null; product_id?: string | null; product_name: string; color: string; size: string; series?: string | null; quantity: number; price: number }[];
 }
 
 function CheckoutSuccessContent() {
@@ -71,7 +74,7 @@ function CheckoutSuccessContent() {
             .catch(() => ({ data: null }))
         : supabase
             .from("orders")
-            .select("*, order_items(product_id, product_name, color, size, series, quantity, price)")
+            .select("*, order_items(product_id, product_name, color, size, series, quantity, price, is_preorder_item)")
             .eq("order_number", orderId)
             .single();
       const [orderRes, paymentRes, settingsRes] = await Promise.all([
@@ -249,6 +252,18 @@ function CheckoutSuccessContent() {
             </div>
           </div>
 
+          {/* Pre-Order: penjelasan singkat + perkiraan siap */}
+          {order.is_preorder ? (
+            <div className="mb-4 rounded-2xl px-4 py-3.5 text-[13px] font-ui leading-relaxed" style={{ background: "#f7f5f0", border: "1px solid rgba(0,0,0,.08)", color: "var(--text-secondary)" }} data-testid="preorder-success-note">
+              <p className="font-semibold" style={{ color: "var(--espresso)" }}>
+                Pesanan Pre-Order · perkiraan siap sekitar {formatReadyDate(webPreorderReadyDate(new Date(order.created_at)))}
+              </p>
+              <p className="mt-1">
+                Dibuat setelah pembayaranmu diterima (estimasi {WEB_PO_ESTIMATE}). Barang ready di pesanan yang sama ikut dikirim bareng saat Pre-Order siap. Pre-Order tidak bisa dibatalkan.
+              </p>
+            </div>
+          ) : null}
+
           {/* Product items */}
           {order.order_items?.map((item, i) => (
             <div key={i} className="flex items-center gap-3 py-4" style={{ borderTop: "1px solid rgba(0,0,0,.06)" }}>
@@ -256,7 +271,7 @@ function CheckoutSuccessContent() {
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="#8b6f42" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium font-ui truncate" style={{ color: "var(--espresso)" }}>{item.product_name}</p>
+                <p className="text-sm font-medium font-ui truncate" style={{ color: "var(--espresso)" }}>{item.product_name}{item.is_preorder_item ? <PreorderBadge className="ml-2 align-middle" /> : null}</p>
                 <p className="text-xs font-ui" style={{ color: "var(--text-muted)" }}>{isPaketItem(item) ? `${item.quantity} item · ${item.product_name}${itemNameSuffix(item)}` : `${item.quantity} item · ${item.color} / ${item.size}`}</p>
               </div>
               <p className="text-sm font-medium font-ui shrink-0" style={{ color: "var(--espresso)" }}>Rp {(item.price * item.quantity).toLocaleString("id-ID")}</p>

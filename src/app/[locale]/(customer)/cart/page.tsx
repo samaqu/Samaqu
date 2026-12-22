@@ -7,6 +7,7 @@ import { ArrowLeft, Minus, Plus, Trash2, Tag, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import PublicPhoto from "@/components/PublicPhoto";
 import { isPaketItem, showItemColor } from "@/lib/item-label";
+import { PreorderBadge, PreorderCartNote } from "@/components/PreorderNotice";
 
 export default function CartPage() {
   const router = useRouter();
@@ -110,6 +111,7 @@ export default function CartPage() {
                             <Trash2 size={16} />
                           </button>
                         </div>
+                        {item.preorder ? <PreorderBadge className="mt-1.5" /> : null}
                         {item.model && <p className="text-[12px] font-ui mt-1" style={{ color: "var(--stone)" }}>Model: {item.model}</p>}
                         <div className="flex items-center gap-1.5 mt-0.5">
                           {item.kain && (
@@ -180,6 +182,10 @@ dihapus); ditampilkan aman kalau ada, tidak dipakai lagi di alur beli. */}
                 ))}
               </AnimatePresence>
             </div>
+
+            {items.some((i) => i.preorder) ? (
+              <PreorderCartNote className="mb-5" mixed={items.some((i) => !i.preorder)} />
+            ) : null}
 
             {/* Promo Code */}
             <div className="p-4 rounded-xl mb-5"

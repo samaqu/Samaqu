@@ -78,6 +78,9 @@ export type CancelOrderResult =
  */
 const hasStockReservation = (order: CancelableOrder) => order.stock_reserved === true;
 
+/** Awal teks alasan batal otomatis cron untuk pesanan belum dibayar 24 jam (lihat api/cron/auto-cancel). */
+export const UNPAID_AUTO_CANCEL_REMARK_PREFIX = "Dibatalkan otomatis (belum dibayar";
+
 export async function cancelOrderCompletely(
   order: CancelableOrder,
   remark: string
@@ -117,7 +120,10 @@ export async function cancelOrderCompletely(
       if (order.preorder_ready_at === undefined) preorderReadyAt = null;
     }
   }
-  if (isPreorderOrder && !isPreorderCancelRemark(remark)) {
+  // Pengecualian: cron auto-cancel hanya memproses pesanan yang BELUM DIBAYAR 24 jam, jadi PO web yang
+  // tidak pernah dibayar boleh batal otomatis tanpa alasan dari admin (tidak ada uang customer di sana).
+  const isUnpaidAutoCancel = String(remark ?? "").startsWith(UNPAID_AUTO_CANCEL_REMARK_PREFIX);
+  if (isPreorderOrder && !isPreorderCancelRemark(remark) && !isUnpaidAutoCancel) {
     return { success: false, stage: "status", message: PREORDER_CANCEL_NEEDS_REASON_MESSAGE };
   }
 

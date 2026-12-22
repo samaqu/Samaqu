@@ -37,6 +37,12 @@ import { validateVoucherServer } from "@/lib/voucher-server";
 import { verifyJntShipping } from "@/lib/shipping-verify";
 import { hitungPromoUntukPesanan } from "@/lib/promo/ongkir-promo-server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { effectiveStockMap } from "@/lib/preorder-server";
+import {
+  WEB_PO_ESTIMATE,
+  validateWebPreorderLines,
+  webPreorderDeadline,
+} from "@/lib/preorder-web";
 
 /**
  * Semua baca/tulis pesanan di route ini memakai service role (server-side), supaya policy RLS
@@ -158,7 +164,7 @@ export async function POST(request: NextRequest) {
     const { data: productRows, error: productsError } = requestedProductIds.length
       ? await supabase
           .from("products")
-          .select("id, price, create_your_price_enabled, minimum_price, series, category")
+          .select("id, name, price, create_your_price_enabled, minimum_price, series, category")
           .in("id", requestedProductIds)
       : { data: [], error: null };
     if (productsError) {
@@ -179,7 +185,7 @@ export async function POST(request: NextRequest) {
       (overrideRows || []).map((r: any) => [`${r.product_id}|${r.color}|${r.size}`, Math.round(Number(r.price_override) || 0)]),
     );
 
-    const validatedItems: Array<{ productId: string; name: string; image?: string; color?: string; size?: string; series?: string; kain?: string; quantity: number; price: number; customer_price: number | null; minimum_price: number | null; create_your_price_enabled: boolean }> = [];
+    const validatedItems: Array<{ preorder?: boolean; productId: string; name: string; image?: string; color?: string; size?: string; series?: string; kain?: string; quantity: number; price: number; customer_price: number | null; minimum_price: number | null; create_your_price_enabled: boolean }> = [];
 
     for (const item of items) {
       const product = productsById.get(String(item.productId || "").trim());
@@ -236,6 +242,33 @@ export async function POST(request: NextRequest) {
           minimum_price: null,
           create_your_price_enabled: false,
         });
+      }
+    }
+
+    // ── Pre-Order (PO) dari checkout website ──
+    // Browser hanya menandai baris (`preorder: true`) dan mengirim persetujuan; semua syaratnya dicek ULANG di
+    // sini dari database: produk thobe 4 warna PO, stok EFEKTIF ukuran itu tepat 0 (stok induk + stok khusus
+    // series), bukan COD, dan persetujuan dicentang. Baris PO tidak memotong stok; baris ready tetap lewat
+    // jalur potong stok biasa di bawah. Pesanan tanpa baris PO tidak melewati blok ini sama sekali.
+    const poLines = validatedItems.filter((item) => item.preorder === true);
+    const hasPreorder = poLines.length > 0;
+    if (hasPreorder) {
+      let poStock: Map<string, number>;
+      try {
+        poStock = await effectiveStockMap(supabase, poLines.map((item) => item.productId));
+      } catch (e) {
+        console.error("[ORDERS] Gagal membaca stok efektif untuk Pre-Order:", e);
+        return NextResponse.json({ error: "Gagal memvalidasi Pre-Order. Silakan coba lagi." }, { status: 500 });
+      }
+      const poCheck = validateWebPreorderLines({
+        lines: poLines,
+        consent: body.preorderConsent,
+        paymentType,
+        stock: poStock,
+        productOf: (id) => productsById.get(id) as { name?: string; category?: string } | undefined,
+      });
+      if (!poCheck.ok) {
+        return NextResponse.json({ error: poCheck.error, code: poCheck.code }, { status: poCheck.status });
       }
     }
 
@@ -447,6 +480,10 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      // Baris Pre-Order tidak memotong stok (barangnya belum ada); stok baru dipotong saat admin
+      // menandai "Stok sudah ready" (menu Pre-Order). Varian sudah divalidasi di blok PO di atas.
+      if (item.preorder === true) continue;
+
       const { data: stockOk, error: stockError } = await supabase.rpc("samaqu_decrement_stock", {
         p_product_id: item.productId,
         p_color: item.color,
@@ -551,7 +588,12 @@ export async function POST(request: NextRequest) {
         total,
         status: "pending",
         // Stok sudah dipotong di atas → pembatalan wajib mengembalikannya (lihat src/lib/cancel-order.ts).
-        stock_reserved: true,
+        // Pesanan dengan baris PO: hanya true kalau ada baris READY yang benar-benar dipotong.
+        stock_reserved: hasPreorder ? decremented.length > 0 : true,
+        // Pre-Order web: penanda + estimasi customer (21 hari) + target produksi internal (14 hari).
+        ...(hasPreorder
+          ? { is_preorder: true, preorder_estimate: WEB_PO_ESTIMATE, preorder_deadline: webPreorderDeadline() }
+          : {}),
         weight: weightGrams || null,
         // Atribusi affiliate (nullable — pesanan tanpa referral tetap normal).
         affiliate_id: referral?.affiliateId ?? null,
@@ -601,6 +643,8 @@ export async function POST(request: NextRequest) {
       price: item.price,
       customer_price: item.customer_price,
       minimum_price: item.minimum_price,
+      // Hanya pesanan dengan baris PO yang menulis penanda per baris; pesanan reguler tetap seperti dulu.
+      ...(hasPreorder ? { is_preorder_item: item.preorder === true } : {}),
     }));
 
     const { error: itemsError } = await supabase.from("order_items").insert(orderItems);
@@ -689,7 +733,7 @@ export async function POST(request: NextRequest) {
         total,
         items: validatedItems.map((item) => ({
           // Format sama dengan notifikasi WA: nama · series · warna · kain · size.
-          label: formatProductLabel(item),
+          label: formatProductLabel(item) + (item.preorder === true ? " (Pre-Order)" : ""),
           quantity: item.quantity || 1,
         })),
       });
@@ -705,7 +749,7 @@ export async function POST(request: NextRequest) {
           customerName: customer.name,
           customerWhatsapp: customer.whatsapp,
           items: validatedItems.map((item) => ({
-            name: item.name,
+            name: item.preorder === true ? `${item.name} (Pre-Order)` : item.name,
             series: item.series || null,
             kain: item.kain || null,
             color: item.color,
@@ -725,7 +769,7 @@ export async function POST(request: NextRequest) {
         total,
         paymentType: paymentInstruction?.label || paymentType,
         items: validatedItems.map((item) => ({
-          name: item.name,
+          name: item.preorder === true ? `${item.name} (Pre-Order)` : item.name,
           series: item.series || null,
           kain: item.kain || null,
           color: item.color,

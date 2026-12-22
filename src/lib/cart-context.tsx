@@ -20,6 +20,8 @@ export interface CartItem {
   customer_price?: number;   // harga pilihan customer (CYP only)
   minimum_price?: number;    // harga minimum untuk validasi (CYP only)
   create_your_price_enabled?: boolean; // apakah produk ini pakai CYP
+  /** Pre-Order web: ukuran ini kosong dan dipesan sebagai PO (syaratnya dicek ulang di server). */
+  preorder?: boolean;
 }
 
 interface VoucherState {
@@ -44,7 +46,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
     case "ADD": {
       const existing = state.items.findIndex(
-        (i) => i.id === action.item.id && i.color === action.item.color && i.size === action.item.size && (i.series ?? "") === (action.item.series ?? "")
+        (i) => i.id === action.item.id && i.color === action.item.color && i.size === action.item.size && (i.series ?? "") === (action.item.series ?? "") && Boolean(i.preorder) === Boolean(action.item.preorder)
       );
       if (existing >= 0) {
         const items = [...state.items];

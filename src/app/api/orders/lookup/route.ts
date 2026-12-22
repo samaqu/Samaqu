@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await getSupabaseAdmin()
     .from("orders")
-    .select("*, order_items(product_id, product_name, color, size, series, quantity, price)")
+    .select("*, order_items(product_id, product_name, color, size, series, quantity, price, is_preorder_item)")
     .eq("order_number", orderNumber)
     .maybeSingle();
 

@@ -48,7 +48,8 @@ async function waitingOrders(): Promise<ReminderOrder[]> {
     .eq("is_preorder", true)
     .is("preorder_ready_at", null)
     .not("preorder_deadline", "is", null)
-    .in("status", ["pending", "diproses"]);
+    // Hanya yang sudah dibayar: PO web yang belum dibayar (pending) belum perlu masuk jadwal produksi.
+    .eq("status", "diproses");
   if (error) throw new Error(error.message);
   return ((data || []) as any[]).filter(isPreorderWaiting).map((o) => ({
     ...o,

@@ -5,6 +5,7 @@ import { m as motion, AnimatePresence } from "framer-motion";
 import { X, Minus, Plus, Trash2, Tag, ShoppingBag, ShoppingCart, ChevronDown } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { isPaketItem, showItemColor } from "@/lib/item-label";
+import { PreorderBadge, PreorderCartNote } from "@/components/PreorderNotice";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
 import { useSafeLocale } from "@/lib/safe-i18n";
@@ -159,6 +160,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                               {detail && (
                                 <p className="mt-1 text-[12px] font-ui leading-snug" style={{ color: "var(--stone)" }}>{detail}</p>
                               )}
+                              {item.preorder ? <PreorderBadge className="mt-1.5 self-start" /> : null}
                               {/* Catatan per item (hanya keranjang lama) — ditampilkan aman kalau ada. */}
                               {item.notes && (
                                 <p className="mt-0.5 text-[11px] font-ui" style={{ color: "var(--stone)" }}>Catatan: {item.notes}</p>
@@ -196,6 +198,10 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                       })}
                     </AnimatePresence>
                   </div>
+
+                  {items.some((i) => i.preorder) ? (
+                    <PreorderCartNote className="mt-3" mixed={items.some((i) => !i.preorder)} />
+                  ) : null}
 
                   {/* Kode promo: ringkas, terbuka kalau diketuk */}
                   <div className="mt-3 rounded-2xl bg-white px-4 py-3" style={{ border: "1px solid rgba(0,0,0,.08)" }}>

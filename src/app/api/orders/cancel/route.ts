@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     const { data: order } = await supabaseAdmin
       .from("orders")
-      .select("id, order_number, status, awb_no, jnt_order_id, customer_id, stock_reserved, promo_bonus_given, customer_name, customer_whatsapp")
+      .select("id, order_number, status, awb_no, jnt_order_id, customer_id, stock_reserved, promo_bonus_given, customer_name, customer_whatsapp, is_preorder")
       .eq("order_number", orderNumber)
       .maybeSingle();
 
@@ -53,6 +53,15 @@ export async function POST(request: NextRequest) {
 
     if (order.status === "dibatalkan") {
       return NextResponse.json({ error: "Pesanan ini sudah dibatalkan" }, { status: 400 });
+    }
+
+    // Pre-Order tidak bisa dibatalkan customer (disetujui saat checkout). Yang belum dibayar batal otomatis
+    // oleh sistem setelah 24 jam.
+    if (order.is_preorder === true) {
+      return NextResponse.json(
+        { error: "Pre-Order tidak bisa dibatalkan. Kalau belum dibayar, pesanan batal otomatis dalam 24 jam. Hubungi admin kalau ada kendala." },
+        { status: 400 }
+      );
     }
 
     if (!CANCELLABLE_STATUS.includes(order.status)) {

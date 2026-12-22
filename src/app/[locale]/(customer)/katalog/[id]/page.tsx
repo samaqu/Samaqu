@@ -24,6 +24,8 @@ import { supabase } from "@/lib/supabase";
 import { useWishlist } from "@/lib/use-wishlist";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { PAKET_SIZE, isPaketKategori, variantName as paketName, variantTitleSuffix } from "@/lib/item-label";
+import { WEB_PO_MAX_QTY, formatReadyDate, isWebPreorderProduct, webPreorderReadyDate } from "@/lib/preorder-web";
+import PreorderNotice from "@/components/PreorderNotice";
 import { metaCatalogItemId, metaCatalogItemIds } from "@/lib/meta-catalog";
 import { trackViewContent, trackAddToCart, trackWhatsAppClick, sendCAPIEvent } from "@/lib/meta-pixel";
 
@@ -536,8 +538,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const currentPrice = variantPrice ?? (pendekActive && lenganPendek ? lenganPendek.price : product?.price) ?? 0;
   // Stok varian yang sedang dipilih (color + size). null = varian tidak dikelola stoknya
   // Varian pensiun (is_sellable = false) diperlakukan tidak tersedia.
-  const isOutOfStock = stock === 0 || variantRetired;
-  const stockExceeded = stock !== null && qty > stock;
+  // Pre-Order web: thobe 4 warna, ukuran yang stok efektifnya 0. Syarat yang sama dicek ULANG di server (/api/orders).
+  const isPreorder = !variantRetired && stock === 0 && isWebPreorderProduct({ category: product?.category, name: product?.name });
+  const isOutOfStock = (stock === 0 && !isPreorder) || variantRetired;
+  const stockExceeded = isPreorder ? qty > WEB_PO_MAX_QTY : stock !== null && qty > stock;
+  const preorderReadyText = isPreorder ? formatReadyDate(webPreorderReadyDate()) : "";
   const isCYP = product?.create_your_price_enabled ?? false;
   const minimumPrice = product?.minimum_price ?? currentPrice;
   const recommendedPrice = product?.recommended_price ?? null;
@@ -633,6 +638,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       customer_price: isCYP ? finalCYPPrice : undefined,
       minimum_price: isCYP ? minimumPrice : undefined,
       create_your_price_enabled: isCYP || undefined,
+      preorder: isPreorder || undefined,
     });
     // Tautan "Lihat" + posisi di atas bar aksi hanya untuk mobile; desktop sudah punya
     // ikon keranjang di navbar, jadi toast-nya tidak diubah.
@@ -673,7 +679,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     // Cover & Hanger: tidak ada ukuran pakaian — paketnya sudah disebut di nama varian.
     const ukuranPart = isPaket ? "" : ` - Ukuran ${selectedSize}`;
     const modelPart = pendekActive ? ` - ${LENGAN_PENDEK}` : "";
-    const msg = `Halo, saya mau pesan produk:\n${product.name}${variantParts ? " - " + variantParts : ""}${modelPart}${ukuranPart}\nHarga: Rp ${effectivePrice.toLocaleString("id-ID")}\nJumlah: ${qty}`;
+    const msg = `Halo, saya mau pesan produk:\n${product.name}${variantParts ? " - " + variantParts : ""}${modelPart}${ukuranPart}${isPreorder ? " (Pre-Order 21 hari)" : ""}\nHarga: Rp ${effectivePrice.toLocaleString("id-ID")}\nJumlah: ${qty}`;
     trackWhatsAppClick(
       "product_detail",
       metaCatalogItemId({ id: displayId, series: seriesName }, isPaket ? PAKET_SIZE : selectedSize)
@@ -1048,13 +1054,18 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             )}
             <div className="mt-3">
               {stock === 0 ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-ui font-medium px-2.5 py-1 rounded-full" style={{ background: "#fde8e8", color: "#c0392b" }}>Habis</span>
+                isPreorder ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-ui font-semibold px-2.5 py-1 rounded-full" style={{ background: "#111", color: "#fff" }}>Pre-Order 21 hari</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-ui font-medium px-2.5 py-1 rounded-full" style={{ background: "#fde8e8", color: "#c0392b" }}>Habis</span>
+                )
               ) : stock !== null && stock <= 5 ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-ui font-medium px-2.5 py-1 rounded-full" style={{ background: "#fef3cd", color: "#856404" }}>Stok Menipis</span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[11px] font-ui font-medium px-2.5 py-1 rounded-full" style={{ background: "#e7ecdf", color: "#5b6b45" }}>Tersedia</span>
               )}
             </div>
+            {isPreorder ? <PreorderNotice readyText={preorderReadyText} /> : null}
           </div>
           <p className="text-[13px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.75)" }}>
             {getDescription(product)}
@@ -1070,7 +1081,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 <Minus size={14} />
               </button>
               <span className="w-7 text-center text-sm font-ui font-medium" style={{ color: "#000000" }}>{qty}</span>
-              <button onClick={() => setQty((q) => q + 1)} disabled={stock !== null && qty >= stock}
+              <button onClick={() => setQty((q) => q + 1)} disabled={isPreorder ? qty >= WEB_PO_MAX_QTY : stock !== null && qty >= stock}
                 className="w-9 h-9 flex items-center justify-center rounded-sm transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ border: "1px solid rgba(0,0,0,.15)", color: "#000000" }} aria-label="Tambah jumlah">
                 <Plus size={14} />
@@ -1099,7 +1110,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               </p>
             </div>
             <p className="text-[10px] font-ui" style={{ color: "rgba(0,0,0,.55)" }}>
-              {isPaket ? paketName(selectedColor) : <>{selectedSize}{selectedColor !== "-" && ` / ${selectedColor}`}</>}
+              {isPaket ? paketName(selectedColor) : <>{selectedSize}{selectedColor !== "-" && selectedColor !== "default" && ` / ${selectedColor}`}</>}
               {qty > 1 && ` × ${qty}`}
             </p>
           </div>
@@ -1114,7 +1125,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[11px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-300 active:scale-[0.98] disabled:opacity-40"
               style={{ background: "transparent", color: "#000000", border: "1.5px solid #000000" }}>
               <ShoppingCart size={15} strokeWidth={1.5} />
-              <span>{isOutOfStock ? "Stok Habis" : "Keranjang"}</span>
+              <span>{isOutOfStock ? "Stok Habis" : isPreorder ? "Pre-Order" : "Keranjang"}</span>
             </button>
             <button onClick={handleBuyNow} disabled={stockExceeded || isOutOfStock}
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[11px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-300 active:scale-[0.98] disabled:opacity-40"
@@ -1371,13 +1382,18 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               )}
               <div className="mt-3">
                 {stock === 0 ? (
+                  isPreorder ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-ui font-semibold px-2.5 py-1 rounded-full" style={{ background: "#111", color: "#fff" }}>Pre-Order 21 hari</span>
+                ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] font-ui font-medium px-2.5 py-1 rounded-full" style={{ background: "#fde8e8", color: "#c0392b" }}>Habis</span>
+                )
                 ) : stock !== null && stock <= 5 ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-ui font-medium px-2.5 py-1 rounded-full" style={{ background: "#fef3cd", color: "#856404" }}>Stok Menipis</span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] font-ui font-medium px-2.5 py-1 rounded-full" style={{ background: "#e7ecdf", color: "#5b6b45" }}>Tersedia</span>
                 )}
               </div>
+              {isPreorder ? <PreorderNotice readyText={preorderReadyText} /> : null}
             </div>
             <p className="text-sm sm:text-[15px] leading-relaxed font-ui mb-8" style={{ color: "rgba(0,0,0,.75)" }}>
               {getDescription(product)}
@@ -1389,7 +1405,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               <div className="flex items-center gap-3">
                 <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="w-9 h-9 flex items-center justify-center rounded-sm transition-all duration-200 hover:scale-105" style={{ border: "1px solid rgba(0,0,0,.15)", color: "#000000" }} aria-label="Kurangi jumlah"><Minus size={14} /></button>
                 <span className="w-8 text-center text-sm font-ui font-medium" style={{ color: "#000000" }}>{qty}</span>
-                <button onClick={() => setQty((q) => q + 1)} disabled={stock !== null && qty >= stock} className="w-9 h-9 flex items-center justify-center rounded-sm transition-all duration-200 hover:scale-105 disabled:opacity-40 disabled:cursor-not-allowed" style={{ border: "1px solid rgba(0,0,0,.15)", color: "#000000" }} aria-label="Tambah jumlah"><Plus size={14} /></button>
+                <button onClick={() => setQty((q) => q + 1)} disabled={isPreorder ? qty >= WEB_PO_MAX_QTY : stock !== null && qty >= stock} className="w-9 h-9 flex items-center justify-center rounded-sm transition-all duration-200 hover:scale-105 disabled:opacity-40 disabled:cursor-not-allowed" style={{ border: "1px solid rgba(0,0,0,.15)", color: "#000000" }} aria-label="Tambah jumlah"><Plus size={14} /></button>
               </div>
             </div>
 
@@ -1398,7 +1414,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 className="flex-1 flex items-center justify-center gap-2.5 py-4 rounded-sm text-[12px] tracking-[0.08em] uppercase font-ui font-semibold transition-all duration-300 hover:scale-[1.01] disabled:opacity-40"
                 style={{ background: "transparent", color: "#000000", border: "1.5px solid #000000" }}>
                 <ShoppingCart size={16} strokeWidth={1.5} />
-                <span>{isOutOfStock ? "Stok Habis" : "Keranjang"}</span>
+                <span>{isOutOfStock ? "Stok Habis" : isPreorder ? "Pre-Order" : "Keranjang"}</span>
               </button>
               <button onClick={handleBuyNow} disabled={stockExceeded || isOutOfStock}
                 className="flex-1 flex items-center justify-center gap-2.5 py-4 rounded-sm text-[12px] tracking-[0.08em] uppercase font-ui font-semibold transition-all duration-300 hover:scale-[1.01] hover:shadow-lg disabled:opacity-40"
