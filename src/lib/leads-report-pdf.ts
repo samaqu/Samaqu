@@ -660,15 +660,8 @@ function drawTableRow(ctx: Ctx, row: DailyLeadRow, o: { rowH: number; total?: bo
 
 /* ────────────────────────────── halaman Agent / Admin / dibantu Surya ────────────────────────────── */
 
-/** Angka Agent dari AI Performance Center (`/api/ops/ai-performance` → `stats`), satu sumber dengan dashboard itu. */
-export interface AgentStats {
-  leadsFromChat?: number | null;
-  closing?: number | null;
-  nominal?: number | null;
-}
-
 export interface GroupStat {
-  key: "agent" | "admin" | "helper";
+  key: "agent" | "admin";
   name: string;
   caption: string;
   color: string;
@@ -677,33 +670,17 @@ export interface GroupStat {
   nominal: number;
   shareClosing: number;
   shareNominal: number;
-  /** Kelompok sisa: leads, konversi, dan rata-rata tidak punya pembagi yang adil, jadi tidak ditampilkan. */
-  noLeads: boolean;
 }
 
 const AGENT_COLOR = SKY;
-const HELPER_COLOR = "#475569";
 /** Warna tiap admin (urut nominal). Admin baru otomatis kebagian warna berikutnya. */
 const ADMIN_PALETTE = ["#f97316", "#14b8a6", "#e11d48", "#8b5cf6", "#eab308", "#22c55e", "#ec4899", "#6366f1"];
-/** Nama orang yang menyelesaikan closing di luar Agent dan admin ber-PIC (sisa). Sama dengan halaman laporan. */
-const HELPER_NAME = "Surya";
 
-/**
- * Logika SAMA dengan `buildAgentAdminHelper` di halaman /ops/leads/laporan: Agent = AI Performance Center;
- * Admin = tiap nama PIC selain "Agent" (kolom `leads.pic`); Dibantu Surya = SISA closing dan nominal
- * (total dikurangi Agent dan semua admin).
- */
+/** Logika SAMA dengan `buildAgentAdmin` di halaman /ops/leads/laporan: semua menurut PIC lead. */
 export function buildGroupStats(
   totals: { closing: number; nominal: number },
-  ai: AgentStats,
   leads: LeadRow[]
 ): GroupStat[] {
-  const agent = {
-    leads: Number(ai?.leadsFromChat) || 0,
-    closing: Number(ai?.closing) || 0,
-    nominal: Number(ai?.nominal) || 0,
-  };
-
   const byName = new Map<string, { name: string; leads: number; closing: number; nominal: number }>();
   for (const l of leads || []) {
     const name = String(l.pic ?? "").trim();
@@ -721,13 +698,15 @@ export function buildGroupStats(
 
   const adminClosing = admins.reduce((s, a) => s + a.closing, 0);
   const adminNominal = admins.reduce((s, a) => s + a.nominal, 0);
-  const helper = {
-    closing: Math.max(0, (Number(totals.closing) || 0) - agent.closing - adminClosing),
-    nominal: Math.max(0, (Number(totals.nominal) || 0) - agent.nominal - adminNominal),
+  // Agent = sisa setelah semua admin: termasuk closing lead Agent yang diselesaikan manual (dulu "Dibantu Surya").
+  const agent = {
+    leads: (leads || []).filter((l) => String(l.pic ?? "").trim().toLowerCase() === "agent").length,
+    closing: Math.max(0, (Number(totals.closing) || 0) - adminClosing),
+    nominal: Math.max(0, (Number(totals.nominal) || 0) - adminNominal),
   };
 
-  const totalClosing = agent.closing + adminClosing + helper.closing;
-  const totalNominal = agent.nominal + adminNominal + helper.nominal;
+  const totalClosing = agent.closing + adminClosing;
+  const totalNominal = agent.nominal + adminNominal;
   const share = (v: number, t: number) => (t > 0 ? (v / t) * 100 : 0);
 
   const out: GroupStat[] = [
@@ -739,7 +718,6 @@ export function buildGroupStats(
       ...agent,
       shareClosing: share(agent.closing, totalClosing),
       shareNominal: share(agent.nominal, totalNominal),
-      noLeads: false,
     },
   ];
   admins.forEach((a, i) => {
@@ -753,20 +731,7 @@ export function buildGroupStats(
       nominal: a.nominal,
       shareClosing: share(a.closing, totalClosing),
       shareNominal: share(a.nominal, totalNominal),
-      noLeads: false,
     });
-  });
-  out.push({
-    key: "helper",
-    name: `Dibantu ${HELPER_NAME}`,
-    caption: "Sisa closing manual",
-    color: HELPER_COLOR,
-    leads: 0,
-    closing: helper.closing,
-    nominal: helper.nominal,
-    shareClosing: share(helper.closing, totalClosing),
-    shareNominal: share(helper.nominal, totalNominal),
-    noLeads: true,
   });
   return out;
 }
@@ -785,7 +750,7 @@ function drawGroupCard(ctx: Ctx, g: GroupStat, x: number, top: number, w: number
 
   // kepala: lingkaran inisial + nama + keterangan
   page.drawCircle({ x: x + pad + 12, y: top - pad - 12, size: 12, color: hex(g.color) });
-  textCenter(page, ctx.bold, (g.key === "helper" ? HELPER_NAME : g.name).charAt(0).toUpperCase(), {
+  textCenter(page, ctx.bold, g.name.charAt(0).toUpperCase(), {
     center: x + pad + 12,
     y: top - pad - 15.5,
     size: 10,
@@ -801,7 +766,7 @@ function drawGroupCard(ctx: Ctx, g: GroupStat, x: number, top: number, w: number
   const heroTop = top - pad - 34;
   const heroY = heroTop - heroH;
   rrect(page, { x: x + pad, y: heroY, w: w - pad * 2, h: heroH, r: 9, fill: g.color });
-  text(page, ctx.bold, g.key === "helper" ? "CLOSING · ANGKA SISA" : "CLOSING", {
+  text(page, ctx.bold, "CLOSING", {
     x: x + pad + 10,
     y: heroTop - 15,
     size: fitSize(ctx.bold, "CLOSING · ANGKA SISA", w - pad * 2 - 62, 6.8, 5.5),
@@ -828,9 +793,9 @@ function drawGroupCard(ctx: Ctx, g: GroupStat, x: number, top: number, w: number
   // tiga baris info
   const avg = g.closing > 0 ? g.nominal / g.closing : 0;
   const rows: [string, string][] = [
-    ["Leads", g.noLeads ? "—" : nfmt(g.leads)],
-    ["Konversi", g.noLeads ? "—" : pctText(g.leads > 0 ? (g.closing / g.leads) * 100 : 0)],
-    ["Rata-rata", g.noLeads ? "—" : g.closing > 0 ? rp(avg) : "—"],
+    ["Leads", nfmt(g.leads)],
+    ["Konversi", pctText(g.leads > 0 ? (g.closing / g.leads) * 100 : 0)],
+    ["Rata-rata", g.closing > 0 ? rp(avg) : "—"],
   ];
   cy -= 14;
   rows.forEach(([label, value], i) => {
@@ -888,7 +853,7 @@ function drawGroupsPage(ctx: Ctx, groups: GroupStat[]) {
   sectionTitle(ctx, "Cara membaca angka ini");
   const notes = [
     "Persen di pojok kartu = porsi dari total closing. Share nominal = porsi dari total omzet.",
-    `Dibantu ${HELPER_NAME} adalah sisa closing (total dikurangi Agent dan admin), jadi leads dan konversinya tidak ditampilkan.`,
+    "Agent = semua closing pada lead ber-PIC Agent, termasuk yang diselesaikan manual saat chat belum dikembalikan ke bot.",
     "Konversi Agent dan admin memakai pembagi berbeda, jadi jangan dibandingkan langsung.",
   ];
   const lines = notes.map((n) => wrap(n, ctx.regular, 8.5, CW - 40));
@@ -970,7 +935,7 @@ function drawJeda(ctx: Ctx, t: LeadTransaksiReport) {
 }
 
 export async function buildLeadsReportPdf(
-  input: LeadsReportInput & { fonts?: ReportFonts; agent?: AgentStats | null; transaksi?: LeadTransaksiReport | null; prevLeads?: LeadRow[] | null }
+  input: LeadsReportInput & { fonts?: ReportFonts; transaksi?: LeadTransaksiReport | null; prevLeads?: LeadRow[] | null }
 ): Promise<BuiltLeadsReport> {
   const now = input.now ?? new Date();
   const summary = summarizeLeadsReport({ month: input.month, leads: input.leads, now });
@@ -1044,14 +1009,11 @@ export async function buildLeadsReportPdf(
     ctx.y = PAGE_H - 56 - 18;
   };
   /* ═══ Halaman 2 — tim & kecepatan (bagian yang datanya gagal dimuat dilewati) ═══ */
-  if (input.agent || input.transaksi) {
+  {
     ctx.page = doc.addPage([PAGE_W, PAGE_H]);
     slimBand("Tim dan Kecepatan Closing", `${summary.periodLabel}${summary.running ? " · data berjalan" : ""}`);
-    if (input.agent) {
-      const groups = buildGroupStats({ closing: summary.totals.closing, nominal: current.omzet }, input.agent, periodLeads);
-      drawGroupsPage(ctx, groups);
-      ctx.y -= 28;
-    }
+    drawGroupsPage(ctx, buildGroupStats({ closing: summary.totals.closing, nominal: current.omzet }, periodLeads));
+    ctx.y -= 28;
     if (input.transaksi) drawJeda(ctx, input.transaksi);
   }
 

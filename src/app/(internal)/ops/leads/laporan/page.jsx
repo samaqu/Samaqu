@@ -37,7 +37,6 @@ import {
   AlertTriangle,
   Bot,
   Users,
-  Handshake,
   UserCog,
 } from "lucide-react";
 import RepeatTab from "@/components/ops/leads/RepeatTab";
@@ -1001,18 +1000,11 @@ function PanelHead({ title, subtitle, right }) {
   );
 }
 
-/* ───────────────────────── agent / admin / dibantu Surya (satu sumber: AI Performance) ───────────────────────── */
+/* ───────────────────────── agent / admin (menurut PIC lead) ───────────────────────── */
 
 const AGENT_COLOR = "#0EA5E9";
-const HELPER_COLOR = "#475569";
 /** Warna tiap admin (urut kemunculan). Admin baru otomatis kebagian warna berikutnya. */
 const ADMIN_PALETTE = ["#F97316", "#14B8A6", "#E11D48", "#8B5CF6", "#EAB308", "#22C55E", "#EC4899", "#6366F1"];
-/**
- * Nama orang yang menyelesaikan closing di luar Agent dan di luar admin ber-PIC (sisa). Sistem tidak merekam
- * siapa yang membantu; ganti di sini kalau admin lain mulai ikut ambil alih.
- */
-const HELPER_NAME = "Surya";
-
 const convOf = (g) => (g.leads ? (g.closing / g.leads) * 100 : 0);
 const avgOf = (g) => (g.closing ? g.nominal / g.closing : 0);
 
@@ -1021,23 +1013,11 @@ const shade = (color, blackPct) => `color-mix(in srgb, ${color} ${100 - blackPct
 const tint = (color, colorPct) => `color-mix(in srgb, ${color} ${colorPct}%, #fff)`;
 
 /**
- * SATU SUMBER untuk Agent: angka PERSIS dari AI Performance Center (`/api/ops/ai-performance`): leads = "Leads dicatat
- * AI" (lead yang nomornya ada di percakapan WA bulan itu), closing dan nominal = closing yang dicatat bot sendiri
- * (`wa_closings`). Konversi = closing / leads, sama dengan "54 dari 281 lead AI" di dashboard itu.
- *
- * Admin = tiap nama PIC selain "Agent" (kosong tidak dihitung), dari kolom `leads.pic`. Admin baru otomatis muncul.
- *
- * Dibantu Surya = SISA closing dan nominal: total halaman dikurangi Agent dan semua admin. Ini angka sisa, bukan hasil
- * pengukuran, dan tidak punya pembagi lead yang adil (lead Agent dihitung dari chat, lead admin dari PIC), jadi
- * leads, konversi, dan rata-ratanya sengaja tidak ditampilkan.
+ * Semua dihitung menurut PIC lead. Admin = tiap nama PIC selain "Agent". Agent = total halaman dikurangi semua admin,
+ * jadi termasuk closing lead Agent yang diselesaikan manual karena chatnya belum dikembalikan ke bot (keputusan Surya,
+ * 22 Des 2026; dulu baris terpisah "Dibantu Surya"). Jumlah semua baris selalu sama dengan total halaman.
  */
-function buildAgentAdminHelper(totals, ai, leadList) {
-  const agent = {
-    leads: Number(ai?.leadsFromChat) || 0,
-    closing: Number(ai?.closing) || 0,
-    nominal: Number(ai?.nominal) || 0,
-  };
-
+function buildAgentAdmin(totals, leadList) {
   const byName = new Map();
   (leadList || []).forEach((l) => {
     const name = String(l.pic || "").trim();
@@ -1057,11 +1037,12 @@ function buildAgentAdminHelper(totals, ai, leadList) {
 
   const adminClosing = admins.reduce((s, a) => s + a.closing, 0);
   const adminNominal = admins.reduce((s, a) => s + a.nominal, 0);
-  const helper = {
-    closing: Math.max(0, (Number(totals?.closing) || 0) - agent.closing - adminClosing),
-    nominal: Math.max(0, (Number(totals?.nominal) || 0) - agent.nominal - adminNominal),
+  const agent = {
+    leads: (leadList || []).filter((l) => String(l.pic || "").trim().toLowerCase() === "agent").length,
+    closing: Math.max(0, (Number(totals?.closing) || 0) - adminClosing),
+    nominal: Math.max(0, (Number(totals?.nominal) || 0) - adminNominal),
   };
-  return { agent, admins, helper };
+  return { agent, admins };
 }
 
 /** Satu stat di baris kelompok: label kecil di atas, nilai besar, keterangan kecil di bawah. */
@@ -1076,12 +1057,11 @@ function RowStat({ label, value, sub, hint, big = false, strong = false }) {
 }
 
 /**
- * Satu baris lebar per kelompok (Agent, tiap admin, Dibantu Surya): ikon + nama + keterangan penuh di kiri, lalu
+ * Satu baris lebar per kelompok (Agent, tiap admin): ikon + nama + keterangan penuh di kiri, lalu
  * Closing, Nominal, Leads, Konversi, Rata-rata. Tiap angka punya label sendiri, jadi tetap terbaca saat baris
- * melipat di layar sempit. `noLeads` = kelompok sisa: leads, konversi, dan rata-rata tampil "—" (alasan di tooltip).
+ * melipat di layar sempit.
  */
-function GroupRow({ title, caption, color, icon, data, shareClosing, shareNominal, heroLabel = "Closing", noLeads = false }) {
-  const noLeadsHint = "Tidak ditampilkan: angka sisa tidak punya pembagi lead yang adil.";
+function GroupRow({ title, caption, color, icon, data, shareClosing, shareNominal, heroLabel = "Closing" }) {
   return (
     <div className="lp-row" style={{ "--c": color }}>
       <div className="lp-row-id">
@@ -1102,9 +1082,9 @@ function GroupRow({ title, caption, color, icon, data, shareClosing, shareNomina
       </div>
       <RowStat label={heroLabel} value={nfmt(data.closing)} sub={`${pct(shareClosing)} dari total`} big strong />
       <RowStat label="Nominal" value={rp(data.nominal)} sub={`${pct(shareNominal)} dari total`} big strong />
-      <RowStat label="Leads" value={noLeads ? "—" : nfmt(data.leads)} hint={noLeads ? noLeadsHint : undefined} />
-      <RowStat label="Konversi" value={noLeads ? "—" : pct(convOf(data))} hint={noLeads ? noLeadsHint : "Closing dibagi leads"} />
-      <RowStat label="Rata-rata" value={noLeads ? "—" : data.closing ? rp(avgOf(data)) : "—"} hint={noLeads ? noLeadsHint : "Nominal dibagi jumlah closing"} />
+      <RowStat label="Leads" value={nfmt(data.leads)} />
+      <RowStat label="Konversi" value={pct(convOf(data))} hint="Closing dibagi leads" />
+      <RowStat label="Rata-rata" value={data.closing ? rp(avgOf(data)) : "—"} hint="Nominal dibagi jumlah closing" />
     </div>
   );
 }
@@ -1143,16 +1123,14 @@ function ShareBar({ items, totalNominal }) {
   );
 }
 
-function AgentAdminHelperSection({ data }) {
-  const { agent, admins, helper } = data;
-  const totalClosing = agent.closing + admins.reduce((s, a) => s + a.closing, 0) + helper.closing;
-  const totalNominal = agent.nominal + admins.reduce((s, a) => s + a.nominal, 0) + helper.nominal;
+function AgentAdminSection({ data }) {
+  const { agent, admins } = data;
+  const totalClosing = agent.closing + admins.reduce((s, a) => s + a.closing, 0);
+  const totalNominal = agent.nominal + admins.reduce((s, a) => s + a.nominal, 0);
   const share = (value, total) => (total > 0 ? (value / total) * 100 : 0);
-  const helperTitle = `Dibantu ${HELPER_NAME}`;
   const barItems = [
     { name: "Agent", color: AGENT_COLOR, nominal: agent.nominal, share: share(agent.nominal, totalNominal) },
     ...admins.map((a) => ({ name: a.name, color: a.color, nominal: a.nominal, share: share(a.nominal, totalNominal) })),
-    { name: helperTitle, color: HELPER_COLOR, nominal: helper.nominal, share: share(helper.nominal, totalNominal) },
   ];
 
   return (
@@ -1181,17 +1159,6 @@ function AgentAdminHelperSection({ data }) {
             shareNominal={share(a.nominal, totalNominal)}
           />
         ))}
-        <GroupRow
-          title={helperTitle}
-          caption="Sisa closing yang dibantu manual"
-          color={HELPER_COLOR}
-          icon={<Handshake size={24} />}
-          data={helper}
-          shareClosing={share(helper.closing, totalClosing)}
-          shareNominal={share(helper.nominal, totalNominal)}
-          heroLabel="Closing (sisa)"
-          noLeads
-        />
       </div>
 
       <details style={{ background: "#F8F9FA", border: `1px solid ${COLORS.rowLine}`, borderRadius: 14, padding: "12px 16px" }}>
@@ -1201,17 +1168,13 @@ function AgentAdminHelperSection({ data }) {
             Persen kecil di tiap baris = porsi dari total closing / nominal ({nfmt(totalClosing)} closing, {rp(totalNominal)}). Semua baris selalu menjumlah ke total halaman.
           </li>
           <li>
-            <b style={{ color: COLORS.ink }}>Agent</b>: sama dengan AI Performance Center. &quot;Leads&quot; = lead yang nomornya ada di percakapan WhatsApp
-            bulan ini (termasuk chat yang diambil alih); closing dan nominal hanya yang dicatat bot sendiri.
+            <b style={{ color: COLORS.ink }}>Agent</b>: semua closing pada lead ber-PIC Agent, termasuk yang diselesaikan manual karena chatnya belum
+            dikembalikan ke bot. &quot;Leads&quot; = lead ber-PIC Agent bulan ini.
           </li>
           <li>
             <b style={{ color: COLORS.ink }}>Admin</b>: dihitung dari kolom PIC lead. Admin baru muncul otomatis.
           </li>
-          <li>
-            <b style={{ color: COLORS.ink }}>Dibantu {HELPER_NAME}</b>: sisa closing (total dikurangi Agent dan admin), bukan hasil ukur, jadi leads, konversi,
-            dan rata-ratanya tidak ditampilkan.
-          </li>
-          <li>Konversi Agent dan admin memakai pembagi yang berbeda, jadi jangan dibandingkan langsung.</li>
+          <li>Konversi = closing dibagi leads pada baris itu. Satu closing hanya dihitung di satu baris.</li>
         </ul>
       </details>
     </div>
@@ -1530,41 +1493,13 @@ export default function LaporanLeads() {
 
   const agg = useMemo(() => buildAggregate(leads), [leads]);
   const prevAgg = useMemo(() => buildAggregate(prevLeads), [prevLeads]);
-  /**
-   * SATU SUMBER untuk angka Agent: endpoint AI Performance Center yang sama dengan dashboard AI Performance
-   * (`/api/ops/ai-performance`). Tidak ada fallback ke hitungan lain: kalau gagal dimuat, seksi Agent vs Admin
-   * menampilkan pesan, bukan angka yang berbeda dari dashboard itu.
-   */
-  const {
-    data: aiPerf,
-    isLoading: aiLoading,
-    isError: aiError,
-    refetch: refetchAi,
-  } = useQuery({
-    queryKey: ["leads_ai_performance", monthKey],
-    queryFn: async () => {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      const res = await fetch(`/api/ops/ai-performance?month=${monthKey}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) throw new Error(`ai-performance ${res.status}`);
-      return res.json();
-    },
-    retry: false,
-    throwOnError: false,
-  });
-
   /** Batas hari yang ditampilkan di Rekap harian: bulan berjalan sampai hari ini (WIB), bulan lewat semua, bulan depan kosong. */
   const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const dailyLimit = isCurrentMonth ? todayIso : monthKey > currentMonthKey() ? "" : null;
 
   const { totals, bySource, leaks } = agg;
-  /** Agent = angka AI Performance; admin = kolom PIC; sisa closing = dibantu Surya. */
-  const agentVsRest = useMemo(
-    () => (aiPerf?.stats ? buildAgentAdminHelper(totals, aiPerf.stats, leads) : null),
-    [aiPerf, totals, leads],
-  );
+  /** Agent dan admin menurut PIC lead. */
+  const agentVsRest = useMemo(() => buildAgentAdmin(totals, leads), [totals, leads]);
   const rate = totals.total ? (totals.closing / totals.total) * 100 : 0;
   const avgPerClosing = totals.closing ? totals.nominal / totals.closing : 0;
   const dayCount = Number(end.slice(8, 10));
@@ -1772,7 +1707,7 @@ export default function LaporanLeads() {
         @media (max-width: 640px) {
           .lp-page { padding: 14px !important; }
         }
-        /* Agent / admin / Dibantu Surya: bar porsi + satu baris lebar per kelompok; melipat di layar sempit. */
+        /* Agent / admin: bar porsi + satu baris lebar per kelompok; melipat di layar sempit. */
         .lp-page .lp-share-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7280; }
         .lp-page .lp-share-head span:last-child { font-size: 13px; letter-spacing: 0; color: #111827; font-weight: 800; }
         .lp-page .lp-share-bar { display: flex; gap: 3px; height: 16px; border-radius: 999px; overflow: hidden; }
@@ -1915,32 +1850,10 @@ export default function LaporanLeads() {
               <DailyTable days={allDays} totals={{ ...totals, bySource }} todayKey={dailyLimit} />
             </Panel>
 
-            {/* AGENT VS ADMIN: satu sumber dengan dashboard AI Performance */}
+            {/* AGENT VS ADMIN: menurut PIC lead */}
             <Panel delay={0.1}>
-              <PanelHead
-                title="Agent, Admin, dan dibantu Surya"
-                subtitle="Agent mengikuti AI Performance Center, admin dari PIC lead, sisanya dibantu Surya."
-              />
-              {agentVsRest ? (
-                <AgentAdminHelperSection data={agentVsRest} />
-              ) : aiLoading ? (
-                <p style={{ margin: 0, fontSize: 13, color: COLORS.muted }}>Memuat angka AI Performance…</p>
-              ) : (
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-                  <p style={{ margin: 0, fontSize: 13, color: COLORS.muted }}>
-                    {aiError
-                      ? "Angka AI Performance belum bisa dimuat, jadi perbandingan disembunyikan supaya tidak berbeda dari dashboard itu."
-                      : "Belum ada data AI Performance untuk bulan ini."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => refetchAi()}
-                    style={{ border: `1px solid ${COLORS.border}`, background: "#FFFFFF", borderRadius: 10, padding: "7px 12px", fontSize: 12, fontWeight: 800, color: COLORS.ink, cursor: "pointer" }}
-                  >
-                    Coba lagi
-                  </button>
-                </div>
-              )}
+              <PanelHead title="Agent dan Admin" subtitle="Dihitung dari PIC lead." />
+              <AgentAdminSection data={agentVsRest} />
             </Panel>
 
             {/* INSIGHT + KONTRIBUSI */}
