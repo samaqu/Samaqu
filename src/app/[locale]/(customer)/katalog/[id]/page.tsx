@@ -283,6 +283,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
    * warna × ukuran. Label & validasi ukuran dilewati, dan judul cukup nama produk.
    */
   const isPaket = isPaketKategori(product?.category);
+  // Kandora satu warna yang namanya sudah ada di judul: pilihan warna cuma mengulang judul, sembunyikan.
+  // selectedColor tetap terisi otomatis (dipakai keranjang/pesanan), hanya tampilannya yang disembunyikan.
+  const warnaSudahDiJudul =
+    product?.category === "Kandora" &&
+    product.colors.length === 1 &&
+    String(product.name || "").toLowerCase().includes(String(product.colors[0]).toLowerCase());
   // ID produk yang sedang ditampilkan (bisa beda dari URL slug saat ganti series)
   const displayId = activeSeriesId || id;
 
@@ -929,7 +935,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Varian: warna untuk pakaian, NAMA PAKET untuk Cover & Hanger (tanpa bulatan warna).
               Tampil di ATAS Pilih Ukuran. */}
-          {product.category !== "Thobe" && product.colors.length > 0 && !(product.colors.length === 1 && product.colors[0] === "default") && (
+          {product.category !== "Thobe" && !warnaSudahDiJudul && product.colors.length > 0 && !(product.colors.length === 1 && product.colors[0] === "default") && (
             <div className="mb-5">
               <p className="text-[10px] tracking-[0.1em] uppercase font-ui font-medium mb-2.5" style={{ color: "#000000" }}>
                 {isPaket ? "Pilih Paket" : "Pilih Warna"}
@@ -1255,7 +1261,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               </div>
             )}
             {/* Varian: warna untuk pakaian, NAMA PAKET untuk Cover & Hanger (tanpa bulatan warna) */}
-            {product.category !== "Thobe" && product.colors.length > 0 && !(product.colors.length === 1 && product.colors[0] === "default") && (
+            {product.category !== "Thobe" && !warnaSudahDiJudul && product.colors.length > 0 && !(product.colors.length === 1 && product.colors[0] === "default") && (
               <div className="mb-6">
                 <p className="text-[11px] sm:text-[12px] tracking-[0.12em] uppercase font-ui font-medium mb-3" style={{ color: "#000000" }}>
                   {isPaket ? "Pilih Paket" : "Pilih Warna"}
