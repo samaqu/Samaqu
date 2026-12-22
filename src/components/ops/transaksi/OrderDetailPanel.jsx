@@ -64,7 +64,7 @@ export default function OrderDetailPanel({
   const banner = menungguStok
     ? [BANNER.menunggu_stok[0], `Estimasi ${normalizePreorderEstimate(order.preorder_estimate)} sejak pembayaran diterima. Pre-Order tidak bisa dibatalkan.`]
     : BANNER[stage] || ["Pesanan", ""];
-  const sisaDp = isPreorderDpPending(order) ? preorderBalanceDue(order) : 0;
+  const sisaDp = stage !== "belum_bayar" && isPreorderDpPending(order) ? preorderBalanceDue(order) : 0;
   const stepLevel = STEP_LEVEL[stage] ?? 0;
   const awb = order.awb_no || "";
   const totalItemWeight = (order.items || []).reduce((sum, item) => {
