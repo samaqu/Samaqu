@@ -53,7 +53,8 @@ export function customerTrackEvent(row: TrackingRow, code?: number | null): Cust
   m = /^Paket akan dikirimkan ke (.+)$/i.exec(raw);
   if (m) return { ...base, kind: "moving", title: `Menuju ${place(m[1])}`, detail: note };
   m = /^Paket telah diterima oleh (.+)$/i.exec(raw);
-  if (m) return { ...base, kind: "arrived", title: `Diterima di ${place(m[1])}`, detail: note };
+  // Scan pertama di drop point/depo = kurir sudah mengambil paket (di portal J&T VIP tertulis "Sudah Diambil Kurir").
+  if (m) return { ...base, kind: "courier", title: "Paket sudah diambil kurir", detail: `Diproses di ${place(m[1])}` };
 
   return { ...base, kind: c === 100 ? "moving" : "other", title: raw || "Pembaruan pengiriman", detail: note };
 }
