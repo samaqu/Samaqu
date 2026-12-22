@@ -446,14 +446,15 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
         onClick: () => {},
       });
     }
-    // Proses: pending → diproses, sama dengan chip status di /admin. Ditaruh sebagai aksi
+    // Proses: pending → diproses (verifikasi pembayaran manual), sama dengan chip status di /admin.
+    // Tidak ditampilkan untuk pesanan yang sudah diproses/lunas. Ditaruh sebagai aksi
     // utama kalau belum ada aksi utama lain (mis. pesanan belum bayar tanpa tombol bayar).
     // Pre-order yang menunggu stok tidak bisa "diproses/dikirim" dari sini (server menolaknya):
     // aksinya "Stok sudah ready" di menu Pre-Order.
     const bisaProses =
       !order.preorder_waiting &&
       !order.dp_pending &&
-      (order.status === "pending" || (order.status === "diproses" && order.shipping_status !== "dikirim"));
+      order.status === "pending";
     if (bisaProses && order.status !== stage) {
       aksi.push({
         key: "proses",
@@ -461,8 +462,9 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
         jenis: "sekunder",
         disabled: statusBusy,
         loading: statusBusy,
-        // Belum bayar: minta konfirmasi dulu (menandai lunas + kirim WA ke customer).
-        onClick: () => (order.status === "pending" ? setConfirmProses((v) => !v) : prosesPesanan()),
+        // Hanya muncul untuk pesanan belum bayar: minta konfirmasi dulu (menandai lunas + kirim WA ke customer).
+        // Pesanan yang sudah lunas/diproses tidak punya tombol ini (tidak ada yang perlu diverifikasi).
+        onClick: () => setConfirmProses((v) => !v),
       });
     }
     if (isSelesai) {
