@@ -55,7 +55,7 @@ export const KASUS_TOOLS = [
     },
     ["kota", "kecamatan", "barang"],
   ),
-  fungsi("cari_produk_closing", "Cari product_id, harga, warna, dan ukuran untuk usul_closing.", { nama: { type: "string" } }, ["nama"]),
+  fungsi("cari_produk_closing", "Cari produk lewat nama, series, atau kain: product_id, harga, warna, dan stok efektif per ukuran. Pakai untuk usul_closing dan pertanyaan stok/harga produk.", { nama: { type: "string" } }, ["nama"]),
   fungsi(
     "usul_closing",
     "Siapkan catat closing + draft pesanan untuk kasus yang customernya SUDAH kirim bukti transfer. BELUM dicatat: admin yang menyetujui. " +
@@ -169,12 +169,25 @@ async function cariProdukClosing(cari: string): Promise<string> {
   });
   if (!cocok.length) return "Produk tidak ditemukan dengan kata itu. Coba kata yang lebih sedikit (mis. warna saja) sebelum menyimpulkan tidak ada.";
   const tampil = cocok.slice(0, 20);
-  const varian = await db.from("product_variants").select("product_id, color, size").in("product_id", tampil.map((p) => p.id));
+  const ids = tampil.map((p) => p.id);
+  const [varian, stok] = await Promise.all([
+    db.from("product_variants").select("product_id, color, size").in("product_id", ids),
+    // VIEW stok efektif (stok bersama antar series sudah dihitung), sama dengan katalog dan bot WA.
+    db.from("product_variant_stock").select("product_id, size, effective_stock").in("product_id", ids),
+  ]);
   if (varian.error) throw new Error(varian.error.message);
+  const sisa = new Map<string, number>();
+  for (const s of stok.data || []) {
+    const key = `${s.product_id}|${String(s.size || "").toUpperCase()}`;
+    sisa.set(key, (sisa.get(key) || 0) + (Number(s.effective_stock) || 0));
+  }
   const baris = tampil.map((p) => {
     const milik = (varian.data || []).filter((v) => v.product_id === p.id);
     const unik = (k: "color" | "size") => [...new Set(milik.map((v) => v[k]).filter(Boolean))].join("/");
-    return `- product_id=${p.id} · ${p.name}${p.series ? ` (${p.series})` : ""}${p.jenis_kain?.name ? ` · kain ${p.jenis_kain.name}` : ""} · Rp${p.price} · warna ${unik("color") || "default"} · ukuran ${unik("size") || "ALL SIZE"}`;
+    const ukuran = [...new Set(milik.map((v) => String(v.size || "ALL SIZE")))]
+      .map((u) => (stok.error ? u : `${u}:${sisa.get(`${p.id}|${u.toUpperCase()}`) ?? 0}`))
+      .join(" ");
+    return `- product_id=${p.id} · ${p.name}${p.series ? ` (${p.series})` : ""}${p.jenis_kain?.name ? ` · kain ${p.jenis_kain.name}` : ""} · Rp${p.price} · warna ${unik("color") || "default"} · stok ${ukuran || "ALL SIZE"}`;
   });
   if (cocok.length > tampil.length) baris.push(`(Masih ada ${cocok.length - tampil.length} produk lain yang cocok; persempit dengan series atau kain.)`);
   return baris.join("\n");
