@@ -20,6 +20,7 @@ import {
   type ClosingOrder,
   type ClosingRow,
 } from "@/lib/ai-closing-nominal";
+import { loadPemilikAi } from "@/lib/ai-closing-pic";
 import { getAiConversationMetrics, type EscalationRef } from "@/lib/ai-performance-metrics";
 import {
   aggregateBestSellers,
@@ -278,6 +279,8 @@ async function academyClosings(
     };
   }
 
+  // Hanya closing dengan lead ber-PIC "Agent" yang dihitung sebagai closing AI (lihat lib/ai-closing-pic).
+  const milikAi = await loadPemilikAi(admin, startIso, endIso);
   const orderNumbers: string[] = [];
   let count = 0;
   let nominal = 0;
@@ -289,6 +292,8 @@ async function academyClosings(
     const order = draft?.orderNumber ? context.orderByNumber.get(draft.orderNumber) || null : null;
     const manual = context.manualByClosing.get(row.id) || null;
     const result = resolveClosing(row, draft, order, manual);
+    const nomorOrder = String(draft?.status || "").toLowerCase() === "approved" ? order?.orderNumber : manual?.orderNumber;
+    if (!milikAi(row, nomorOrder)) continue;
     if (result.counted) {
       count += 1;
       nominal += result.nominal;
