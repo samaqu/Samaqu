@@ -30,6 +30,7 @@ import { SOURCE_STYLES, STATUS_STYLES, formatRupiah, formatTanggalJamID } from "
 import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
 import PanelDetailPesanan, { PanelDetailShell, PanelLacakModal, jamWIB } from "@/components/ops/transaksi/PanelDetailPesanan";
 import RefundModal from "@/components/ops/transaksi/RefundModal";
+import { Toaster, usePromiseToast } from "@/components/kokonutui/promise-toast";
 import ResellerOrderBlock from "@/components/reseller/admin/ResellerOrderBlock";
 import { describePayment } from "@/lib/order-shared";
 import { lenganModelLabel } from "@/lib/lengan-pendek";
@@ -113,6 +114,9 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
   const tema = owner === "ops" ? "mono" : "warna";
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
+  // Konfirmasi "Proses Pesanan" untuk pesanan belum bayar (menandai lunas + WA ke customer) dan toast hasilnya.
+  const [confirmProses, setConfirmProses] = useState(false);
+  const prosesToaster = usePromiseToast();
   // Export PDF Produksi (satu PO satu PDF): fetch + unduh blob, sama seperti Export PDF bulanan.
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportPdfError, setExportPdfError] = useState("");
@@ -195,6 +199,24 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
   }, 0);
   const totalWeight = Number(order?.weight) > 0 ? Number(order.weight) : totalItemWeight;
 
+  // Ubah status lewat server lalu minta induk menyegarkan data. Dipakai changeStatus dan prosesPesanan.
+  async function patchStatus(next) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const res = await fetch("/api/admin/orders", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session?.access_token || ""}`,
+      },
+      body: JSON.stringify({ orderNumber: order.order_number, status: next }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(json?.error || "Gagal memperbarui status");
+    await onResiCreated?.({ status: next, updated_at: new Date().toISOString() });
+  }
+
   async function changeStatus(next) {
     if (!order || statusBusy || next === order.status) return;
     if (next === "dibatalkan") {
@@ -204,32 +226,48 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
     setStatusBusy(true);
     setStatusError("");
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const res = await fetch("/api/admin/orders", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token || ""}`,
-        },
-        body: JSON.stringify({ orderNumber: order.order_number, status: next }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "Gagal memperbarui status");
-      await onResiCreated?.({ status: next, updated_at: new Date().toISOString() });
+      await patchStatus(next);
     } catch (error) {
       setStatusError(error instanceof Error ? error.message : "Gagal memperbarui status");
     } finally {
       setStatusBusy(false);
     }
   }
+
+  // "Proses Pesanan" di footer panel admin: hasilnya tampil sebagai toast (Memproses → Diproses / Gagal + Coba lagi).
+  function prosesPesanan() {
+    if (!order || statusBusy) return;
+    const wasPending = order.status === "pending";
+    setConfirmProses(false);
+    setStatusError("");
+    prosesToaster.show(
+      async () => {
+        setStatusBusy(true);
+        try {
+          await patchStatus("diproses");
+        } finally {
+          setStatusBusy(false);
+        }
+      },
+      {
+        loading: "Memproses pesanan…",
+        waiting: order.order_number,
+        success: [
+          "Pesanan diproses",
+          wasPending ? "Pembayaran dicatat. WA konfirmasi dikirim otomatis bila berlaku." : order.order_number,
+        ],
+        error: (error) => ["Gagal memproses pesanan", error instanceof Error ? error.message : "Coba lagi."],
+      },
+    );
+  }
+
   // Akses ke dialog "Cetak Resi" milik TransaksiResiPanel (panel admin: tombolnya di footer).
   const resiPanelRef = useRef(null);
 
   // Data lama `order` bisa berubah setelah resi dibuat; panel resi di-reset saat drawer ditutup.
   useEffect(() => {
     if (open) return undefined;
+    setConfirmProses(false);
     setTrack({ status: "idle", history: [], error: "", serviceCode: "" });
     setTrackOpen(false);
     setTrackBusy(false);
@@ -422,7 +460,9 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
         label: statusBusy ? "Memproses…" : "Proses Pesanan",
         jenis: "sekunder",
         disabled: statusBusy,
-        onClick: () => changeStatus("diproses"),
+        loading: statusBusy,
+        // Belum bayar: minta konfirmasi dulu (menandai lunas + kirim WA ke customer).
+        onClick: () => (order.status === "pending" ? setConfirmProses((v) => !v) : prosesPesanan()),
       });
     }
     if (isSelesai) {
@@ -521,6 +561,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
     }
 
     return (
+      <>
       <PanelDetailShell open={open} onClose={onClose} tema={tema}>
         <PanelDetailPesanan
           tema={tema}
@@ -581,8 +622,34 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
           ekstra={
             /* Hanya dikirim kalau memang ada isinya — fragment kosong membuat kartu putih
                kosong menggantung di atas footer. */
-            order.created_notify_status || order.items_edited_after_resi || order.notes || statusError || order.is_preorder || (editLockedReason && order.status !== "dibatalkan") ? (
+            confirmProses || order.created_notify_status || order.items_edited_after_resi || order.notes || statusError || order.is_preorder || (editLockedReason && order.status !== "dibatalkan") ? (
               <>
+                <AnimatePresence initial={false}>
+                  {confirmProses ? (
+                    <motion.div
+                      key="konfirmasi-proses"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                      style={{ overflow: "hidden" }}
+                    >
+                      <div className="dp-warning" role="alertdialog" aria-label="Konfirmasi proses pesanan">
+                        <b>Tandai lunas dan proses pesanan ini?</b>
+                        <br />
+                        Pembayaran dicatat dan customer dikabari lewat WhatsApp (kecuali COD atau reseller). Tidak bisa ditarik kembali.
+                        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                          <button type="button" className="dp-tombol sekunder" onClick={() => setConfirmProses(false)}>
+                            Batal
+                          </button>
+                          <button type="button" className="dp-tombol utama" style={{ width: "auto", flex: "1 1 0", height: 34 }} onClick={prosesPesanan}>
+                            Ya, proses
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
                 {order.created_notify_status ? (
                   <p className={order.created_notify_status === "sent" ? "dp-catatan" : "dp-error"}>
                     WA ke pembeli: <b>{order.created_notify_status === "sent" ? "Terkirim" : "Gagal terkirim"}</b>
@@ -672,6 +739,10 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
           />
         ) : null}
       </PanelDetailShell>
+      <div className="pointer-events-none fixed bottom-4 right-4 z-[10000] w-[min(360px,calc(100vw-2rem))]">
+        <Toaster toaster={prosesToaster} className="pointer-events-none [&_li]:pointer-events-auto" />
+      </div>
+      </>
     );
   }
 

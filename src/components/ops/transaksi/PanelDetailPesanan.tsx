@@ -195,6 +195,8 @@ export interface AksiFooter {
   disabled?: boolean;
   /** Keterangan saat tombol mati (mis. alasan Ubah terkunci). */
   hint?: string;
+  /** Tampilkan spinner kecil (sedang diproses). */
+  loading?: boolean;
 }
 
 const LANGKAH = ["Dibayar", "Dikemas", "Dikirim", "Selesai"];
@@ -588,8 +590,10 @@ export function PanelDetailFooter({ aksi }: { aksi: AksiFooter[] }) {
               className={`dp-tombol ${a.jenis}`}
               onClick={a.onClick}
               disabled={a.disabled}
+              aria-busy={a.loading ? true : undefined}
               title={a.disabled && a.hint ? a.hint : undefined}
             >
+              {a.loading ? <span className="dp-spin" aria-hidden="true" /> : null}
               {a.label}
             </button>
           ))}
@@ -888,6 +892,10 @@ const DP_CSS = `
 .dp-tombol{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1 1 0;min-width:0;height:34px;padding:0 10px;border:0;border-radius:9px;font:inherit;font-size:12px;font-weight:800;line-height:1;cursor:pointer;transition:filter .15s}
 .dp-tombol:hover:not(:disabled){filter:brightness(.97)}
 .dp-tombol:disabled{opacity:.45;cursor:not-allowed}
+.dp-tombol[aria-busy="true"]:disabled{opacity:.9;cursor:progress}
+.dp-spin{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:dp-putar .7s linear infinite}
+@keyframes dp-putar{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dp-spin{animation-duration:1.6s}}
 .dp-tombol.bahaya{background:#fff;color:#b42f2f;box-shadow:inset 0 0 0 1px #f2dcdc}
 .dp-tombol.bahaya:hover:not(:disabled){background:#fef7f7}
 .dp-tombol.sekunder{background:#eef6fc;color:#2774a8}
