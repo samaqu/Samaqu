@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail, opsIdentity } from "@/lib/ops-auth";
 import { canManageAllLeads, canModifyLead } from "@/lib/lead-guard";
+import { progresTimHariIni } from "@/lib/followup-tim";
 import { OUTCOMES, jakartaDayBounds, isActiveTask } from "@/lib/ops-followup";
 import { buildFollowupDraft } from "@/lib/followup-draft";
 import { linkLeadToOrderNumber } from "@/lib/ops-lead-sync";
@@ -170,7 +171,17 @@ export async function GET(req: NextRequest) {
     noReply: noReplyQ.count || 0,
     unscheduled: unscheduledQ.count || 0,
     selesaiSaya,
+    // Hanya untuk Owner/Leader (penanggung jawab): progres tiap admin hari ini.
+    tim: undefined as undefined | Awaited<ReturnType<typeof progresTimHariIni>>,
   };
+  try {
+    const siapa = await opsIdentity(req);
+    if (siapa && canManageAllLeads({ name: siapa.name, email: siapa.email, role: siapa.role, isBot: siapa.isBot })) {
+      stats.tim = await progresTimHariIni(admin, startIso, endIso, "biasa");
+    }
+  } catch {
+    stats.tim = undefined;
+  }
 
   // ── Opsi filter (PIC & sumber) dari data yang ada ──
   const { data: optRows } = await admin.from("leads").select("pic, sumber").limit(2000);

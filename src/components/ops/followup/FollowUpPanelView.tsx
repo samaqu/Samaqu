@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { IconCalendarClock, IconCheckCircle } from "@/components/ops/icons";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
+import TimHariIni from "@/components/ops/followup/TimHariIni";
 import { useToast } from "@/components/ops/ui/use-toast";
 import {
   LOST_REASONS,
@@ -733,6 +734,7 @@ export default function FollowUpPanelView() {
               : "Semua tugas sudah beres. Kerja bagus."}
         </p>
         {!loading ? <ProgressHariIni className="mt-4 max-w-md" selesai={Number(stats.selesaiSaya) || 0} sisa={stats.today} /> : null}
+        {!loading ? <TimHariIni className="mt-3" tim={(stats as { tim?: Array<{ nama: string; selesai: number }> }).tim} /> : null}
       </div>
 
       {/* Tiga kartu angka = tiga daftar */}

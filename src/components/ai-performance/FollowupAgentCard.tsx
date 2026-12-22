@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock, Copy, Loader2, MessageCircle, Save, Send, Sparkles, Users } from "lucide-react";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
+import TimHariIni from "@/components/ops/followup/TimHariIni";
 import { useToast } from "@/components/ops/ui/use-toast";
 import { authToken, opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { LOST_REASONS, OUTCOMES, defaultFirstFollowup, fmtWibDateTime, waLink } from "@/lib/ops-followup";
@@ -18,7 +19,7 @@ type Item = {
   draft: { text: string; at: string } | null;
   sent: { by: string; at: string; edited: boolean } | null;
 };
-type Resp = { sentSummary?: Array<{ name: string; sent: number; replied: number; closing: number }>; items: Item[]; stats: { total: number; terlambat: number; hariIni: number; adaDraf: number; selesaiSaya?: number } };
+type Resp = { sentSummary?: Array<{ name: string; sent: number; replied: number; closing: number }>; items: Item[]; stats: { total: number; terlambat: number; hariIni: number; adaDraf: number; selesaiSaya?: number; tim?: Array<{ nama: string; selesai: number }> } };
 
 const STATE: Record<Item["state"], { text: string; stripe: string; bg: string; fg: string }> = {
   terlambat: { text: "Terlambat", stripe: "#c0392b", bg: "#fdecea", fg: "#a52a1f" },
@@ -317,6 +318,7 @@ export default function FollowupAgentCard() {
             <Chip label="Jatuh tempo hari ini" value={data.stats.hariIni} tone="#a8f0cb" />
             <Chip label="Sudah ada draf" value={data.stats.adaDraf} />
             <ProgressHariIni className="col-span-2 rounded-2xl bg-white/12 px-4 py-3 sm:col-span-4" selesai={data.stats.selesaiSaya ?? 0} sisa={data.stats.hariIni} />
+            <TimHariIni className="col-span-2 sm:col-span-4" tim={data.stats.tim} />
           </div>
         ) : null}
       </div>

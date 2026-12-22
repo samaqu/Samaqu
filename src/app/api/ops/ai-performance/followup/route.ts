@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { isOpsAdmin, unauthorized, opsActorEmail } from "@/lib/ops-auth";
+import { isOpsAdmin, unauthorized, opsActorEmail, opsIdentity } from "@/lib/ops-auth";
+import { canManageAllLeads } from "@/lib/lead-guard";
+import { progresTimHariIni } from "@/lib/followup-tim";
 import { buildFollowupDraft } from "@/lib/followup-draft";
 import { getFonnteConfigs, normalizeWhatsappTarget, sendFonnteMessage } from "@/lib/fonnte";
 import { defaultFirstFollowup, isActiveTask, jakartaDayBounds, normalizeKontak, taskState } from "@/lib/ops-followup";
@@ -228,7 +230,17 @@ export async function GET(req: NextRequest) {
     hariIni: hitungOk ? cToday.count ?? 0 : items.filter((i) => i.state === "hari_ini").length,
     adaDraf: items.filter((i) => i.draft).length,
     selesaiSaya,
+    // Hanya untuk Owner/Leader (penanggung jawab): progres tiap admin hari ini di jalur Agent.
+    tim: undefined as undefined | Awaited<ReturnType<typeof progresTimHariIni>>,
   };
+  try {
+    const siapa = await opsIdentity(req);
+    if (siapa && canManageAllLeads({ name: siapa.name, email: siapa.email, role: siapa.role, isBot: siapa.isBot })) {
+      stats.tim = await progresTimHariIni(admin, startIso, endIso, "agent");
+    }
+  } catch {
+    stats.tim = undefined;
+  }
   return NextResponse.json({ items, stats, sentSummary: sent.summary });
 }
 
