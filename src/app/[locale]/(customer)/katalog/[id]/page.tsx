@@ -10,7 +10,7 @@ import KainSeriesModal from "@/components/KainSeriesModal";
 import { getKainSwatchColor } from "@/lib/kain-series-color";
 import Breadcrumb from "@/components/Breadcrumb";
 import { CartBadge } from "@/components/CartBadge";
-import { colorMap, type Product, type MediaItem } from "@/lib/katalog-data";
+import { colorMap, isPlaceholderHex, type Product, type MediaItem } from "@/lib/katalog-data";
 import { getCatalogProductById, getAvailableSeries, getRelatedProducts, getLenganPendekModel, type ModelOption, type SeriesOption } from "@/lib/db";
 import { LENGAN_PANJANG, LENGAN_PENDEK } from "@/lib/lengan-pendek";
 import { relatedProductTitle } from "@/lib/related-products";
@@ -319,7 +319,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         // Warna hex tersimpan (hex bebas dari admin) → fallback colorMap
         supabase.from("product_variants").select("color, hex").eq("product_id", id).then(({ data }) => {
           const map: Record<string, string> = {};
-          (data || []).forEach((v) => { if (v.hex) map[v.color] = v.hex; });
+          (data || []).forEach((v) => { if (v.hex && !isPlaceholderHex(v.hex, v.color)) map[v.color] = v.hex; });
           setColorHex(map);
         });
         // Baca color/size dari URL tanpa useSearchParams supaya halaman bisa diprerender.
@@ -402,7 +402,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         // Fetch color hex for the new product
         supabase.from("product_variants").select("color, hex").eq("product_id", activeSeriesId).then(({ data }) => {
           const map: Record<string, string> = {};
-          (data || []).forEach((v) => { if (v.hex) map[v.color] = v.hex; });
+          (data || []).forEach((v) => { if (v.hex && !isPlaceholderHex(v.hex, v.color)) map[v.color] = v.hex; });
           setColorHex(map);
         });
         // Fetch gallery for the new product

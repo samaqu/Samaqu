@@ -90,7 +90,18 @@ export const colorMap: Record<string, string> = {
   "Light Greige": "#c8bfb0",
   "Dark Taupe": "#5e5040",
   "Light Warm Grey": "#b5aa9a",
+  "Sand Beige": "#c9a97f",
+  "Warm Taupe": "#8b7a6a",
+  "Ash Grey": "#a9a9a6",
+  "Graphite Grey": "#4b4f54",
+  "Coffee Bean": "#4a2f23",
+  "Coffe Bean": "#4a2f23",
 };
+
+/** Admin mengisi #141414 (hitam) kalau warnanya belum ada di colorMap. Anggap itu "belum diatur" bila warnanya sudah dikenal. */
+export function isPlaceholderHex(hex: string | null | undefined, color: string): boolean {
+  return String(hex || "").toLowerCase() === "#141414" && !!colorMap[color];
+}
 
 /* ── Helper: generate product image placeholder color ── */
 function ph(category: Category): string {
