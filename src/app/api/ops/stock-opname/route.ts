@@ -44,6 +44,31 @@ async function readStockSource() {
   return buildOpnameLines((products || []) as any[], (variants || []) as any[]);
 }
 
+/**
+ * Sesi draft membekukan daftar barisnya saat dibuat. Ukuran/produk yang ditambahkan sesudahnya (kasus XXL, 22 Des 2026)
+ * disisipkan saat sesi dibuka; baris yang sudah ada tidak disentuh (kunci unik session+produk+warna+ukuran).
+ * Gagal = sesi tetap dibuka dengan baris lama.
+ */
+async function tambahBarisBaru(admin: ReturnType<typeof getSupabaseAdmin>, sessionId: string) {
+  try {
+    const { data: session } = await admin.from("stock_opname_sessions").select("status").eq("id", sessionId).maybeSingle();
+    if (!session || normalizeOpnameStatus(session.status) !== "draft") return;
+    const { data: ada, error } = await admin.from("stock_opname_lines").select("product_id, color, size").eq("session_id", sessionId);
+    if (error || !ada?.length) return;
+    const kunci = (l: { product_id: string; color: string; size: string }) =>
+      `${l.product_id}|${String(l.color).toLowerCase()}|${String(l.size).toUpperCase()}`;
+    const sudah = new Set(ada.map(kunci));
+    const baru = (await readStockSource()).filter((l) => !sudah.has(kunci(l)));
+    if (!baru.length) return;
+    const { error: insertError } = await admin
+      .from("stock_opname_lines")
+      .upsert(baru.map((l) => ({ ...l, session_id: sessionId })), { onConflict: "session_id,product_id,color,size", ignoreDuplicates: true });
+    if (insertError) console.error("[OPNAME] tambah baris baru:", insertError.message);
+  } catch (e) {
+    console.error("[OPNAME] tambah baris baru:", e);
+  }
+}
+
 function summarize(
   lines: Array<Pick<OpnameLine, "is_derived" | "is_series" | "system_stock" | "counted_stock" | "price">>,
 ) {
@@ -67,6 +92,7 @@ export async function GET(req: NextRequest) {
   const id = new URL(req.url).searchParams.get("id") || "";
 
   if (id) {
+    await tambahBarisBaru(admin, id);
     const [{ data: session, error }, { data: lines, error: lineError }] = await Promise.all([
       admin.from("stock_opname_sessions").select("*").eq("id", id).maybeSingle(),
       admin.from("stock_opname_lines").select("*").eq("session_id", id),
