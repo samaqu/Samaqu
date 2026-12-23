@@ -833,7 +833,7 @@ export default function WaInboxPanelView() {
                       </button>
                     ) : null}
                   </div>
-                  {picError ? <div style={{ background: "#fee2e2", color: "#991b1b", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, fontWeight: 600 }}>{picError}</div> : null}
+                  {picError || actionError ? <div style={{ background: "#fee2e2", color: "#991b1b", borderRadius: 8, padding: "6px 10px", fontSize: 12.5, fontWeight: 600 }}>{picError || actionError}</div> : null}
                 </div>
               ) : (
               <div style={{ position: "relative", background: "#fff", borderTop: `1px solid ${LINE}`, padding: "10px 12px", display: "grid", gap: 8 }}>
