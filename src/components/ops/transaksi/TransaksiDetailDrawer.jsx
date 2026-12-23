@@ -449,12 +449,8 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
     // Proses: pending → diproses (verifikasi pembayaran manual), sama dengan chip status di /admin.
     // Tidak ditampilkan untuk pesanan yang sudah diproses/lunas. Ditaruh sebagai aksi
     // utama kalau belum ada aksi utama lain (mis. pesanan belum bayar tanpa tombol bayar).
-    // Pre-order yang menunggu stok tidak bisa "diproses/dikirim" dari sini (server menolaknya):
-    // aksinya "Stok sudah ready" di menu Pre-Order.
-    const bisaProses =
-      !order.preorder_waiting &&
-      !order.dp_pending &&
-      order.status === "pending";
+    // Berlaku juga untuk PO website yang dibayar transfer: setelah lunas, PO masuk "Menunggu stok".
+    const bisaProses = !order.dp_pending && order.status === "pending";
     if (bisaProses && order.status !== stage) {
       aksi.push({
         key: "proses",

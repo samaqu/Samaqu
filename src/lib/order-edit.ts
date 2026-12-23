@@ -65,10 +65,12 @@ export function orderEditGuard(order?: EditableOrder | null): EditGuard {
   }
 
   // Pre-order yang masih menunggu stok: stoknya BELUM dipotong, jadi item boleh diubah selama barang
-  // belum ready. Hanya transaksi manual ops (PO tidak ada di website/reseller). Edit lewat
+  // belum ready. Berlaku untuk transaksi manual ops dan checkout website. Edit lewat
   // `samaqu_edit_preorder_items` yang tidak menyentuh stok. Setelah ready, aturan reguler berlaku.
   if (isPreorderWaiting(order)) {
-    if (sourceGroup !== "manual") return deny("Pre-order hanya untuk transaksi manual ops.");
+    if (sourceGroup !== "manual" && sourceGroup !== "website") {
+      return deny("Pre-order hanya bisa diubah untuk transaksi manual dan website.");
+    }
     if (order?.status !== "pending" && order?.status !== "diproses") {
       return deny("Item hanya bisa diubah saat status Belum Bayar atau Lunas. Untuk koreksi gunakan batal.");
     }
@@ -81,7 +83,7 @@ export function orderEditGuard(order?: EditableOrder | null): EditGuard {
       preorder: true,
       sourceGroup,
       reason: "",
-      warning: order?.paid_at
+      warning: sourceGroup === "manual" && order?.paid_at
         ? "Pre-order sudah lunas. Kalau total berubah, selisih harus diselesaikan manual (tagih atau kembalikan); sistem tidak menyesuaikan uang masuk."
         : "",
     };

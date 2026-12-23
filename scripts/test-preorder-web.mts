@@ -92,3 +92,14 @@ assert.ok(!check({ lines: [line("thobe-latte-karim", "M", 1.5)] }).ok);
 // Gagal: satu baris PO buruk menggagalkan seluruh pesanan campuran
 assert.ok(!check({ lines: [line("thobe-latte-karim"), line("thobe-navy-karim")] }).ok);
 console.log("test-preorder-web (aturan server): OK");
+
+// ── Ubah item PO: website boleh selama menunggu stok, open order tidak ──
+import { orderEditGuard } from "../src/lib/order-edit";
+const po = { order_number: "SMQ-1", source: "website", status: "pending", is_preorder: true, preorder_ready_at: null, stock_reserved: false };
+const web = orderEditGuard(po);
+assert.ok(web.canEdit && web.preorder === true && web.sourceGroup === "website");
+assert.ok(orderEditGuard({ ...po, status: "diproses" }).canEdit);
+assert.ok(!orderEditGuard({ ...po, status: "dibatalkan" }).canEdit);
+assert.ok(!orderEditGuard({ ...po, order_number: "CYO-1" }).canEdit);
+assert.ok(orderEditGuard({ ...po, source: "whatsapp" }).canEdit);
+console.log("test-preorder-web (ubah item): OK");

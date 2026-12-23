@@ -168,8 +168,11 @@ export async function PATCH(request: NextRequest) {
         const act = String(action || "");
         const blockedWhileWaiting = ["createJnt", "manualResi", "gosendShip", "gosendDone", "markShipped"];
         const isStatusChip = !act && Boolean(status);
+        // PO website yang belum dibayar: pending → diproses = verifikasi transfer, bukan pengiriman. Boleh.
+        const isPaymentVerify = isStatusChip && status === "diproses" && poRow.status === "pending";
         if (
           isPreorderWaiting(poRow) &&
+          !isPaymentVerify &&
           (blockedWhileWaiting.includes(act) || (isStatusChip && status !== "dibatalkan"))
         ) {
           return NextResponse.json({ error: PREORDER_NOT_READY_MESSAGE }, { status: 400 });

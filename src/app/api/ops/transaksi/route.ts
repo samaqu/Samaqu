@@ -1791,7 +1791,7 @@ export async function PATCH(req: NextRequest) {
         // terkunci (checkout yang menentukan), tapi Catatan tetap boleh diisi admin — RPC
         // `samaqu_edit_order_items` sekarang ikut membaca `shipping_notes` di luar grup manual.
         body?.notes !== undefined
-        ? { shipping_notes: notes }
+        ? { shipping_notes: notes, ...(isPoEdit && editDeadlineResult?.ok ? { preorder_deadline: editDeadlineResult.value } : {}) }
         : null;
 
     const { data: rpcResult, error: rpcError } = isPoEdit
