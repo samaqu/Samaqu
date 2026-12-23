@@ -261,7 +261,7 @@ export function Toaster({
                 onDismiss={() => dismiss(toast.id)}
                 onRetry={() => retry(toast)}
                 onUndo={() => undo(toast)}
-                paused={expanded || tabHidden}
+                paused={tabHidden}
                 position={position}
                 toast={toast}
               />
@@ -455,7 +455,8 @@ function ToastItem({
     return () => controls.stop();
   }, [counted, progress, work]);
 
-  // A settled toast drains, then leaves. Hovering or hiding the tab pauses it.
+  // A settled toast drains, then leaves. Only hiding the tab pauses it: pausing on hover
+  // kept it forever when it landed under a resting mouse.
   useEffect(() => {
     if (!settled) {
       life.set(1);

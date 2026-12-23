@@ -325,7 +325,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
   // Tema pink hanya untuk panel admin; dashboard ops tetap slate/black.
   const isPanelForm = variant === "panel";
   const { toast } = useToast();
-  // Toast "janji" Kokonut: Mencatat… → Tercatat/Gagal (dengan Coba lagi). Dipasang di bawah-kanan layar.
+  // Toast "janji" Kokonut: Mencatat… → Tercatat/Gagal (dengan Coba lagi). Dipasang di kanan atas layar.
   const saveToaster = usePromiseToast();
   const queryClient = useQueryClient();
 

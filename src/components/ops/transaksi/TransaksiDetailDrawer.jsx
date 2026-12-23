@@ -737,8 +737,9 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
           />
         ) : null}
       </PanelDetailShell>
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[10000] w-[min(360px,calc(100vw-2rem))]">
-        <Toaster toaster={prosesToaster} className="pointer-events-none [&_li]:pointer-events-auto" />
+      {/* top-16: tepat di bawah tombol tutup (X) panel supaya tidak tertutup toast. */}
+      <div className="pointer-events-none fixed top-16 right-4 z-[10000] w-[min(360px,calc(100vw-2rem))]">
+        <Toaster toaster={prosesToaster} position="top" className="pointer-events-none [&_li]:pointer-events-auto" />
       </div>
       </>
     );
