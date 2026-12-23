@@ -44,4 +44,24 @@ check('balasan admin berupa foto saja diberi keterangan', () => {
 check('balasan kosong tanpa lampiran dilewati', () => {
   assert.equal(mergeAdminReplies(recent, [adm('a4', '24', '   ')]).length, 3);
 });
+// Kasus 24 Des 2026: pesanan Thobe dari tombol, lalu 15 pesan pendek sebelum invoice.
+const chatThobe: HistoryRow[] = [
+  row('t01', '16', 'Halo, saya mau pesan produk:\nThobe Deep Maroon - B-02 - Jiharkah - Ukuran M (Pre-Order 21 hari)\nHarga: Rp 399.000\nJumlah: 1', 'Boleh info tinggi dan berat badannya Ka?'),
+  row('t02', '18', 'Tinggi 152 berat 44kg', 'Pakai size XS ya Ka.'),
+  row('t03', '19', 'Jdi totalnya', 'Thobe Deep Maroon Jiharkah size XS Rp399.000\nKabak Rp80.000\n\nTotalnya Rp514.000 belum termasuk ongkir Ka.'),
+  ...['Mau', 'Brp nya bingung', 'Maksudnya kabak', 'Bisa', 'Ok', '8cm', 'Iy', 'Kirim poto nya', '04 aj', 'EZ'].map((m, i) => row(`t${i + 10}`, String(20 + i), m, 'Siap Ka')),
+].reverse();
+check('pesanan dari tombol dan total terakhir tetap terbaca walau sudah jauh di atas', () => {
+  const ids = pickHistory(chatThobe).map((r) => r.id);
+  assert.deepEqual(ids.slice(0, 2), ['t01', 't03']);
+  assert.equal(ids.length, 10);
+});
+check('pesanan tombol lebih tua dari 3 hari tidak dibawa', () => {
+  const lama = chatThobe.map((r) => (r.id === 't01' ? { ...r, created_at: '2026-12-03T01:00:00+00:00' } : r));
+  assert.equal(pickHistory(lama).some((r) => r.id === 't01'), false);
+});
+check('invoice format baru dikenali sebagai rekap', () => {
+  const inv = row('inv', '10', 'Budi', 'Ini rinciannya ya Ka:\n\nINVOICE PESANAN SAMAQU');
+  assert.equal(pickHistory([...chatThobe, inv]).some((r) => r.id === 'inv'), true);
+});
 console.log(`\n${ok} uji lolos`);

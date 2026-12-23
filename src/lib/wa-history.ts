@@ -1,15 +1,19 @@
 /**
- * Riwayat percakapan WhatsApp untuk bot: 8 pesan terakhir + sampai 3 "pesan penting" yang lebih lama
- * (alamat, rekap pesanan, bukti transfer).
+ * Riwayat percakapan WhatsApp untuk bot: 8 pesan terakhir + sampai 5 "pesan penting" yang lebih lama
+ * (alamat, rekap pesanan, bukti transfer, pesan pesanan dari tombol katalog, balasan terakhir yang menyebut total).
  *
  * Dulu hanya 8 pesan terakhir, sehingga di chat yang banyak balasan pendek alamat dan rekap terdorong keluar
- * dan bot meminta data yang sudah ada. Pesan penting dipotong supaya prompt tidak membengkak (maksimal 11 baris).
+ * dan bot meminta data yang sudah ada. Pesan penting dipotong supaya prompt tidak membengkak (maksimal 13 baris).
+ *
+ * Kasus 24 Des 2026: pesanan Thobe dari tombol sudah 15 pesan di atas, invoice hanya memuat Kabak dan customer transfer kurang.
  */
 
 export const HISTORY_SCAN = 40;
 export const HISTORY_RECENT = 8;
 const ANCHOR_MESSAGE_MAX = 600;
 const ANCHOR_REPLY_MAX = 900;
+/** Pesanan/total yang lebih tua dari ini dianggap urusan lama, supaya barangnya tidak terbawa ke invoice baru. */
+const ORDER_ANCHOR_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 export interface HistoryRow {
   id: string;
@@ -27,7 +31,9 @@ export const isAddressMessage = (r: HistoryRow) => {
   const m = String(r.message || "");
   return m.length >= 30 && ADDRESS_HINT.test(m);
 };
-export const isRecapReply = (r: HistoryRow) => /ini rekap pesanannya/i.test(String(r.reply_text || ""));
+export const isRecapReply = (r: HistoryRow) => /ini rekap pesanannya|ini rinciannya ya/i.test(String(r.reply_text || ""));
+export const isOrderRequest = (r: HistoryRow) => /saya mau pesan produk/i.test(String(r.message || ""));
+export const isTotalReply = (r: HistoryRow) => /\btotal(nya)?\b[^\n]{0,25}rp\s?\d/i.test(String(r.reply_text || ""));
 export const hasProof = (r: HistoryRow) => Boolean(r.media_key);
 
 export interface AdminReplyRow {
@@ -65,7 +71,10 @@ export function pickHistory(recent: HistoryRow[]): HistoryRow[] {
   const latest = recent.slice(0, HISTORY_RECENT);
   const older = recent.slice(HISTORY_RECENT);
   const anchors: HistoryRow[] = [];
-  for (const test of [isAddressMessage, isRecapReply, hasProof]) {
+  const newest = Date.parse(String(recent[0]?.created_at ?? ""));
+  const masihBaru = (test: (r: HistoryRow) => boolean) => (r: HistoryRow) =>
+    test(r) && !(newest - Date.parse(r.created_at) > ORDER_ANCHOR_MAX_AGE_MS);
+  for (const test of [isAddressMessage, isRecapReply, hasProof, masihBaru(isOrderRequest), masihBaru(isTotalReply)]) {
     // Pesan penting yang sudah ada di 8 terakhir tidak perlu diambil lagi dari yang lebih lama.
     if (latest.some(test)) continue;
     const found = older.find(test);
