@@ -54,7 +54,6 @@ import { formatWeightExact } from "@/lib/shipping-weight";
 import { LENGAN_PANJANG, LENGAN_PENDEK, isLenganPendekRow } from "@/lib/lengan-pendek";
 import { PREORDER_CUSTOMER_DAYS, PREORDER_PRODUCTION_DAYS, addDaysToDate, PREORDER_DP_PERCENT, parsePreorderDpAmount, preorderDpFor } from "@/lib/preorder";
 import { formatRupiah, isoToWibInput, itemSummaryLabel, itemSummaryParts, wibNow, wibToIso } from "@/components/ops/transaksi/transaksi-format";
-import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
 import DuplicateOrderWarning from "@/components/ops/transaksi/DuplicateOrderWarning";
 import WilayahSelect from "@/components/ops/transaksi/WilayahSelect";
 import { useToast } from "@/components/ops/ui/use-toast";
@@ -364,20 +363,11 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
    * berisi `pay` (lihat `promoOngkirDipakai`), jadi mengetik ongkir sendiri / pindah kurir otomatis melepasnya.
    */
   const [promoOngkir, setPromoOngkir] = useState(null);
-  /**
-   * Setelah transaksi tersimpan, drawer TIDAK langsung ditutup: diganti panel "Transaksi tercatat"
-   * yang isinya aksi resi (buat + cetak), supaya admin tidak perlu mencari barisnya di daftar.
-   */
-  const [savedOrder, setSavedOrder] = useState(null);
+  /** Naik tiap form dibuka/ditutup: "Coba lagi" di toast tidak boleh menutup form lain yang sedang diisi. */
+  const formSesiRef = useRef(0);
   const prefilledFor = useRef(null);
   /** Penanda pelanggan yang alamatnya sudah diisi otomatis (sekali per pelanggan). */
   const prefilledAddressFor = useRef(null);
-  /**
-   * Penanda "mulai transaksi baru": dinaikkan saat admin mau input transaksi berikutnya dari
-   * panel "Transaksi tercatat". Efek reset memakai nilai ini sebagai dependensi, jadi form
-   * dikosongkan lewat jalur yang SAMA dengan saat drawer dibuka (tidak ada dua aturan reset).
-   */
-  const [resetKey, setResetKey] = useState(0);
   /** Nomor pesanan sumber alamat yang sedang terisi otomatis (ditampilkan sebagai keterangan). */
   const [addressPrefilledFrom, setAddressPrefilledFrom] = useState("");
   /** Pemilih produk cepat: kata kunci + chip kategori (dipakai pada baris item yang terbuka). */
@@ -571,6 +561,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
 
   /* ── Nilai awal: transaksi baru (waktu sekarang) atau yang sedang diubah ── */
   useEffect(() => {
+    formSesiRef.current += 1;
     if (!isOpen) {
       prefilledFor.current = null;
       prefilledAddressFor.current = null;
@@ -581,10 +572,6 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
     setDupMatches(null);
     setTouched(false);
     setSaveAttempted(false);
-    // Panel "Transaksi tercatat" milik simpan sebelumnya harus hilang saat drawer dibuka lagi
-    // atau saat admin mulai transaksi baru — dulu tidak direset sehingga form tampak "tidak
-    // kereset" (masih memperlihatkan transaksi yang barusan disimpan).
-    setSavedOrder(null);
     setNewAddressForCustomer(false);
     setAddressEditing(false);
     setAddressBackup(null);
@@ -681,7 +668,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
       setItems([emptyRow()]);
       prefilledFor.current = null;
     }
-  }, [isOpen, initialData, resetKey, presetPreorder]);
+  }, [isOpen, initialData, presetPreorder]);
 
   /* ── Pelanggan terdaftar: alamat utama langsung terpilih ── */
   useEffect(() => {
@@ -1291,16 +1278,6 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
     updateForm({ shipping_cost: digits(service?.cost), shipping_method: "", courier_on: false });
   };
 
-  /** Setelah resi dibuat dari panel "Transaksi tercatat", simpan nomor resinya di panel. */
-  const handleResiCreated = (patch, refreshFromServer = false) => {
-    if (patch && !refreshFromServer) {
-      setSavedOrder((current) => (current ? { ...current, ...patch } : current));
-    }
-    // Daftar transaksi di belakang drawer juga harus ikut segar, supaya kolom No. Resi /
-    // penanda packing langsung berubah tanpa reload (dulu hanya panel ini yang diperbarui).
-    queryClient.invalidateQueries({ queryKey: ["transaksi"] });
-  };
-
   /**
    * Pilihan pelanggan = SEMUA pelanggan (termasuk yang hanya punya pesanan batal dan yang
    * belum punya alamat) supaya admin dari tab mana pun tetap bisa memilih. Yang alamatnya
@@ -1859,17 +1836,20 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
       : "";
 
   const mutation = useMutation({
-    // Hasil disalurkan balik ke useMutation (onSuccess/onError tetap jalan seperti sebelumnya);
+    // Hasil disalurkan balik ke useMutation (isPending/onError tetap jalan);
     // toast menampilkan prosesnya. "Coba lagi" di toast menjalankan penyimpanan yang sama sekali lagi
     // dan menyegarkan daftar; peringatan pesanan kembar tetap ditahan server.
     mutationFn: (data) =>
       new Promise((resolve, reject) => {
+        const sesi = formSesiRef.current;
         saveToaster.show(
           async () => {
             try {
               const result = await runSave(data);
               resolve(result);
-              queryClient.invalidateQueries({ queryKey: ["transaksi"] });
+              // Di sini (bukan onSuccess) supaya "Coba lagi" yang berhasil juga menutup form.
+              onSaved?.();
+              if (formSesiRef.current === sesi) onClose();
               return result;
             } catch (error) {
               reject(error);
@@ -1892,27 +1872,6 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
           },
         );
       }),
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["transaksi"] });
-      onSaved?.();
-      setTouched(false);
-      // Lanjut ke panel "Transaksi tercatat" (bukan menutup drawer) supaya bisa langsung
-      // buat/cetak resi. Datanya diambil dari respons server + data awal saat mode Ubah.
-      setSavedOrder({
-        order_number: result?.order_number || initialData?.order_number || "",
-        total: Number(result?.total ?? total) || 0,
-        status: initialData?.status || "diproses",
-        awb_no: initialData?.awb_no || "",
-        shipping_status: initialData?.shipping_status || "",
-        // Dipakai panel "Transaksi tercatat" untuk memilih aksi: resi J&T atau tombol GoSend.
-        shipping_method: courierMethod || form?.shipping_method || (form?.courier_on ? "" : initialData?.shipping_method) || "",
-        customer_name: recipientName || initialData?.customer_name || "",
-        // PO yang menunggu stok belum bisa dibuatkan resi (panel resi menampilkan penjelasan).
-        is_preorder: isPo,
-        preorder_waiting: isPo && !initialData?.preorder_ready_at,
-        isEdit,
-      });
-    },
     onError: (error) => {
       // Server menahan transaksi karena mirip pesanan yang masih terbuka: tampilkan peringatan
       // (bukan pesan error biasa) supaya admin bisa memeriksa atau memilih "Tetap simpan".
@@ -2098,8 +2057,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
 
   return (
     <>
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[10000] w-[min(360px,calc(100vw-2rem))]">
-      <Toaster toaster={saveToaster} className="pointer-events-none [&_li]:pointer-events-auto" />
+    <div className="pointer-events-none fixed top-4 right-4 z-[10000] w-[min(360px,calc(100vw-2rem))]">
+      <Toaster toaster={saveToaster} position="top" className="pointer-events-none [&_li]:pointer-events-auto" />
     </div>
     <AnimatePresence>
       {isOpen && form && (
@@ -2124,7 +2083,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
             aria-label={isEdit ? "Ubah transaksi" : "Tambah transaksi"}
           >
             {/* Header menempel: judul + indikator langkah */}
-            {isPanelForm && isEdit && !savedOrder ? (
+            {isPanelForm && isEdit ? (
               /* Panel admin: header bergradasi biru muda → pink, sapaan + chip nomor & status bayar. */
               <div
                 className="shrink-0 px-5 sm:px-6 pt-5 pb-4"
@@ -2175,14 +2134,10 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                    {savedOrder ? "Transaksi Tercatat" : isEdit ? "Ubah Transaksi" : "Tambah Transaksi"}
+                    {isEdit ? "Ubah Transaksi" : "Tambah Transaksi"}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {savedOrder
-                      ? `No. Order ${savedOrder.order_number}`
-                      : isEdit
-                        ? `No. Order ${initialData?.order_number}`
-                        : "Transaksi manual langsung berstatus Lunas"}
+                    {isEdit ? `No. Order ${initialData?.order_number}` : "Transaksi manual langsung berstatus Lunas"}
                   </p>
                 </div>
                 <button
@@ -2195,8 +2150,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
               </div>
 
               {/* Stepper: di mode Ubah semua langkah boleh diklik bebas (data sudah terisi);
-                  di mode Tambah hanya langkah yang sudah selesai. Disembunyikan saat tersimpan. */}
-              <ol className={`flex items-center gap-1.5 mt-3 ${savedOrder ? "hidden" : ""}`}>
+                  di mode Tambah hanya langkah yang sudah selesai. */}
+              <ol className="flex items-center gap-1.5 mt-3">
                 {stepLabels.map((label, index) => {
                   const done = index < step;
                   const active = index === step;
@@ -2247,35 +2202,6 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
               className="transaksi-body no-scrollbar flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-3 space-y-3.5"
               style={{ scrollbarWidth: "none" }}
             >
-              {/* Setelah tersimpan: panel "Transaksi tercatat" — langsung bisa buat & cetak resi,
-                  jadi admin tidak perlu mencari barisnya lagi di daftar. */}
-              {savedOrder ? (
-                <div className="space-y-3.5">
-                  <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-900/20 px-4 py-3.5">
-                    <p className="text-sm font-black text-emerald-800 dark:text-emerald-200">
-                      {savedOrder.isEdit ? "✅ Transaksi diperbarui" : "✅ Transaksi tercatat"}
-                    </p>
-                    <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200 mt-1">
-                      No. Order <b className="font-mono">{savedOrder.order_number}</b>
-                      {savedOrder.total ? ` · Rp ${formatRupiah(savedOrder.total)}` : ""}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                      {isGosend(savedOrder.shipping_method) ? "Pengiriman GoSend" : isCustomCourier(savedOrder.shipping_method) ? "Pengiriman Kurir Lain" : "Pengiriman J&T"}
-                    </p>
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-3 space-y-2.5">
-                      <TransaksiResiPanel order={savedOrder} onResiCreated={handleResiCreated} />
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Transaksi sudah masuk ke daftar Transaksi. Tutup panel ini kalau sudah selesai.
-                  </p>
-                </div>
-              ) : (
-                <>
               {/* ── Panel admin: kartu tips + ringkasan pelanggan (tampilan saja) ── */}
               {isPanelForm && isEdit && (
                 <>
@@ -4788,15 +4714,12 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                 </>
               )}
 
-                </>
-              )}
-
               {/* Tombol simpan untuk Enter; tombol aslinya ada di footer yang menempel */}
               <button type="submit" className="hidden" aria-hidden="true" />
             </form>
 
             {/* Footer menempel: Total di kiri, aksi di kanan — tidak ikut ter-scroll */}
-            {isPanelForm && isEdit && !savedOrder ? (
+            {isPanelForm && isEdit ? (
               <div
                 className="shrink-0 px-5 sm:px-6 py-4"
                 style={{
@@ -4909,7 +4832,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                   {initialData.edit_warning}
                 </p>
               ) : null}
-              {!savedOrder && changeSummary ? (
+              {changeSummary ? (
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
                   {changeSummary}
                 </p>
@@ -4924,34 +4847,6 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {/* Sudah tersimpan → footer cukup satu aksi: tutup panel (aksinya pindah ke
-                      panel "Transaksi tercatat" yang berisi Buat Resi & Cetak Resi). */}
-                  {savedOrder ? (
-                    <>
-                      {/* Selesai simpan, admin biasanya langsung input transaksi berikutnya.
-                          Tombol ini mengosongkan form lewat efek reset yang sama (drawer tetap
-                          terbuka, tanpa reload dan tanpa menampilkan data transaksi lama). */}
-                      {/* Tombol ini hanya untuk transaksi BARU: kalau tadi menyimpan perubahan
-                          (Ubah), mengosongkan form justru membingungkan. */}
-                      {!savedOrder.isEdit ? (
-                        <button
-                          type="button"
-                          onClick={() => setResetKey((k) => k + 1)}
-                          className="px-4 py-2.5 bg-white dark:bg-slate-800 border-2 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700 transition-all"
-                        >
-                          Tambah transaksi lagi
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 transition-all"
-                      >
-                        Tutup
-                      </button>
-                    </>
-                  ) : (
-                    <>
                   {step > 0 && (
                     <button
                       type="button"
@@ -4995,8 +4890,6 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       <Save size={16} />
                       {mutation.isPending ? "Menyimpan..." : "Simpan Transaksi"}
                     </button>
-                  )}
-                    </>
                   )}
                 </div>
               </div>

@@ -207,9 +207,12 @@ export type PromiseToaster = ReturnType<typeof usePromiseToast>;
 export function Toaster({
   toaster,
   className,
+  position = "bottom",
 }: {
   toaster: PromiseToaster;
   className?: string;
+  /** Sisi tempat toast terbaru menempel; tumpukannya melebar ke arah sebaliknya. */
+  position?: "top" | "bottom";
 }) {
   const { toasts, dismiss, retry, undo } = toaster;
   const [expanded, setExpanded] = useState(false);
@@ -248,7 +251,7 @@ export function Toaster({
         }}
         onPointerLeave={() => setExpanded(false)}
       >
-        <ol className="absolute inset-x-0 bottom-0">
+        <ol className={cn("absolute inset-x-0", position === "top" ? "top-0" : "bottom-0")}>
           <AnimatePresence initial={false}>
             {ordered.map((toast, index) => (
               <ToastItem
@@ -259,6 +262,7 @@ export function Toaster({
                 onRetry={() => retry(toast)}
                 onUndo={() => undo(toast)}
                 paused={expanded || tabHidden}
+                position={position}
                 toast={toast}
               />
             ))}
@@ -408,6 +412,7 @@ function ToastItem({
   index,
   expanded,
   paused,
+  position,
   onDismiss,
   onRetry,
   onUndo,
@@ -416,6 +421,7 @@ function ToastItem({
   index: number;
   expanded: boolean;
   paused: boolean;
+  position: "top" | "bottom";
   onDismiss: () => void;
   onRetry: () => void;
   onUndo: () => void;
@@ -468,13 +474,14 @@ function ToastItem({
 
   const front = index === 0;
   const hidden = index >= VISIBLE;
-  const y = expanded ? -index * (TOAST_H + GAP) : -index * 12;
+  const dir = position === "top" ? 1 : -1;
+  const y = dir * index * (expanded ? TOAST_H + GAP : 12);
   const scale = expanded ? 1 : 1 - index * 0.05;
 
   return (
     <motion.li
       animate={{ y, scale, opacity: hidden ? 0 : 1 }}
-      className="absolute inset-x-0 bottom-0 origin-top touch-pan-y"
+      className={cn("absolute inset-x-0 touch-pan-y", position === "top" ? "top-0 origin-bottom" : "bottom-0 origin-top")}
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={{ left: 0.05, right: 0.9 }}
@@ -482,13 +489,13 @@ function ToastItem({
         swiped
           ? { x: "110%", opacity: 0, transition: { duration: 0.2 } }
           : {
-              y: y + 10,
+              y: y - dir * 10,
               opacity: 0,
               scale: scale * 0.97,
               transition: { duration: 0.15, ease: EASE_OUT },
             }
       }
-      initial={{ y: TOAST_H, opacity: 0, scale: 1 }}
+      initial={{ y: -dir * TOAST_H, opacity: 0, scale: 1 }}
       onDragEnd={(_, info) => {
         // A quick flick is enough; a slow drag has to go most of the way.
         if (info.offset.x > 100 || info.velocity.x > 400) {

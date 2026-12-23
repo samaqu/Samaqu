@@ -895,8 +895,7 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
                   {isGosend(order.shipping_method) ? "Pengiriman GoSend" : isCustomCourier(order.shipping_method) ? "Pengiriman Kurir Lain" : "Pengiriman J&T"}
                 </p>
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-3 space-y-2.5">
-                  {/* Nomor resi + tombol cetak + tombol Buat Resi — komponen bersama dengan
-                      panel "Transaksi tercatat" setelah menyimpan transaksi baru. */}
+                  {/* Nomor resi + tombol cetak + tombol Buat Resi. */}
                   <TransaksiResiPanel
                     order={order}
                     onResiCreated={onResiCreated}

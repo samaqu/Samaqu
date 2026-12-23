@@ -1,9 +1,7 @@
 "use client";
 
 /**
- * Panel resi J&T untuk menu Transaksi (ops) — dipakai di DUA tempat supaya perilakunya sama persis:
- *  1. drawer Detail Transaksi (section "Pengiriman J&T"), dan
- *  2. panel "Transaksi tercatat" setelah menyimpan transaksi baru.
+ * Panel resi J&T untuk menu Transaksi (ops), dipakai di drawer Detail Transaksi (section "Pengiriman J&T").
  *
  * Isinya: tampilan nomor resi (bisa disalin) + status kirim + tombol cetak dua ukuran, dan tombol
  * "Buat Resi" dengan pra-cek + dialog konfirmasi bila resinya belum ada.
