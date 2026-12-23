@@ -738,14 +738,15 @@ export default function WaInboxPanelView() {
                     Hanya lihat
                   </span>
                 ) : null}
-                {!currentLocked && current.pending > 0 ? (
+                {/* Tampil juga saat PIC chat orang lain: izinnya ikut PIC lead dan diputuskan server. */}
+                {current.pending > 0 ? (
                   <button
                     type="button"
                     onClick={onMarkReplied}
                     disabled={repliedBusy}
                     title="Chat ini sudah Anda balas lewat HP. Menutup status Belum dibalas tanpa mengirim apa pun ke pelanggan."
                     style={{
-                      marginLeft: "auto",
+                      marginLeft: currentLocked ? 0 : "auto",
                       border: "1px solid #bbf7d0",
                       background: "#f0fdf4",
                       color: "#166534",

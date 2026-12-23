@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { assignUnownedChats, filterBulkSenders, guardPic, ownersFor, picRestrictionOff, takePic } from "@/lib/wa-assign";
+import { assignUnownedChats, filterBulkSenders, guardLeadPic, guardPic, ownersFor, picRestrictionOff, takePic } from "@/lib/wa-assign";
 
 /**
  * Penerus (proxy) Inbox WhatsApp untuk panel admin → fungsi `wa-admin` di Academy.
@@ -18,9 +18,10 @@ import { assignUnownedChats, filterBulkSenders, guardPic, ownersFor, picRestrict
  *   WA_ADMIN_PROXY_SECRET     — kunci acak (min. 24 karakter) yang SAMA dengan secret Edge Function wa-admin
  * Saklar darurat: hapus WA_ADMIN_PROXY_SECRET → jalur ini mati, bot dan inbox Academy tidak terpengaruh.
  *
- * Gembok PIC (tahap 5b-2, `lib/wa-assign.ts`): reply, takeover, release, mark-replied ditolak (403) bila chat itu PIC-nya
+ * Gembok PIC (tahap 5b-2, `lib/wa-assign.ts`): reply, takeover, release ditolak (403) bila chat itu PIC-nya
  * admin lain; Owner/Leader harus "Ambil alih" dulu (`take-pic`, tercatat di wa_chat_owner_log). Chat tanpa PIC boleh
  * ditangani siapa saja dan yang menangani jadi PIC. "Tandai semua dibalas": admin biasa hanya chat miliknya/tanpa PIC.
+ * Catat closing dan mark-replied ikut PIC LEAD (`guardLeadPic`), bukan PIC chat: admin membalas dari aplikasi WA.
  * Saklar darurat gembok: env `WA_PIC_RESTRICT=off` (tanpa deploy). Gagal membaca tabel PIC = diizinkan (fail-open).
  * Inbox Academy TIDAK dibatasi.
  */
@@ -138,8 +139,10 @@ export async function POST(req: NextRequest) {
     if (!/^\d{6,20}$/.test(sender)) {
       return NextResponse.json({ ok: false, error: "Nomor pengirim tidak valid." }, { status: 400 });
     }
-    const guard = await guardPic(sender, identity.userId, identity.role, { claim: true });
+    const guard = await guardLeadPic(sender, identity);
     if (!guard.ok) return forbiddenJson(guard.error);
+    // Chat yang belum bertuan tetap diklaim seperti sebelumnya; hasilnya tidak menentukan izin.
+    await guardPic(sender, identity.userId, identity.role, { claim: true });
     return markRepliedOnPhone(sender, identity.name || identity.email);
   }
   if (String(rawBody?.action ?? "") === "take-pic") {
@@ -167,7 +170,7 @@ export async function POST(req: NextRequest) {
     const sender = String(args?.nomor ?? "");
     if (!args || !/^\d{6,20}$/.test(sender)) return NextResponse.json({ ok: false, error: "Data closing tidak valid." }, { status: 400 });
     // Mencatat closing bukan mengambil alih chat: PIC tidak berubah (chat bot tetap dipegang bot).
-    const guard = await guardPic(sender, identity.userId, identity.role, { claim: false });
+    const guard = await guardLeadPic(sender, identity);
     if (!guard.ok) return forbiddenJson(guard.error);
     try {
       const res = await fetch(`${ACADEMY_URL}/functions/v1/wa-agent`, {

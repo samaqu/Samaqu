@@ -19,6 +19,8 @@
  */
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { canManageAllLeads, isOwnLead, type LeadActor } from "@/lib/lead-guard";
+import { findMatchableLead } from "@/lib/ops-lead-sync";
 
 export const ONLINE_WINDOW_MS = 5 * 60_000;
 const CANDIDATE_WINDOW_MS = 24 * 3600_000;
@@ -259,8 +261,7 @@ async function writePicLog(sender: string, fromUserId: string | null, toUserId: 
 export type PicGuard = { ok: true; claimed?: boolean } | { ok: false; error: string };
 
 /**
- * Gembok PIC untuk satu chat: dipanggil route wa-panel SEBELUM aksi yang mengubah sesuatu (reply, takeover, release,
- * mark-replied). `claim` = aksi ini membuat yang bertindak jadi PIC bila chat belum bertuan.
+ * Gembok PIC untuk satu chat: dipanggil route wa-panel SEBELUM aksi yang mengubah sesuatu (reply, takeover, release). `claim` = aksi ini membuat yang bertindak jadi PIC bila chat belum bertuan.
  * Gagal membaca tabel = DIIZINKAN (fail-open): masalah di tabel PIC tidak boleh mengunci admin dari pekerjaannya.
  */
 export async function guardPic(sender: string, userId: string, role: string, opts: { claim: boolean }): Promise<PicGuard> {
@@ -302,6 +303,32 @@ export async function guardPic(sender: string, userId: string, role: string, opt
     return { ok: true };
   } catch (error) {
     console.error("[WA-PIC] gembok gagal dibaca, diizinkan:", error);
+    return { ok: true };
+  }
+}
+
+/** Putusan dari PIC LEAD (murni): lead admin lain ditolak; PIC Agent, kosong, atau belum ada lead boleh siapa saja. */
+export function decideLeadPic(actor: LeadActor, pic: string | null | undefined): PicGuard {
+  const owner = String(pic ?? "").trim();
+  if (!owner || owner.toLowerCase() === "agent" || canManageAllLeads(actor) || isOwnLead(actor, owner)) return { ok: true };
+  return { ok: false, error: `PIC lead ini ${owner}. Hanya ${owner}, Owner, dan Leader yang bisa. Kalau PIC-nya salah, minta Leader menggantinya di Leads.` };
+}
+
+/**
+ * Gembok untuk catat closing dan "Sudah dibalas di HP": ikut PIC LEAD, bukan PIC chat. Admin membalas dari aplikasi WA,
+ * sedangkan PIC chat dibagi otomatis dan bisa berbeda (keputusan Surya, 23 Des 2026). Gagal membaca = diizinkan (fail-open).
+ */
+export async function guardLeadPic(sender: string, actor: LeadActor): Promise<PicGuard> {
+  if (picRestrictionOff()) return { ok: true };
+  try {
+    const db = getSupabaseAdmin();
+    const lead = await findMatchableLead(db, { whatsapp: sender });
+    if (!lead) return { ok: true };
+    const { data, error } = await db.from("leads").select("pic").eq("id", lead.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return decideLeadPic(actor, data?.pic);
+  } catch (error) {
+    console.error("[WA-PIC] PIC lead gagal dibaca, diizinkan:", error);
     return { ok: true };
   }
 }
