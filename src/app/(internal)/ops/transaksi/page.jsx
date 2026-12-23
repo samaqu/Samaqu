@@ -66,6 +66,16 @@ function DeadlineCell({ value }) {
   );
 }
 
+/**
+ * Direfund PENUH dan resinya belum dibuat: tidak ada yang perlu dipacking. Refund sebagian (sebagian barang, atau
+ * hanya mengembalikan kelebihan bayar) tetap antre karena barangnya masih harus dikirim.
+ */
+const refundTanpaKirim = (order) =>
+  Boolean(order.refund) &&
+  !order.refund.partial &&
+  order.refund.total >= orderRevenue(order) &&
+  matchesStage(order, "belum_dipacking");
+
 export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   // `variant="panel"` merender tampilan ala mockup (panel admin). Default "ops" = tak berubah.
   const isPanel = variant === "panel";
@@ -149,6 +159,8 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         if (poFilter === "dp" && !order.dp_pending) return false;
       } else if (!matchesStage(order, stageFilter)) {
         // Saring per TAHAP (order-flow, sama seperti halaman Pesanan admin).
+        return false;
+      } else if (stageFilter === "belum_dipacking" && refundTanpaKirim(order)) {
         return false;
       }
       if (selectedDate && order.date_wib !== selectedDate) return false;
@@ -464,7 +476,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         0,
       ),
       unpaid: counts.belum_bayar,
-      toProcess: counts.perlu_diproses,
+      toProcess: counts.perlu_diproses - orders.filter(refundTanpaKirim).length,
     };
   }, [orders, selectedDate]);
 
@@ -475,7 +487,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   // Dihitung dari daftar yang TAMPIL (tanpa PO menunggu stok) supaya angka tab = isi tabel.
   const stageTabs = useMemo(() => stageTabsWithCounts(listOrders), [listOrders]);
 
-  const belumDipacking = useMemo(() => countByStage(listOrders, "belum_dipacking"), [listOrders]);
+  const belumDipacking = useMemo(() => countByStage(listOrders.filter((order) => !refundTanpaKirim(order)), "belum_dipacking"), [listOrders]);
 
   // Ringkasan menu Pre-Order (dari semua PO bulan terpilih + antrean stok dari server).
   const poStats = useMemo(() => {
@@ -996,6 +1008,8 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             <small className="pack-todo">Menunggu stok</small>
                           ) : order.dp_pending ? (
                             <small className="pack-todo">Menunggu pelunasan</small>
+                          ) : refundTanpaKirim(order) ? (
+                            <small>Sudah direfund</small>
                           ) : (
                             <small className={order.awb_no ? "pack-done" : "pack-todo"}>
                               {order.awb_no ? "Menunggu pickup" : "Belum di packing"}
