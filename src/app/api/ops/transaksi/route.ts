@@ -52,6 +52,7 @@ import {
 } from "@/lib/open-order-config";
 import { openOrderEffectivePrice } from "@/lib/open-order-offering";
 import { packingKey } from "@/lib/packing-check";
+import { produksiKey } from "@/lib/produksi-key";
 import { syncLeadOnOrderSaved, syncLeadOnOrderEdited, revertLeadOnOrderCancelled } from "@/lib/ops-lead-sync";
 import { attributionColumns, recordManualAttribution, resolveManualAttribution, type ManualAttribution } from "@/lib/affiliate/manual-attribution";
 import {
@@ -623,19 +624,17 @@ async function loadOrderFlags(admin: ReturnType<typeof getSupabaseAdmin>, orderI
   return { waStatus, extraDue, editedAfterResi, editReady };
 }
 
-/** Tanda "Sudah dicek" per pesanan. Kolom belum ada / gagal dibaca = semua dianggap belum dicek, daftar tetap tampil. */
-async function loadPackingChecks(admin: ReturnType<typeof getSupabaseAdmin>, orderIds: string[]) {
-  const checks = new Map<string, { at: string; by: string; key: string }>();
+/** Tanda "Sudah dicek" / "Dicetak" per pesanan. Kolom belum ada / gagal dibaca = semua dianggap belum, daftar tetap tampil. */
+async function loadTanda(admin: ReturnType<typeof getSupabaseAdmin>, orderIds: string[], kolom: "packing_checked" | "produksi_printed") {
+  const tanda = new Map<string, { at: string; by: string; key: string }>();
   const { data, error } = await admin
     .from("orders")
-    .select("id, packing_checked_at, packing_checked_by, packing_checked_key")
+    .select(`id, at:${kolom}_at, by:${kolom}_by, key:${kolom}_key`)
     .in("id", orderIds)
-    .not("packing_checked_at", "is", null);
-  if (error) console.error("[OPS] tanda sudah dicek gagal dibaca:", error.message);
-  for (const row of (data || []) as any[]) {
-    checks.set(String(row.id), { at: row.packing_checked_at, by: String(row.packing_checked_by || ""), key: String(row.packing_checked_key || "") });
-  }
-  return checks;
+    .not(`${kolom}_at`, "is", null);
+  if (error) console.error(`[OPS] tanda ${kolom} gagal dibaca:`, error.message);
+  for (const row of (data || []) as any[]) tanda.set(String(row.id), { at: row.at, by: String(row.by || ""), key: String(row.key || "") });
+  return tanda;
 }
 
 /** Daftar transaksi per PESANAN (bukan per item) untuk bulan terpilih. */
@@ -674,7 +673,10 @@ export async function GET(req: NextRequest) {
   const orderIds = list.map((order: any) => String(order.id));
 
   const { waStatus, extraDue, editedAfterResi, editReady } = await loadOrderFlags(admin, orderIds);
-  const packingChecks = await loadPackingChecks(admin, orderIds);
+  const [packingChecks, produksiCetak] = await Promise.all([
+    loadTanda(admin, orderIds, "packing_checked"),
+    loadTanda(admin, orderIds, "produksi_printed"),
+  ]);
 
   // Refund yang sudah cair (retur type=return) per pesanan: total, jumlah barang, nama barang.
   const refundByOrder = new Map<string, { total: number; qty: number; names: string[] }>();
@@ -899,6 +901,13 @@ export async function GET(req: NextRequest) {
         const check = packingChecks.get(String(order.id));
         const valid = check?.key === key;
         return { packing_key: key, packing_checked_at: valid ? check!.at : null, packing_checked_by: valid ? check!.by : "" };
+      })(),
+      // Tanda "Dicetak" PDF produksi (hanya PO). `berubah` = barang/deadline/catatan diubah setelah dicetak.
+      ...(() => {
+        if (order.is_preorder !== true) return {};
+        const key = produksiKey(order, rawItemsByOrder.get(String(order.id)) || []);
+        const cetak = produksiCetak.get(String(order.id));
+        return { produksi_key: key, produksi_printed_at: cetak?.at || null, produksi_printed_by: cetak?.by || "", produksi_berubah: Boolean(cetak && cetak.key !== key) };
       })(),
       items_edited_after_resi: editedAfterResi.get(String(order.id)) || false,
       can_cancel: status === "pending" || status === "diproses",

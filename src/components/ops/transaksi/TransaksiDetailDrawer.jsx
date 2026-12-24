@@ -29,6 +29,7 @@ import JntBadge from "@/components/JntBadge";
 import { SOURCE_STYLES, STATUS_STYLES, formatRupiah, formatTanggalJamID } from "@/components/ops/transaksi/transaksi-format";
 import TransaksiResiPanel from "@/components/ops/transaksi/TransaksiResiPanel";
 import PanelDetailPesanan, { PanelDetailShell, PanelLacakModal, jamWIB } from "@/components/ops/transaksi/PanelDetailPesanan";
+import { cetakProduksi } from "@/lib/cetak-produksi";
 import RefundModal from "@/components/ops/transaksi/RefundModal";
 import { Toaster, usePromiseToast } from "@/components/kokonutui/promise-toast";
 import ResellerOrderBlock from "@/components/reseller/admin/ResellerOrderBlock";
@@ -113,7 +114,7 @@ const jamCek = (iso) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "A
  * `cek` (opsional) = pesanan ini ada di antrean cek sebelum resi massal:
  * { posisi, total, adaLanjut, sibuk, onTandai(checked), onLanjut }.
  */
-export default function TransaksiDetailDrawer({ cek = null, open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onEditDp = undefined, onRefunded = undefined }) {
+export default function TransaksiDetailDrawer({ cek = null, open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onEditDp = undefined, onRefunded, onProduksiDicetak = undefined }) {
   const isPanel = variant === "panel";
   const [refundOpen, setRefundOpen] = useState(false);
   // Tema tampilan baru: panel admin (default) memakai warna pastel, dashboard ops memakai
@@ -124,7 +125,7 @@ export default function TransaksiDetailDrawer({ cek = null, open, order, variant
   // Konfirmasi "Proses Pesanan" untuk pesanan belum bayar (menandai lunas + WA ke customer) dan toast hasilnya.
   const [confirmProses, setConfirmProses] = useState(false);
   const prosesToaster = usePromiseToast();
-  // Export PDF Produksi (satu PO satu PDF): fetch + unduh blob, sama seperti Export PDF bulanan.
+  // PDF produksi untuk PO ini saja; jalurnya sama dengan cetak massal, jadi ikut tertanda "Dicetak".
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportPdfError, setExportPdfError] = useState("");
   const handleExportProductionPdf = async () => {
@@ -132,28 +133,12 @@ export default function TransaksiDetailDrawer({ cek = null, open, order, variant
     setExportingPdf(true);
     setExportPdfError("");
     try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      const res = await fetch(`/api/ops/preorder/${encodeURIComponent(order.order_number)}/report`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) {
-        const payload = await res.json().catch(() => null);
-        throw new Error(payload?.error || "Gagal membuat PDF produksi.");
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `PO-Produksi-${order.order_number}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await cetakProduksi([order.order_number]);
     } catch (err) {
       setExportPdfError(err?.message || "Gagal membuat PDF produksi. Coba lagi.");
     } finally {
       setExportingPdf(false);
+      onProduksiDicetak?.();
     }
   };
   const status = order ? STATUS_STYLES[order.status] : null;

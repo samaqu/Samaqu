@@ -1,8 +1,8 @@
 /**
- * PDF "Export PDF Produksi" — SATU pre-order, SATU PDF (A4 portrait, vektor, font Inter ter-embed).
+ * PDF produksi pre-order (A4 portrait, vektor, font Inter ter-embed): satu atau banyak PO, tiap PO mulai di halaman baru.
  *
- * Dipakai tombol "Export PDF Produksi" di detail pesanan (menu Transaksi/Pre-Order), endpoint
- * `GET /api/ops/preorder/[order_number]/report`. Diberikan ke bagian produksi: apa yang harus
+ * Dipakai tombol di detail pesanan dan cetak massal di menu Pre-Order, endpoint
+ * `POST /api/ops/preorder/produksi`. Diberikan ke bagian produksi: apa yang harus
  * dibuat (Kain, Produk, Series, Ukuran, Qty) dan kapan batasnya (Tgl Pesanan Masuk, Tgl Deadline).
  *
  * Tanggal pesanan & deadline SEKALI ditampilkan besar di atas (bukan diulang di setiap baris tabel)
@@ -78,11 +78,6 @@ export interface ProductionPdfOrder {
   items: ProductionPdfItem[];
 }
 
-export interface ProductionPdfInput extends ProductionPdfOrder {
-  now?: Date;
-  fonts?: ReportFonts;
-}
-
 const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
 
 /** Ukuran "Size M" / "ALL SIZE" dirapikan sama seperti laporan Transaksi. */
@@ -123,8 +118,8 @@ export function deadlineBadge(deadline: string, now: Date = new Date()): { label
   return { label: `TERLAMBAT ${Math.abs(daysLeft)} HARI`, tone: "late" };
 }
 
-export function productionPdfFileName(orderNumber: string): string {
-  return `PO-Produksi-${orderNumber}.pdf`;
+export function productionPdfFileName(orderNumbers: string[], now: Date = new Date()): string {
+  return `PO-Produksi-${orderNumbers.length === 1 ? orderNumbers[0] : `${orderNumbers.length}-pesanan-${todayWib(now)}`}.pdf`;
 }
 
 /* ────────────────────────────── gambar ────────────────────────────── */
@@ -226,7 +221,13 @@ function drawTableRow(ctx: Ctx, row: ProductionRow, index: number) {
   if (index % 2 === 1) rrect(page, { x: MARGIN, y, w: CW, h: rowH, fill: "#fafbfc" });
   const base = y + rowH / 2 - 3.4;
   text(page, ctx.regular, ellipsize(ctx.regular, row.kain, 11.5, KAIN_W - 18), { x: cols.kain + 10, y: base, size: 11.5, color: TEXT });
-  text(page, ctx.bold, ellipsize(ctx.bold, row.produk, 11.5, NAME_W - 18), { x: cols.produk + 10, y: base, size: 11.5, color: INK });
+  // Nama panjang turun ke baris kedua: warnanya ada di ujung nama ("Koko Tahsin Series Warm Taupe"), jadi tidak boleh terpotong.
+  const nama = wrap(row.produk, ctx.bold, 11.5, NAME_W - 18);
+  if (nama.length === 1) text(page, ctx.bold, nama[0], { x: cols.produk + 10, y: base, size: 11.5, color: INK });
+  else
+    [nama[0], nama.slice(1).join(" ")].forEach((baris, i) =>
+      text(page, ctx.bold, ellipsize(ctx.bold, baris, 11, NAME_W - 14), { x: cols.produk + 10, y: base + 6 - i * 12.5, size: 11, color: INK }),
+    );
   text(page, ctx.regular, ellipsize(ctx.regular, row.series, 11.5, SERIES_W - 18), { x: cols.series + 10, y: base, size: 11.5, color: TEXT });
 
   const sizePillW = Math.max(40, ctx.bold.widthOfTextAtSize(row.ukuran, 10) + 18);
@@ -273,22 +274,28 @@ function drawOrderNotes(ctx: Ctx, order: ProductionPdfOrder, generatedAt: string
 
 export interface BuiltProductionPdf {
   bytes: Uint8Array;
-  rows: ProductionRow[];
   totalQty: number;
   pageCount: number;
 }
 
-export async function buildPreorderProductionPdf(input: ProductionPdfInput): Promise<BuiltProductionPdf> {
-  const now = input.now ?? new Date();
-  const rows = buildProductionRows(input.items);
-  const totalQty = rows.reduce((sum, row) => sum + row.qty, 0);
-
-  const fonts = input.fonts ?? loadReportFonts();
+export async function buildPreorderProductionPdf(
+  orders: ProductionPdfOrder[],
+  { now = new Date(), fonts = loadReportFonts() }: { now?: Date; fonts?: ReportFonts } = {},
+): Promise<BuiltProductionPdf> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const regular = await doc.embedFont(fonts.regular, { subset: false, features: { calt: false, ccmp: false } });
   const bold = await doc.embedFont(fonts.bold, { subset: false, features: { calt: false, ccmp: false } });
+  let totalQty = 0;
+  for (const order of orders) totalQty += drawOrder({ doc, regular, bold }, order, now);
+  drawFooters(doc, regular, bold);
+  return { bytes: await doc.save(), totalQty, pageCount: doc.getPageCount() };
+}
 
+/** Gambar satu PO mulai di halaman baru; mengembalikan jumlah pcs yang harus diproduksi. */
+function drawOrder({ doc, regular, bold }: Pick<Ctx, "doc" | "regular" | "bold">, input: ProductionPdfOrder, now: Date): number {
+  const rows = buildProductionRows(input.items);
+  const totalQty = rows.reduce((sum, row) => sum + row.qty, 0);
   const generatedAt = generatedAtID(now);
   const ctx: Ctx = { doc, regular, bold, page: doc.addPage([PAGE_W, PAGE_H]), y: PAGE_H };
   drawBand(ctx.page, regular, bold, {
@@ -306,7 +313,7 @@ export async function buildPreorderProductionPdf(input: ProductionPdfInput): Pro
   sectionTitle(ctx, "Daftar produksi", `${nfmt(rows.length)} item · ${nfmt(totalQty)} pcs`);
 
   if (rows.length === 0) {
-    text(ctx.page, regular, "Tidak ada item bersetok pada pesanan ini.", { x: MARGIN + 4, y: ctx.y - 4, size: 10, color: SUB });
+    text(ctx.page, regular, "Tidak ada barang yang perlu diproduksi di pesanan ini.", { x: MARGIN + 4, y: ctx.y - 4, size: 10, color: SUB });
     ctx.y -= 24;
   } else {
     drawTableHeader(ctx);
@@ -338,8 +345,5 @@ export async function buildPreorderProductionPdf(input: ProductionPdfInput): Pro
     });
   }
 
-  drawFooters(doc, regular, bold);
-
-  const bytes = await doc.save();
-  return { bytes, rows, totalQty, pageCount: doc.getPageCount() };
+  return totalQty;
 }

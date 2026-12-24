@@ -33,6 +33,7 @@ import PreorderReasonDialog from "@/components/ops/transaksi/PreorderReasonDialo
 import TransaksiFormModal from "@/components/ops/transaksi/TransaksiFormModal";
 import TransaksiDetailDrawer from "@/components/ops/transaksi/TransaksiDetailDrawer";
 import { KartuCekPesanan, LembarResiMassal } from "@/components/ops/transaksi/CetakResiMassal";
+import KartuCetakProduksi, { TandaProduksi } from "@/components/ops/transaksi/KartuCetakProduksi";
 import { alasanTidakMassal } from "@/lib/resi-massal";
 import ResellerEditItemModal from "@/components/ops/transaksi/ResellerEditItemModal";
 import { isResellerOrderNumber } from "@/lib/reseller/order-number";
@@ -56,6 +57,9 @@ const poSudahJalan = (order) =>
 
 /** PO dari website yang customernya belum transfer: belum boleh disiapkan barangnya. */
 const poBelumBayar = (order) => order.is_preorder === true && order.status === "pending";
+
+/** PO yang barangnya masih harus dibuat: ikut cetak PDF produksi. */
+const poProduksi = (order) => order.preorder_waiting === true && !poBelumBayar(order);
 
 function DeadlineCell({ value }) {
   if (!value) return <span className="resi-empty">Belum diisi</span>;
@@ -291,6 +295,18 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
       toast({ title: "Gagal menyimpan tanda cek", description: error instanceof Error ? error.message : "Coba lagi.", variant: "destructive" });
     },
   });
+
+  // ── Cetak PDF produksi (menu Pre-Order). Yang dihitung hanya pilihan yang sedang tampil, jadi filter tidak menyembunyikan
+  // PO yang ikut tercetak.
+  const [pilihanProduksi, setPilihanProduksi] = useState(() => new Set());
+  const daftarProduksi = useMemo(() => (isPoPage ? visibleOrders.filter(poProduksi) : []), [isPoPage, visibleOrders]);
+  const terpilihProduksi = daftarProduksi.filter((order) => pilihanProduksi.has(order.order_number));
+  const pilihProduksi = (nomor) =>
+    setPilihanProduksi((lama) => {
+      const baru = new Set(lama);
+      if (!baru.delete(nomor)) baru.add(nomor);
+      return baru;
+    });
 
   // Drawer yang sedang terbuka ikut memakai baris terbaru setelah polling.
   useEffect(() => {
@@ -605,6 +621,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         onDelete={(order) => setDeleteTarget(order)}
         onSettle={(order) => setSettleTarget(order)}
         onEditDp={(order) => setDpTarget(order)}
+        onProduksiDicetak={() => queryClient.invalidateQueries({ queryKey: ["transaksi"] })}
         onRefunded={() => {
           setDetail(null);
           queryClient.invalidateQueries({ queryKey: ["transaksi"] });
@@ -950,6 +967,15 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
           />
         ) : null}
 
+        {isPoPage && !isLoading ? (
+          <KartuCetakProduksi
+            daftar={daftarProduksi}
+            terpilih={terpilihProduksi}
+            onPilih={(daftar) => setPilihanProduksi(new Set(daftar.map((order) => order.order_number)))}
+            onSelesai={() => queryClient.invalidateQueries({ queryKey: ["transaksi"] })}
+          />
+        ) : null}
+
         <div className="card tw">
           {isLoading ? (
             <div style={{ padding: 48, textAlign: "center", color: "#8a7d83" }}>Memuat…</div>
@@ -982,13 +1008,13 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                     tombol "Stok ready") supaya tabel tetap muat tanpa scroll mendatar. */}
                 {isPoPage ? (
                   <>
-                    <col style={{ width: "16%" }} />
-                    <col style={{ width: "17%" }} />
                     <col style={{ width: "21%" }} />
+                    <col style={{ width: "15%" }} />
+                    <col style={{ width: "19%" }} />
                     <col style={{ width: "11%" }} />
-                    <col style={{ width: "14%" }} />
-                    <col style={{ width: "17%" }} />
-                    <col style={{ width: "4%" }} />
+                    <col style={{ width: "15%" }} />
+                    <col style={{ width: "16%" }} />
+                    <col style={{ width: "3%" }} />
                   </>
                 ) : (
                   <>
@@ -1021,6 +1047,16 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                   return (
                     <tr key={order.id} onClick={() => setDetail(order)}>
                       <td data-label="No. Pesanan">
+                        {isPoPage && poProduksi(order) ? (
+                          <label className="cp-pilih" onClick={(event) => event.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              checked={pilihanProduksi.has(order.order_number)}
+                              onChange={() => pilihProduksi(order.order_number)}
+                              aria-label={`Pilih ${order.order_number} untuk dicetak`}
+                            />
+                          </label>
+                        ) : null}
                         <span className="id">{order.order_number}</span>
                         {/* Lencana di BARISNYA SENDIRI: kolom ini dipaksa satu baris, jadi lencana di samping
                             nomor pesanan melebarkan kolom dan memunculkan scroll mendatar. */}
@@ -1066,7 +1102,10 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                         {isPoPage && poBelumBayar(order) ? (
                           <span className="resi-empty">Menunggu transfer</span>
                         ) : isPoPage && order.preorder_waiting ? (
-                          <DeadlineCell value={order.preorder_deadline} />
+                          <>
+                            <DeadlineCell value={order.preorder_deadline} />
+                            <TandaProduksi order={order} />
+                          </>
                         ) : (
                           <>
                         {order.awb_no ? (
