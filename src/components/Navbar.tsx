@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { MobileDrawer, MobileDrawerCtx } from "@/components/ui/drawer";
 import { Storefront } from "@phosphor-icons/react/dist/csr/Storefront";
@@ -24,6 +25,9 @@ import { CartBadge } from "@/components/CartBadge";
 import CartDrawer from "@/components/CartDrawer";
 import { getWhatsAppLink } from "@/lib/store-settings";
 import { locales, type Locale } from "@/i18n/config";
+
+/** Menu garis tiga versi HP (< md). */
+const DrawerHp = dynamic(() => import("@/components/drawer/DrawerHp"), { ssr: false });
 
 /* ── Language flag icons ── */
 const FLAG_LABELS: Record<Locale, string> = {
@@ -136,6 +140,14 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [hp, setHp] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const cek = () => setHp(mq.matches);
+    cek();
+    mq.addEventListener("change", cek);
+    return () => mq.removeEventListener("change", cek);
+  }, []);
 
   const navItems = getNavItems(t);
   const bantuanLinks = getBantuanLinks(t);
@@ -368,7 +380,19 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* ── Mobile Drawer ── */}
+      {/* ── Mobile Drawer: HP = DrawerHp, tablet = MobileDrawer ── */}
+      {hp ? (
+        <DrawerHp
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          locale={locale}
+          locales={locales}
+          homeHref={homeHref}
+          currentPath={pathname.replace(/\/$/, "")}
+          switchLocale={switchLocale}
+          t={t}
+        />
+      ) : (
       <MobileDrawer title="SAMAQU">
         <DrawerNavContent
           onClose={() => setMenuOpen(false)}
@@ -379,6 +403,7 @@ export default function Navbar() {
           switchLocale={switchLocale}
         />
       </MobileDrawer>
+      )}
 
       {/* ── Cart Drawer ── */}
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />

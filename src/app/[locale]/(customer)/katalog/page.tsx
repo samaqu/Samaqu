@@ -27,6 +27,7 @@ import { SITE_URL } from "@/lib/site-config";
 import { useWishlist } from "@/lib/use-wishlist";
 import { useSafeTranslations } from "@/lib/safe-i18n";
 import { trackSearch } from "@/lib/meta-pixel";
+import { EVENT_KATEGORI } from "@/components/drawer/drawer-nav";
 
 function ModalLoading({ label }: { label: string }) {
   return (
@@ -458,6 +459,13 @@ export default function KatalogPage() {
     const slug = new URLSearchParams(window.location.search).get("kategori");
     const cocok = allCategories.find((c) => c.toLowerCase().replace(/[^a-z]+/g, "-") === slug);
     if (cocok) setCategory(cocok);
+    // Kategori dipilih dari menu HP saat sudah di halaman ini.
+    const dariMenu = (e: Event) => {
+      setCategory((e as CustomEvent<Category | null>).detail ?? "Semua");
+      setVisibleCount(12);
+    };
+    window.addEventListener(EVENT_KATEGORI, dariMenu);
+    return () => window.removeEventListener(EVENT_KATEGORI, dariMenu);
   }, []);
 
   /* Filter HP (< md) muncul dari bawah; tablet & desktop tetap memakai FilterDrawer */
