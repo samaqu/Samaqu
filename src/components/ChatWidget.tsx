@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { useSafeTranslations } from "@/lib/safe-i18n";
 import { RobotIcon } from "./chat/shared";
+import { EVENT_BUKA_CHAT } from "./chat/TombolChatHp";
 
 /**
  * Tombol chat storefront.
@@ -128,6 +130,20 @@ export default function ChatWidget() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, fabBubbleVisible]);
 
+  // HP: tombolnya ada di navbar / baris atas detail produk (TombolChatHp). Di Cek Resi panel ini disembunyikan di HP.
+  const pathname = usePathname();
+  const siap = ready && !pathname?.endsWith("/cek-resi");
+  useEffect(() => {
+    if (!siap) return;
+    document.body.setAttribute("data-chat-siap", "");
+    window.addEventListener(EVENT_BUKA_CHAT, openChat);
+    return () => {
+      document.body.removeAttribute("data-chat-siap");
+      window.removeEventListener(EVENT_BUKA_CHAT, openChat);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siap]);
+
   if (!ready) return null;
 
   if (open) {
@@ -142,7 +158,7 @@ export default function ChatWidget() {
 
   return (
     <div
-      className="fixed right-4 sm:right-6 z-[95]"
+      className="max-md:hidden fixed right-4 sm:right-6 z-[95]"
       style={{ bottom: "var(--fab-bottom, calc(var(--mobile-nav-h) + 5.75rem))" }}
     >
       {!fabDismissed && fabBubbleVisible && (

@@ -10,6 +10,7 @@ import KainSeriesModal from "@/components/KainSeriesModal";
 import { getKainSwatchColor } from "@/lib/kain-series-color";
 import Breadcrumb from "@/components/Breadcrumb";
 import { CartBadge } from "@/components/CartBadge";
+import TombolChatHp from "@/components/chat/TombolChatHp";
 import { colorMap, isPlaceholderHex, type Product, type MediaItem } from "@/lib/katalog-data";
 import { getCatalogProductById, getAvailableSeries, getRelatedProducts, getLenganPendekModel, type ModelOption, type SeriesOption } from "@/lib/db";
 import { LENGAN_PANJANG, LENGAN_PENDEK } from "@/lib/lengan-pendek";
@@ -833,6 +834,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           <div className="min-w-0 flex-1">
             <Breadcrumb extra={[{ label: product.name }]} />
           </div>
+          <TombolChatHp />
           <MobileCartButton />
         </div>
         {/* Gallery */}

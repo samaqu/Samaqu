@@ -604,6 +604,10 @@ a { text-decoration: none; }
   .akun-side-item { padding-top: .25rem; padding-bottom: .25rem; }
 }
 
+/* Tombol chat HP (TombolChatHp): tampil hanya < md dan hanya kalau chat siap dipakai. */
+.tombol-chat-hp { display: none; }
+@media (max-width: 767px) { body[data-chat-siap] .tombol-chat-hp { display: inline-flex; } }
+
 /* ── Nav bawah ala aplikasi (mobile, halaman toko) ── */
 /* Tinggi bar dipakai untuk (a) memberi padding bawah pada layout toko dan (b) menggeser bar
    aksi bawah milik halaman (keranjang, checkout, detail produk). 0 px di desktop. */
