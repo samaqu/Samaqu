@@ -69,3 +69,16 @@ export function bandingkanBarang(item: ItemRetur, seriesOf: (productId: string) 
   const beda = [namaBaru !== nama ? "produk" : dari.rincian !== jadi.rincian ? "series" : "", dari.ukuran !== jadi.ukuran ? "ukuran" : ""].filter(Boolean);
   return { dari, jadi, ganti: beda.length ? `Ganti ${beda.join(" dan ")}` : "Barang yang sama" };
 }
+
+/** Kartu HP: judul barang + dua sisi tukar. `besar` hanya memuat hal yang berubah, `kecil` pelengkapnya. */
+export function sisiTukar({ dari, jadi }: { dari: BarangRetur; jadi: BarangRetur }): { judul: string; dari: { besar: string; kecil: string }; jadi: { besar: string; kecil: string } } {
+  const ukuran = (barang: BarangRetur) => `Ukuran ${barang.ukuran}`;
+  if (dari.nama !== jadi.nama) {
+    const sisi = (barang: BarangRetur) => ({ besar: barang.nama, kecil: barang.rincian ? `${barang.rincian}, ukuran ${barang.ukuran}` : ukuran(barang) });
+    return { judul: "", dari: sisi(dari), jadi: sisi(jadi) };
+  }
+  if (dari.rincian && jadi.rincian && dari.rincian !== jadi.rincian) {
+    return { judul: dari.nama, dari: { besar: dari.rincian, kecil: ukuran(dari) }, jadi: { besar: jadi.rincian, kecil: ukuran(jadi) } };
+  }
+  return { judul: [dari.nama, dari.rincian || jadi.rincian].filter(Boolean).join(", "), dari: { besar: dari.ukuran, kecil: "" }, jadi: { besar: jadi.ukuran, kecil: "" } };
+}

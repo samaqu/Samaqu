@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  ArrowRight,
   ArrowRightLeft,
   Clock,
   Plus,
@@ -33,7 +34,7 @@ import { formatRupiah, formatTanggalJamID, formatTanggalSingkatID } from "@/comp
 import { PanelDetailFooter, PanelDetailShell, PanelLacakModal } from "@/components/ops/transaksi/PanelDetailPesanan";
 import { sizeRank } from "@/lib/preorder-restock";
 import { useBodyScrollLock } from "@/lib/use-scroll-lock";
-import { bandingkanBarang, perluDiproses, statusRetur } from "@/lib/retur-tampilan";
+import { bandingkanBarang, perluDiproses, sisiTukar, statusRetur } from "@/lib/retur-tampilan";
 import "./returns.css";
 
 /**
@@ -373,6 +374,46 @@ function BarangSel({ barang, qty, baru = false }) {
   );
 }
 
+/** Kartu retur di HP: siapa, apa jadi apa, sampai mana. Nomor retur dan resi ada di detail. */
+function KartuRetur({ row, barang, onBuka }) {
+  const tukar = row.type === "tukar_size";
+  const beda = tukar ? Number(row.price_difference_total || 0) : 0;
+  const lunas = row.price_difference_status === "settled";
+  return (
+    <li>
+      <button type="button" onClick={onBuka}>
+        <span className="rt-siapa">
+          <span><b>{row.customer_name || "Tanpa nama"}</b><small>{tanggalRingkas(row.created_at)}</small></span>
+          <span className={`rt-status ${STATUS_NADA[row.status] || "tunggu"}`}>{statusRetur(row)}</span>
+        </span>
+        {barang.map((b, i) => {
+          const qty = Number(b.item.qty) || 1;
+          if (!tukar) {
+            return <span key={i} className="rt-apa">{b.dari.nama}<small>{[b.dari.rincian, `${b.dari.rincian ? "ukuran" : "Ukuran"} ${b.dari.ukuran}`, qty > 1 ? `${qty} barang` : ""].filter(Boolean).join(", ")}</small></span>;
+          }
+          const sisi = sisiTukar(b);
+          return (
+            <span key={i} className="rt-tukar">
+              {sisi.judul || qty > 1 ? <span className="rt-apa">{[sisi.judul, qty > 1 ? `${qty} barang` : ""].filter(Boolean).join(", ")}</span> : null}
+              <span className="rt-sisi"><b>{sisi.dari.besar}</b>{sisi.dari.kecil ? <small>{sisi.dari.kecil}</small> : null}</span>
+              <ArrowRight size={20} role="img" aria-label="ditukar jadi" />
+              <span className="rt-sisi baru"><b>{sisi.jadi.besar}</b>{sisi.jadi.kecil ? <small>{sisi.jadi.kecil}</small> : null}</span>
+            </span>
+          );
+        })}
+        {beda !== 0 ? (
+          <span className={`rt-uang${lunas ? "" : " belum"}`}>{beda > 0 ? "Customer bayar" : "Dikembalikan ke customer"} <b>Rp {formatRupiah(Math.abs(beda))}</b>{lunas ? ", sudah lunas" : ", belum diselesaikan"}</span>
+        ) : null}
+        {!tukar ? (
+          <span className={`rt-uang${!row.refund_settled_at && perluDiproses(row) ? " belum" : ""}`}>
+            {row.refund_settled_at || perluDiproses(row) ? <><b>Rp {formatRupiah(row.refund_amount || 0)}</b> {row.refund_settled_at ? "sudah dikembalikan" : "belum dikembalikan"}</> : "Tidak ada uang yang dikembalikan"}
+          </span>
+        ) : null}
+      </button>
+    </li>
+  );
+}
+
 export default function ReturnsView({ variant = "ops" }) {
   const isPanel = variant === "panel";
   const queryClient = useQueryClient();
@@ -494,7 +535,7 @@ export default function ReturnsView({ variant = "ops" }) {
           <div className="rt-saring">
             <div className="rt-cari">
               <Search size={15} aria-hidden="true" />
-              <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Cari nama atau nomor" aria-label="Cari nama customer, nomor HP, nomor retur, atau nomor pesanan" />
+              <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Cari nama/nomor" aria-label="Cari nama customer, nomor HP, nomor retur, atau nomor pesanan" />
             </div>
             {statusTab.length > 1 || statusFilter !== "all" ? (
               <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter status">
@@ -519,6 +560,12 @@ export default function ReturnsView({ variant = "ops" }) {
         ) : rows.length === 0 ? (
           <p className="rt-kosong">{q || statusFilter !== "all" ? "Tidak ada retur yang cocok. Ubah pencarian atau filternya." : `Belum ada ${TYPE_LABEL[tab].toLowerCase()}.`}</p>
         ) : (
+          <>
+          <ul className="rt-hp">
+            {rows.map((row) => (
+              <KartuRetur key={row.id} row={row} barang={(row.items || []).map((item) => ({ item, ...bandingkanBarang(item, seriesOf) }))} onBuka={() => setDetail(row)} />
+            ))}
+          </ul>
           <table>
             <colgroup>
               {(tab === "tukar_size" ? [17, 18, 18, 18, 13, 16] : [19, 19, 20, 24, 18]).map((lebar, i) => (
@@ -559,15 +606,15 @@ export default function ReturnsView({ variant = "ops" }) {
                       <small>{tanggalRingkas(row.created_at)}</small>
                       {row.type === "tukar_size" && barang.length > 0 ? <small><b>{[...new Set(barang.map((b) => b.ganti))].join(", ")}</b></small> : null}
                     </td>
-                    <td data-label={row.type === "tukar_size" ? "Barang lama" : "Barang"} className={row.type === "tukar_size" ? undefined : "lebar"}>
+                    <td>
                       {barang.length === 0 ? "-" : barang.map((b, i) => <BarangSel key={i} barang={b.dari} qty={Number(b.item.qty) || 1} />)}
                     </td>
                     {row.type === "tukar_size" ? (
                       <>
-                        <td data-label="Barang pengganti">
+                        <td>
                           {barang.length === 0 ? "-" : barang.map((b, i) => <BarangSel key={i} barang={b.jadi} qty={Number(b.item.qty) || 1} baru />)}
                         </td>
-                        <td data-label="Selisih harga">
+                        <td>
                           {beda === 0 ? (
                             <small>Tidak ada</small>
                           ) : (
@@ -580,7 +627,7 @@ export default function ReturnsView({ variant = "ops" }) {
                         </td>
                       </>
                     ) : (
-                      <td data-label="Uang dikembalikan">
+                      <td>
                         <strong>Rp {formatRupiah(row.refund_amount || 0)}</strong>
                         <small className={!row.refund_settled_at && perluDiproses(row) ? "belum" : undefined}>
                           {row.refund_settled_at ? "Sudah dikembalikan" : perluDiproses(row) ? "Belum dikembalikan" : "Tidak ada pengembalian"}
@@ -588,7 +635,7 @@ export default function ReturnsView({ variant = "ops" }) {
                         {row.reason ? <small>{row.reason}</small> : null}
                       </td>
                     )}
-                    <td data-label="Status">
+                    <td>
                       <span className={`rt-status ${STATUS_NADA[row.status] || "tunggu"}`}>{statusRetur(row)}</span>
                       {row.shipping_out_awb ? <small className="utuh">Resi {row.shipping_out_awb}</small> : null}
                     </td>
@@ -597,6 +644,7 @@ export default function ReturnsView({ variant = "ops" }) {
               })}
             </tbody>
           </table>
+          </>
         )}
       </section>
     </div>

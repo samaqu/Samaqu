@@ -1,6 +1,6 @@
 /** Kalimat daftar menu Return. Jalankan: npx tsx scripts/test-retur-tampilan.mts */
 import assert from "node:assert/strict";
-import { bandingkanBarang, perluDiproses, statusRetur } from "../src/lib/retur-tampilan";
+import { bandingkanBarang, perluDiproses, sisiTukar, statusRetur } from "../src/lib/retur-tampilan";
 
 const seri = (id: string) => ({ karim: "Karim", jiharkah: "Jiharkah" })[id] ?? "";
 const lama = { product_id: "karim", product_name: "Thobe Deep Maroon", color: "default", size: "M" };
@@ -13,6 +13,11 @@ assert.deepEqual([ukuran.ganti, ukuran.jadi], ["Ganti ukuran", { nama: "Thobe De
 assert.equal(bandingkanBarang({ ...lama, replacement_product_id: "jiharkah", replacement_product_name: "Thobe Deep Maroon", replacement_size: "L" }, seri).ganti, "Ganti series dan ukuran");
 const produk = bandingkanBarang({ product_id: "kb", product_name: "Kandora Broken White", color: "Broken White", size: "L", replacement_product_id: "kg", replacement_product_name: "Kandora Grey Indigo", replacement_color: "Grey Indigo", replacement_size: "L" }, seri);
 assert.deepEqual([produk.ganti, produk.dari.rincian, produk.jadi.nama, produk.jadi.rincian], ["Ganti produk", "", "Kandora Grey Indigo", ""]);
+
+// Kartu HP: yang besar hanya hal yang berubah.
+assert.deepEqual(sisiTukar(ukuran), { judul: "Thobe Deep Maroon, Karim", dari: { besar: "M", kecil: "" }, jadi: { besar: "L", kecil: "" } });
+assert.deepEqual(sisiTukar(series), { judul: "Thobe Deep Maroon", dari: { besar: "Karim", kecil: "Ukuran M" }, jadi: { besar: "Jiharkah", kecil: "Ukuran M" } });
+assert.deepEqual(sisiTukar(produk), { judul: "", dari: { besar: "Kandora Broken White", kecil: "Ukuran L" }, jadi: { besar: "Kandora Grey Indigo", kecil: "Ukuran L" } });
 
 assert.equal(statusRetur({ type: "tukar_size", status: "barang_diterima" }), "Kirim pengganti");
 assert.equal(statusRetur({ type: "return", status: "barang_diterima" }), "Tinggal diselesaikan");

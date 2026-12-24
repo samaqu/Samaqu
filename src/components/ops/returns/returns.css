@@ -59,19 +59,46 @@
   .rt-cari { flex: 1; }
   .rt-saring input { width: 100%; }
 }
+.rt-hp { display: none; }
 @media (max-width: 767.98px) {
   .rt { gap: 12px; padding: 12px; }
-  .rt-tab button svg { display: none; }
-  .rt-saring select { max-width: 45%; }
-  .rt-kepala .rt-btn, .rt-perlu button { width: 100%; }
-  .rt-tab { width: 100%; }
+  .rt-kepala p { display: none; }
+  .rt-perlu { flex-wrap: nowrap; }
+  .rt-perlu button { flex: none; min-height: 44px; }
+  /* Tombol utama melayang, sama seperti menu Transaksi. */
+  .rt-kepala .rt-btn { position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 15; min-height: 52px; padding: 0 22px; border-radius: 99px; box-shadow: 0 8px 22px rgba(15, 23, 42, .28); }
+  .rt-kartu { overflow: visible; border: 0; border-radius: 0; background: none; }
+  .rt-bar { padding: 0 0 12px; }
+  .rt-tab { width: 100%; background: #fff; border: 1px solid var(--rl); }
   .rt-tab button { flex: 1; justify-content: center; min-height: 44px; padding: 0 8px; }
-  .rt colgroup, .rt thead { display: none; }
-  .rt table, .rt tbody { display: block; }
-  .rt tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 16px; border-top: 1px solid var(--rl); }
-  .rt td { padding: 0; border: 0; }
-  .rt td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: var(--rm); }
-  .rt td.lebar { grid-column: 1 / -1; }
+  .rt-tab button svg { display: none; }
+  .rt-saring :is(input, select) { height: 48px; border-radius: 15px; font-size: 16px; }
+  .rt-saring select { flex: none; width: 138px; max-width: none; font-size: 14px; }
+  .rt-saring input { padding-right: 6px; }
+  .rt-total { padding: 0 2px 12px; }
+  .rt-kosong { border: 1px solid var(--rl); border-radius: 20px; background: #fff; }
+  .rt table { display: none; }
+
+  .rt-hp { display: grid; gap: 12px; margin: 0; padding: 0 0 74px; list-style: none; }
+  .rt-hp button { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; padding: 16px; border: 1px solid var(--rl); border-radius: 20px; background: #fff; color: var(--ri); text-align: left; cursor: pointer; }
+  .rt-hp button:active { background: color-mix(in srgb, var(--rs) 45%, #fff); }
+  .rt-siapa { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .rt-siapa > span:first-child { min-width: 0; }
+  .rt-siapa .rt-status { flex: none; }
+  .rt-siapa b { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .rt-hp small { display: block; font-size: 13px; line-height: 1.4; color: var(--rm); }
+  .rt-apa { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.4; }
+  .rt-apa small { font-weight: 500; }
+  .rt-tukar { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; gap: 9px 10px; }
+  .rt-tukar .rt-apa { grid-column: 1 / -1; }
+  .rt-tukar > svg { color: var(--ra); }
+  .rt-sisi { display: grid; align-content: center; align-self: stretch; min-height: 54px; padding: 9px 10px; border-radius: 14px; background: var(--rs); text-align: center; }
+  .rt-sisi b { font-size: 17px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+  .rt-sisi.baru { background: var(--ra); color: #fff; }
+  .rt-sisi.baru small { color: #fff; }
+  .rt-uang { font-size: 14px; color: var(--rm); }
+  .rt-uang b { color: var(--ri); }
+  .rt-uang.belum, .rt-uang.belum b { color: #8a3d00; font-weight: 600; }
 }
 
 /* Form ajukan retur: tiga langkah berurutan, tagihan dan tombol simpan selalu terlihat di bawah. */
