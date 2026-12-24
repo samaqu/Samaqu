@@ -782,11 +782,15 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             <small>{selectedDate ? "Omset tanggal ini" : "Omset bulan ini"}</small>
             <b><CountUp value={isLoading ? 0 : panelKpis.revenue} format={(n) => `Rp ${formatRupiah(Math.round(n))}`} duration={1200} /></b>
             {/* Aturan hitung omset (sama dengan AI Performance): produk saja, tanpa ongkir, tanpa batal. */}
-            <div className="k-chips">
-              <span className="k-chip ok"><Check size={11} />Harga produk saja</span>
-              <span className="k-chip info"><XCircle size={11} />Tanpa ongkir</span>
-              <span className="k-chip no"><XCircle size={11} />Tanpa batal</span>
-            </div>
+            {isPanel ? (
+              <i>Harga produk saja, tanpa ongkir dan batal</i>
+            ) : (
+              <div className="k-chips">
+                <span className="k-chip ok"><Check size={11} />Harga produk saja</span>
+                <span className="k-chip info"><XCircle size={11} />Tanpa ongkir</span>
+                <span className="k-chip no"><XCircle size={11} />Tanpa batal</span>
+              </div>
+            )}
           </div>
           <div className="card k">
             {isPanel ? <IlustrasiKartu jenis="bayar" /> : null}

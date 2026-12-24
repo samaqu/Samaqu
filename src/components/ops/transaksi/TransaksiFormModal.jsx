@@ -58,6 +58,7 @@ import DuplicateOrderWarning from "@/components/ops/transaksi/DuplicateOrderWarn
 import WilayahSelect from "@/components/ops/transaksi/WilayahSelect";
 import { useToast } from "@/components/ops/ui/use-toast";
 import { Toaster, usePromiseToast } from "@/components/kokonutui/promise-toast";
+import "./form-panel.css";
 
 const inputClass =
   "w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border-2 border-gray-200 dark:border-slate-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30 text-sm font-semibold text-slate-900 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed";
@@ -65,18 +66,17 @@ const labelClass = "text-[10px] font-bold uppercase tracking-wider text-slate-50
 const sectionClass = "text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500";
 
 /* ── Desain drawer panel admin (variant="panel") ─────────────────────────────────────────────
- * Palet "Tropical Beach" yang dipakai panel Admin Operasional. Hanya dipakai saat
+ * Warnanya ikut tema panel yang aktif (variabel di `form-panel.css`). Hanya dipakai saat
  * `isPanelForm`; dashboard ops tetap memakai gaya lama (slate/putih).
- * Warna aksi utama tetap biru tua agar teks putih tetap kontras.
  */
 const ADMIN_NAME = "Lea";
-const PANEL_BLUE = "#4a90c2";
-const PANEL_BLUE_DEEP = "#2f6f9e";
-const PANEL_PINK = "#fdf0f4";
-const PANEL_PINK_LINE = "#f6dbe5";
-const PANEL_SKY = "#e8f3fb";
-const PANEL_INK = "#2a1a22";
-const PANEL_MUTED = "#8a7d83";
+const PANEL_BLUE = "var(--fa)";
+const PANEL_BLUE_DEEP = "var(--fa)";
+const PANEL_PINK = "var(--fs2)";
+const PANEL_PINK_LINE = "var(--fl)";
+const PANEL_SKY = "var(--fs2)";
+const PANEL_INK = "var(--fi)";
+const PANEL_MUTED = "var(--fm)";
 const cmpId = (a, b) => String(a).localeCompare(String(b), "id", { sensitivity: "base" });
 
 /** Kondisi awal panel "Cek Ongkir" (tidak ada hasil). */
@@ -98,6 +98,11 @@ const digits = (value) => String(value ?? "").replace(/\D/g, "");
 const phoneKey = (value) => digits(value).replace(/^0+/, "").replace(/^62/, "");
 
 const ADDRESS_FIELDS = ["address", "province", "city", "kecamatan", "postal_code"];
+
+/** Lingkaran huruf pertama nama pelanggan (form panel). */
+const Inisial = ({ nama }) => (
+  <span className="tx-inisial" aria-hidden="true">{(String(nama || "").trim().charAt(0) || "?").toUpperCase()}</span>
+);
 
 /** Satu baris item yang masih kosong (produk belum dipilih). */
 const emptyRow = () => ({
@@ -2076,28 +2081,23 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.24, ease: "easeOut" }}
             className={`fixed inset-y-0 right-0 z-[9999] w-full bg-white dark:bg-[#1a1d28] shadow-2xl flex flex-col overflow-hidden ${
-              isPanelForm ? "sm:w-[560px] sm:max-w-[560px]" : "sm:w-[680px]"
+              isPanelForm ? "tx-form sm:w-[560px] sm:max-w-[560px]" : "sm:w-[680px]"
             }`}
-            style={isPanelForm ? { background: "#fffafc" } : undefined}
             role="dialog"
             aria-label={isEdit ? "Ubah transaksi" : "Tambah transaksi"}
           >
             {/* Header menempel: judul + indikator langkah */}
             {isPanelForm && isEdit ? (
-              /* Panel admin: header bergradasi biru muda → pink, sapaan + chip nomor & status bayar. */
+              /* Panel admin: sapaan + chip nomor & status bayar, warna kepala dari tema. */
               <div
-                className="shrink-0 px-5 sm:px-6 pt-5 pb-4"
-                style={{
-                  background: "linear-gradient(135deg, #e8f3fb 0%, #f6f0fa 52%, #fdeef4 100%)",
-                  borderBottom: `1px solid ${PANEL_PINK_LINE}`,
-                }}
+                className="tx-head shrink-0 px-5 sm:px-6 pt-5 pb-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[12px] font-semibold" style={{ color: PANEL_BLUE_DEEP }}>
+                    <p className="text-[12px] font-semibold">
                       Hai {ADMIN_NAME}, mau ubah apa?
                     </p>
-                    <h3 className="mt-0.5 font-heading text-[20px] font-extrabold leading-tight" style={{ color: PANEL_INK }}>
+                    <h3 className="mt-0.5 font-heading text-[20px] font-extrabold leading-tight">
                       Ubah Pesanan
                     </h3>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -2121,8 +2121,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                   </div>
                   <button
                     onClick={requestClose}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/80 transition-colors hover:bg-white"
-                    style={{ color: PANEL_BLUE_DEEP }}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full tx-tutup transition-colors"
                     aria-label="Tutup"
                   >
                     <X size={17} />
@@ -2130,19 +2129,22 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                 </div>
               </div>
             ) : (
-            <div className="shrink-0 px-5 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800">
+            <div className={`shrink-0 px-5 sm:px-6 border-b border-slate-200 dark:border-slate-800 ${isPanelForm ? "tx-head py-4" : "py-3.5"}`}>
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                    {isEdit ? "Ubah Transaksi" : "Tambah Transaksi"}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {isEdit ? `No. Order ${initialData?.order_number}` : "Transaksi manual langsung berstatus Lunas"}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0">
+                  {isPanelForm ? <span className="tx-ikon"><Shirt size={21} aria-hidden="true" /></span> : null}
+                  <div>
+                    <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
+                      {isEdit ? "Ubah Transaksi" : "Tambah Transaksi"}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {isEdit ? `No. Order ${initialData?.order_number}` : "Transaksi manual langsung berstatus Lunas"}
+                    </p>
+                  </div>
                 </div>
                 <button
                   onClick={requestClose}
-                  className="p-2 -mr-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className={`p-2 -mr-1 rounded-full ${isPanelForm ? "tx-tutup" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}
                   aria-label="Tutup"
                 >
                   <X size={18} className="text-slate-500 dark:text-slate-400" />
@@ -2151,7 +2153,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
 
               {/* Stepper: di mode Ubah semua langkah boleh diklik bebas (data sudah terisi);
                   di mode Tambah hanya langkah yang sudah selesai. */}
-              <ol className="flex items-center gap-1.5 mt-3">
+              <ol className={`flex items-center gap-1.5 ${isPanelForm ? "tx-langkah mt-4" : "mt-3"}`}>
                 {stepLabels.map((label, index) => {
                   const done = index < step;
                   const active = index === step;
@@ -2163,6 +2165,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                         disabled={!canJump}
                         onClick={() => canJump && setStep(index)}
                         aria-current={active ? "step" : undefined}
+                        data-selesai={done ? "" : undefined}
                         className={`flex items-center gap-1.5 min-w-0 ${canJump ? "cursor-pointer" : "cursor-default"}`}
                       >
                         <span
@@ -2207,7 +2210,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                 <>
                   <div
                     className="flex items-start gap-2.5 rounded-[18px] px-4 py-3"
-                    style={{ background: PANEL_SKY, border: `1px solid #d6e8f5` }}
+                    style={{ background: PANEL_SKY, border: `1px solid ${PANEL_PINK_LINE}` }}
                   >
                     <Lightbulb size={16} className="mt-0.5 shrink-0" style={{ color: PANEL_BLUE_DEEP }} />
                     <p className="text-[12.5px] font-semibold leading-relaxed" style={{ color: PANEL_BLUE_DEEP }}>
@@ -2324,7 +2327,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                         postal_code: "",
                       });
                     }}
-                    className={`flex-1 px-4 py-1.5 rounded-lg border-2 text-sm font-bold transition-all ${
+                    aria-pressed={form.customer_mode === "existing"}
+                    className={`flex-1 px-4 ${isPanelForm ? "py-2.5" : "py-1.5"} rounded-lg border-2 text-sm font-bold transition-all ${
                       form.customer_mode === "existing"
                         ? "bg-slate-100 dark:bg-slate-800 border-slate-400 dark:border-slate-500 text-slate-900 dark:text-white"
                         : "bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"
@@ -2339,7 +2343,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       setAddressBackup(null);
                       updateForm({ customer_mode: "new", customer_id: "" });
                     }}
-                    className={`flex-1 px-4 py-1.5 rounded-lg border-2 text-sm font-bold transition-all ${
+                    aria-pressed={form.customer_mode === "new"}
+                    className={`flex-1 px-4 ${isPanelForm ? "py-2.5" : "py-1.5"} rounded-lg border-2 text-sm font-bold transition-all ${
                       form.customer_mode === "new"
                         ? "bg-slate-100 dark:bg-slate-800 border-slate-400 dark:border-slate-500 text-slate-900 dark:text-white"
                         : "bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"
@@ -2360,7 +2365,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                           : undefined
                       }
                     >
-                      <span className="min-w-0">
+                      {isPanelForm ? <Inisial nama={pickedCustomer?.name || form.customer_name} /> : null}
+                      <span className="min-w-0 flex-1">
                         <span className="block text-sm font-bold text-slate-900 dark:text-white truncate">
                           {pickedCustomer?.name || form.customer_name || "Tanpa nama"}
                         </span>
@@ -2415,11 +2421,12 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                               key={customer.id || customer.key}
                               type="button"
                               onClick={() => pickCustomer(customer)}
-                              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                              className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                             >
-                              <span className="min-w-0">
+                              {isPanelForm ? <Inisial nama={customer.name} /> : null}
+                              <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-bold text-slate-900 dark:text-white truncate">
-                                  {customer.name}
+                                  {String(customer.name || "").trim() || "Tanpa nama"}
                                 </span>
                                 <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">
                                   {[
@@ -3965,7 +3972,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                     onClick={addRow}
                     className={
                       isPanelForm
-                        ? "inline-flex items-center gap-2 rounded-full border-2 border-dashed px-4 py-2 text-[12.5px] font-bold transition-colors hover:bg-[#f2f8fd]"
+                        ? "inline-flex items-center gap-2 rounded-full border-2 border-dashed px-4 py-2 text-[12.5px] font-bold transition-colors hover:bg-slate-50"
                         : `inline-flex items-center gap-2 px-3.5 py-2 text-sm font-bold rounded-xl transition-all ${
                             isEdit
                               ? "border-2 border-slate-900 dark:border-slate-100 text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -4773,7 +4780,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       type="button"
                       onClick={requestClose}
                       className="rounded-full px-5 py-2.5 text-[12.5px] font-bold transition-colors"
-                      style={{ background: "#f4f1f2", color: PANEL_INK }}
+                      style={{ background: PANEL_PINK, color: PANEL_INK }}
                     >
                       Batal
                     </button>
@@ -4782,7 +4789,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       onClick={save}
                       disabled={mutation.isPending || Boolean(editBlockedReason)}
                       className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[12.5px] font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
-                      style={{ background: PANEL_BLUE_DEEP, boxShadow: "0 6px 16px -10px rgba(47,111,158,.9)" }}
+                      style={{ background: "var(--fc)", color: "var(--fcf)" }}
                     >
                       {mutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                       Simpan Perubahan
@@ -4809,7 +4816,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                 ) : null}
               </div>
             ) : (
-            <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a1d28] px-5 sm:px-6 py-3.5">
+            <div className="tx-kaki shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a1d28] px-5 sm:px-6 py-3.5">
               {(step === 1 && stockIssues.length > 0) || saveError ? (
                 <p className="flex items-start gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400 mb-2" role="alert">
                   <AlertCircle size={13} className="mt-px shrink-0" />
@@ -4841,7 +4848,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total</p>
-                  <p className="text-lg font-black font-heading text-slate-900 dark:text-white whitespace-nowrap">
+                  <p className="tx-total text-lg font-black font-heading text-slate-900 dark:text-white whitespace-nowrap">
                     Rp {formatRupiah(total)}
                   </p>
                 </div>
@@ -4864,7 +4871,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       type="button"
                       onClick={save}
                       disabled={mutation.isPending || Boolean(editBlockedReason)}
-                      className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-50 transition-all"
+                      className="tx-utama flex items-center gap-2 px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-50 transition-all"
                     >
                       <Save size={16} />
                       {mutation.isPending ? "Menyimpan..." : "Simpan Perubahan"}
@@ -4873,7 +4880,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                     <button
                       type="button"
                       onClick={goNext}
-                      className={`px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 transition-all ${
+                      className={`tx-utama px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 transition-all ${
                         stepReady[step] ? "" : "opacity-60"
                       }`}
                       title={stepReady[step] ? undefined : "Lengkapi isian wajib di langkah ini dulu"}
@@ -4885,7 +4892,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       type="button"
                       onClick={save}
                       disabled={mutation.isPending || Boolean(editBlockedReason)}
-                      className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-50 transition-all"
+                      className="tx-utama flex items-center gap-2 px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-50 transition-all"
                     >
                       <Save size={16} />
                       {mutation.isPending ? "Menyimpan..." : "Simpan Transaksi"}

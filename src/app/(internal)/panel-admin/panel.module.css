@@ -934,7 +934,9 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   --il-1: #2f5d3a;
   --il-2: #ffc022;
   --il-3: #ffe7ae;
-  --il-4: #5c3a10;
+  --il-5: #c77700;
+  --cta: #ffc531;
+  --cta-fg: #2b1f0e;
   --font: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 .sunflower .side { background: #2f5d3a; color: #eef5e6; }
@@ -1238,7 +1240,8 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   --il-1: #14708a;
   --il-2: #ff7f6b;
   --il-3: #c3ebf3;
-  --il-4: #123f4f;
+  --cta: #cf3f2b;
+  --cta-fg: #fff;
   --pink: #14708a;
   --pink-d: #0f5a70;
   --plum: #123f4f;
@@ -1766,7 +1769,8 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   --il-1: #1664b0;
   --il-2: #d21624;
   --il-3: #cfe0f0;
-  --il-4: #14263a;
+  --cta: #d21624;
+  --cta-fg: #fff;
   --pink: #d21624;
   --pink-d: #b8121f;
   --plum: #14263a;

@@ -1,0 +1,77 @@
+/* Form Transaksi di panel admin (`variant="panel"`): warna ikut tema panel yang aktif.
+ * `--il-*`, `--cta*`, `--canvas`, `--line`, `--plum`, `--mut` berasal dari kelas tema di `panel.module.css`
+ * (nilai cadangan di sini = Berry). Hanya kena `.tx-form`; form di dashboard ops tidak berubah. Warna rata, tanpa gradasi. */
+.tx-form {
+  --fa: var(--il-1, #c2255c);
+  --fa2: var(--il-2, #f0a33a);
+  --fs: var(--il-3, #fbdde8);
+  --fs2: color-mix(in srgb, var(--fs) 38%, #fff);
+  --fd: color-mix(in srgb, var(--fa) 82%, #000);
+  --fc: var(--cta, #c2255c);
+  --fcf: var(--cta-fg, #fff);
+  --fl: var(--line, #eee2e7);
+  --fi: var(--plum, #2a1a22);
+  --fm: color-mix(in srgb, var(--mut, #8a7d83) 80%, var(--fi));
+  background: var(--canvas, #fbf6f8);
+}
+
+/* Kepala: warna utama tema, langkah aktif memakai warna tombol. */
+.tx-form .tx-head { background: var(--fa); border: 0; color: #fff; }
+.tx-form .tx-ikon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 13px; background: var(--fs); color: var(--fa); }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head :is(h3, svg) { color: inherit; }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head p { color: var(--fs); }
+.tx-form .tx-tutup { color: #fff; }
+.tx-form .tx-tutup:hover { background: var(--fd); }
+.tx-form .tx-langkah { gap: 6px; }
+.tx-form .tx-langkah > li { flex: 1; }
+.tx-form .tx-langkah > li > span { display: none; }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button { width: 100%; gap: 8px; padding: 7px 10px 7px 7px; border-radius: 12px; background: var(--fd); }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button span { color: #fff; }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button span:first-child { width: 22px; height: 22px; background: color-mix(in srgb, #fff 22%, var(--fd)); }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button[aria-current="step"] { background: #fff; }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button[aria-current="step"] span { color: var(--fi); }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button[aria-current="step"] span:first-child { background: var(--fc); color: var(--fcf); }
+.ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button[data-selesai] span:first-child { background: #fff; color: var(--fa); }
+
+/* Isi: tiap bagian jadi kartu putih di atas latar tema. */
+.tx-form .transaksi-body { padding: 16px; }
+.tx-form .transaksi-body > section { padding: 16px; border: 1px solid var(--fl); border-radius: 18px; background: #fff; }
+.ops-root.panel-tx .tx-form.tx-form .transaksi-body.transaksi-body :is(h4, h5) { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 800; letter-spacing: -0.005em; text-transform: none; color: var(--fi); }
+.tx-form :is(h4, h5)::before { content: ""; width: 4px; height: 16px; border-radius: 4px; background: var(--fa2); }
+.tx-form.tx-form label { color: var(--fm); }
+.tx-form .tx-inisial { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--fs); color: var(--fa); font-size: 14px; font-weight: 800; }
+
+.tx-form.tx-form :is(input:not([type="checkbox"], [type="radio"]), textarea, select) { border-width: 1.5px; border-color: var(--fl); border-radius: 12px; background: #fff; color: var(--fi); }
+.tx-form.tx-form :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus { outline: none; border-color: var(--fa); box-shadow: 0 0 0 3px var(--fs); }
+/* Isian wajib yang kosong tetap bergaris merah. */
+.tx-form.tx-form :is(input, textarea, select, button).border-red-300 { border-color: #e5484d; }
+.tx-form.tx-form :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--fm) 68%, #fff); font-weight: 500; }
+.tx-form :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--fa); }
+.tx-form :is(button, a):focus-visible { outline: 3px solid var(--fa2); outline-offset: 2px; }
+
+/* Warna Tailwind yang ditulis langsung di form → warna tema. Awalan panjang supaya menang dari pemetaan `.panel-ops`. */
+.ops-root.panel-tx .tx-form.tx-form :is(.bg-slate-50, .bg-slate-50\/70, .bg-slate-100, .bg-\[\#fdf3f7\]) { background-color: var(--fs2); }
+.ops-root.panel-tx .tx-form.tx-form .bg-slate-200 { background-color: var(--fl); }
+.ops-root.panel-tx .tx-form.tx-form :is(.bg-slate-900, .bg-\[\#c2255c\]) { background-color: var(--fa); color: #fff; }
+.ops-root.panel-tx .tx-form.tx-form .hover\:bg-slate-800:hover { background-color: var(--fd); }
+.ops-root.panel-tx .tx-form.tx-form :is(.hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-gray-50, .hover\:bg-\[\#fdf3f7\]):hover { background-color: var(--fs2); }
+.ops-root.panel-tx .tx-form.tx-form :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-200, .border-\[\#f3c7d6\]) { border-color: var(--fl); }
+.ops-root.panel-tx .tx-form.tx-form :is(.border-slate-400, .border-slate-900, .border-\[\#c2255c\]) { border-color: var(--fa); }
+.ops-root.panel-tx .tx-form.tx-form :is(.text-slate-400, .text-slate-500) { color: var(--fm); }
+.ops-root.panel-tx .tx-form.tx-form :is(.text-slate-600, .text-slate-700, .text-slate-900:not(.bg-white *)) { color: var(--fi); }
+.ops-root.panel-tx .tx-form.tx-form .text-\[\#c2255c\] { color: var(--fa); }
+.ops-root.panel-tx .tx-form.tx-form :is(.bg-slate-900, .bg-\[\#c2255c\]) :is(span, svg) { color: inherit; }
+.ops-root.panel-tx .tx-form .divide-slate-100 > * + * { border-color: var(--fl); }
+
+/* Kaki: total besar + tombol utama. */
+.tx-form .tx-kaki { border-top: 1px solid var(--fl); background: #fff; }
+.tx-form.tx-form .tx-total { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--fi); }
+.ops-root.panel-tx .tx-form.tx-form .tx-utama { min-height: 46px; padding: 0 24px; border-radius: 14px; background: var(--fc); color: var(--fcf); font-weight: 800; }
+.ops-root.panel-tx .tx-form.tx-form .tx-utama:hover { background: color-mix(in srgb, var(--fc) 88%, #000); }
+@media (max-width: 480px) {
+  .tx-form .transaksi-body { padding: 12px; }
+  .tx-form .tx-langkah > li { flex: 1 1 auto; }
+  .ops-root.panel-tx .tx-form.tx-form .tx-head.tx-head .tx-langkah button { gap: 6px; padding: 6px 8px 6px 6px; }
+  .tx-form.tx-form button[aria-pressed] { padding-left: 8px; padding-right: 8px; }
+  .tx-form.tx-form section > div > button[aria-pressed].flex-1 { font-size: 13px; }
+}
