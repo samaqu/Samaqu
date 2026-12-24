@@ -1827,167 +1827,171 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   :global(html[data-panel-sidebar="collapsed"]) .nav .navChevron { display: none; }
 }
 
-/* ---------- tema Neon Night (khusus akun Surya) ----------
-   Palet: Night #0C0F0A (sidebar, banner), Rose #FF206E (aksi utama, tab aktif), Lemon #FBFF12 (menu aktif, penekanan).
-   Isi halaman tetap terang karena banyak halaman ops memakai warna terang langsung. Tulisan di atas Rose memakai Night
-   (kontras 5,2; putih hanya 3,7). Semua rule di-scope `.neon`, tema lain tidak berubah. */
-.themeSwatchNeon { background: linear-gradient(135deg, #0c0f0a 0 38%, #ff206e 38% 70%, #fbff12 70%); }
-.neon {
-  --pink: #ff206e;
-  --pink-d: #d1124f;
-  --plum: #0c0f0a;
-  --side: #0c0f0a;
-  --side-on: #fbff12;
-  --mut: #5c6259;
-  --line: #e3e6df;
-  --card-line: #e3e6df;
-  --canvas: #f4f5f1;
-  --pink-bg: #ffe4ed;
-  --panel-accent: #d1124f;
-  --panel-hand: #ff206e;
-  --panel-down-bg: #ffe4ed;
-  --panel-down-fg: #b30f44;
-  --panel-soon-bg: #fbff12;
-  --panel-soon-fg: #0c0f0a;
-  --panel-danger: #d1124f;
-  --panel-metric-revenue: #d1124f;
+/* ---------- tema Aegean (khusus akun Surya) ----------
+   Palet: Aegean Sky #1664B0 (sidebar, banner, tab aktif), Sandy Linen #EFE8DE (latar, menu aktif), Scarlet #D21624
+   (tombol utama, notifikasi). Semua warna rata, TANPA gradasi (permintaan Surya). Semua rule di-scope `.aegean`,
+   tema lain tidak berubah. */
+.themeSwatchAegean { background: #d21624; box-shadow: inset 9px 0 0 #1664b0; }
+.aegean {
+  --pink: #d21624;
+  --pink-d: #b8121f;
+  --plum: #14263a;
+  --side: #1664b0;
+  --side-on: #efe8de;
+  --mut: #5d5f5c;
+  --line: #ddd4c6;
+  --card-line: #e2dacd;
+  --canvas: #efe8de;
+  --pink-bg: #fbe3e4;
+  --panel-accent: #1664b0;
+  --panel-hand: #d21624;
+  --panel-down-bg: #fbe3e4;
+  --panel-down-fg: #a8111d;
+  --panel-soon-bg: #dfeaf6;
+  --panel-soon-fg: #11508d;
+  --panel-danger: #d21624;
+  --panel-metric-revenue: #d21624;
+  --panel-metric-orders: #1664b0;
+  --panel-metric-shipping: #1664b0;
 }
 
 /* Sidebar */
-.neon .side {
-  background:
-    radial-gradient(110% 42% at 0% 100%, rgba(255, 32, 110, 0.42) 0%, rgba(255, 32, 110, 0) 72%),
-    #0c0f0a;
-  color: #d5d9d0;
-}
-.neon .logo { background: #ff206e; color: #0c0f0a; }
-.neon .brand b,
-.neon .footText b { color: #fff; }
-.neon .brand small,
-.neon .foot { color: #a3a99d; }
-.neon .sec { color: #a3a99d; }
-.neon .navItem,
-.neon .nav a { color: #d5d9d0; }
-.neon .navItem svg,
-.neon .nav a svg { color: #a3a99d; }
-.neon .navItem:hover,
-.neon .nav a:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
-.neon .navItem:hover svg,
-.neon .nav a:hover svg { color: #fbff12; }
-.neon .nav a.on { background: #fbff12; border-color: #fbff12; color: #0c0f0a; font-weight: 700; }
-.neon .nav a.on svg { color: #0c0f0a; }
-.neon .navGroupActive { color: #fbff12; }
-.neon .navGroupActive svg { color: #fbff12; }
-.neon .navSub { border-left-color: rgba(255, 255, 255, 0.2); }
-.neon .navItemSoon:hover { background: transparent; color: #d5d9d0; }
+.aegean .side { background: #1664b0; color: #efe8de; }
+.aegean .logo { background: #d21624; color: #fff; }
+.aegean .brand b,
+.aegean .footText b { color: #fff; }
+.aegean .brand small,
+.aegean .foot,
+.aegean .sec { color: #dbe6f1; }
+.aegean .navItem,
+.aegean .nav a { color: #f6f1ea; }
+.aegean .navItem svg,
+.aegean .nav a svg { color: #dbe6f1; }
+.aegean .navItem:hover,
+.aegean .nav a:hover { background: #11508d; color: #fff; }
+.aegean .navItem:hover svg,
+.aegean .nav a:hover svg { color: #fff; }
+.aegean .nav a.on { background: #efe8de; border-color: #efe8de; color: #11508d; font-weight: 700; box-shadow: none; }
+.aegean .nav a.on svg { color: #d21624; }
+.aegean .navGroupActive,
+.aegean .navGroupActive svg { color: #fff; }
+.aegean .navSub { border-left-color: #5b93c9; }
+.aegean .navItemSoon:hover { background: transparent; color: #f6f1ea; }
 
 /* Bar atas */
-.neon .date svg { color: #d1124f; }
-.neon .bell::after { background: #ff206e; }
-.neon .av { background: #0c0f0a; border-color: #ff206e; }
-.neon .themeBtn:hover,
-.neon .themeOption:hover,
-.neon .themeOptionOn { background: #f4f5f1; }
-.neon .themeCheck { color: #d1124f; }
-.neon .collapseBtn:hover { background: #fbff12; border-color: #fbff12; color: #0c0f0a; }
+.aegean .date svg { color: #1664b0; }
+.aegean .bell::after { background: #d21624; }
+.aegean .av { background: #1664b0; border-color: #1664b0; }
+.aegean .themeBtn:hover,
+.aegean .themeOption:hover,
+.aegean .themeOptionOn { background: #f6f1ea; }
+.aegean .themeCheck { color: #d21624; }
+.aegean .collapseBtn:hover { background: #1664b0; border-color: #1664b0; color: #fff; }
 
-/* Banner Beranda */
-.neon .hero {
+/* Banner Beranda: biru rata dengan bidang merah di tepi kanan. */
+.aegean .hero {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: 14px;
-  min-height: 220px;
-  padding: 28px 32px;
-  background:
-    radial-gradient(46% 120% at 100% 100%, #fbff12 0%, rgba(251, 255, 18, 0) 58%),
-    radial-gradient(70% 150% at 92% 60%, #ff206e 0%, rgba(255, 32, 110, 0) 70%),
-    #0c0f0a;
+  min-height: 200px;
+  padding: 28px 96px 28px 32px;
+  background: #1664b0;
+  box-shadow: inset -64px 0 0 #d21624;
 }
-.neon .heroArt { display: none; }
-.neon .heroText { padding: 0; }
-.neon .heroTitle { color: #fff; flex-wrap: wrap; white-space: normal; }
-.neon .heroName { color: #fbff12; }
-.neon .heroTitle svg,
-.neon svg.heart { color: #ff206e; }
-.neon .heroSub { color: #d5d9d0; max-width: 46ch; }
-.neon .quote {
+.aegean .heroArt { display: none; }
+.aegean .heroText { padding: 0; }
+.aegean .heroTitle { color: #fff; flex-wrap: wrap; white-space: normal; }
+.aegean .heroName { color: #efe8de; }
+.aegean .heroTitle svg,
+.aegean svg.heart { color: #efe8de; }
+.aegean svg.heart { fill: #efe8de; }
+.aegean .heroSub { color: #f6f1ea; max-width: 46ch; }
+.aegean .quote {
   display: block;
   width: auto;
-  max-width: 380px;
+  max-width: 400px;
   padding: 10px 16px 10px 40px;
   border-radius: 14px;
-  background: rgba(12, 15, 10, 0.72);
-  color: #f4f5f1;
+  background: #efe8de;
+  color: #14263a;
   font-size: 13px;
 }
-.neon .quote::before { left: 14px; top: 0; font-size: 36px; color: #fbff12; }
+.aegean .quote::before { left: 14px; top: 0; font-size: 36px; color: #d21624; }
+
+/* Ilustrasi kotak di Beranda */
+.aegean .emptyBox svg [fill="#fbe3ec"] { fill: #efe8de; }
+.aegean .emptyBox svg [fill="#f9c9d9"] { fill: #8db6de; }
+.aegean .emptyBox svg [fill="#f4a3be"] { fill: #1664b0; }
+.aegean .emptyBox svg [fill="#f3a7c0"] { fill: #1664b0; }
+.aegean .emptyBox svg [fill="#fbd3e1"] { fill: #bcd4ec; }
+.aegean .emptyBox svg [stroke="#f4a3be"] { stroke: #1664b0; }
 
 /* Beranda, gerbang login, asisten */
-.neon .btn,
-.neon .gateBtn,
-.neon .aiSend { background: #ff206e; color: #0c0f0a; }
-.neon .btn:hover,
-.neon .gateBtn:hover,
-.neon .aiSend:hover { background: #ff4a88; }
-.neon .gateInput:focus { border-color: #ff206e; box-shadow: 0 0 0 3px rgba(255, 32, 110, 0.16); }
-.neon .aiUser { background: #0c0f0a; color: #fff; }
+.aegean .btn,
+.aegean .gateBtn,
+.aegean .aiSend { background: #d21624; color: #fff; }
+.aegean .btn:hover,
+.aegean .gateBtn:hover,
+.aegean .aiSend:hover { background: #b0111d; }
+.aegean .gateInput:focus { border-color: #1664b0; box-shadow: 0 0 0 3px rgba(22, 100, 176, 0.18); }
+.aegean .aiUser { background: #1664b0; color: #fff; }
 
 /* Halaman ops yang dititipkan ke panel */
-.neon :global(.ops-root),
-.neon :global(.ops-root.panel-ops),
-.neon :global(.ops-root.panel-ops.panel-tx) { background: #f4f5f1; color: #0c0f0a; }
-.neon :global(.ops-root [data-testid="po-restock-open"]) { background: #fbff12; color: #0c0f0a; box-shadow: none; }
-.neon :global(.ops-root [data-testid="po-restock-open"]:hover) { background: #0c0f0a; color: #fbff12; }
-.neon :global(.ops-root.panel-ops) {
-  --color-blue-50: #fff1f6;
-  --color-blue-100: #ffe4ed;
-  --color-blue-200: #ffc7d9;
-  --color-blue-300: #ff9dbd;
-  --color-blue-400: #ff5e96;
-  --color-blue-500: #e8165c;
-  --color-blue-600: #d1124f;
-  --color-blue-700: #a90e40;
-  --color-blue-800: #850b33;
-  --color-blue-900: #5e0824;
-  --color-blue-950: #3a0516;
+.aegean :global(.ops-root),
+.aegean :global(.ops-root.panel-ops),
+.aegean :global(.ops-root.panel-ops.panel-tx) { background: #efe8de; color: #14263a; }
+.aegean :global(.ops-root [data-testid="po-restock-open"]) { background: #d21624; color: #fff; box-shadow: none; }
+.aegean :global(.ops-root [data-testid="po-restock-open"]:hover) { background: #b0111d; }
+.aegean :global(.ops-root.panel-ops) {
+  --color-blue-50: #f1f6fb;
+  --color-blue-100: #dfeaf6;
+  --color-blue-200: #bcd4ec;
+  --color-blue-300: #8db6de;
+  --color-blue-400: #4f8fca;
+  --color-blue-500: #1f72c1;
+  --color-blue-600: #1664b0;
+  --color-blue-700: #11508d;
+  --color-blue-800: #0e4173;
+  --color-blue-900: #0b3259;
+  --color-blue-950: #071f39;
 }
-.neon :global(.ops-root.panel-ops .bg-slate-900),
-.neon :global(.ops-root.panel-ops .bg-\[\#18181b\]) { background-color: #0c0f0a; }
-.neon :global(.ops-root.panel-ops .hover\:bg-slate-800:hover) { background-color: #2a3026; }
-.neon :global(.ops-root.panel-ops .bg-\[\#c2255c\]) { background-color: #d1124f; }
+.aegean :global(.ops-root.panel-ops .bg-slate-900),
+.aegean :global(.ops-root.panel-ops .bg-\[\#18181b\]) { background-color: #1664b0; }
+.aegean :global(.ops-root.panel-ops .hover\:bg-slate-800:hover) { background-color: #11508d; }
+.aegean :global(.ops-root.panel-ops .bg-\[\#c2255c\]) { background-color: #d21624; }
 
 /* Transaksi & Pre-Order (panel-transaksi.css) */
-.neon :global(.ops-root.panel-tx .card),
-.neon :global(.ops-root.panel-tx .tabs),
-.neon :global(.ops-root.panel-tx .f input),
-.neon :global(.ops-root.panel-tx .f select),
-.neon :global(.ops-root.panel-tx .packf),
-.neon :global(.ops-root.panel-tx .ptx-month) { border-color: #e3e6df; }
-.neon :global(.ops-root.panel-tx .tab:hover),
-.neon :global(.ops-root.panel-tx .packf:hover) { background: #f4f5f1; color: #0c0f0a; }
-.neon :global(.ops-root.panel-tx .tab em),
-.neon :global(.ops-root.panel-tx .packf em) { background: #eceee8; color: #3f453c; }
-.neon :global(.ops-root.panel-tx .tab.on),
-.neon :global(.ops-root.panel-tx .packf.on) { background: #ff206e; border-color: #ff206e; color: #0c0f0a; box-shadow: none; }
-.neon :global(.ops-root.panel-tx .tab.on em),
-.neon :global(.ops-root.panel-tx .packf.on em) { background: #0c0f0a; color: #fbff12; }
-.neon :global(.ops-root.panel-tx .btn),
-.neon :global(.ops-root.panel-tx .b1) { background: #ff206e; color: #0c0f0a; font-weight: 700; }
-.neon :global(.ops-root.panel-tx .btn:hover) { background: #ff4a88; }
-.neon :global(.ops-root.panel-tx .btn-sec),
-.neon :global(.ops-root.panel-tx .b2) { background: #fff; color: #0c0f0a; border-color: #c9cec3; }
-.neon :global(.ops-root.panel-tx .btn-sec:hover) { background: #0c0f0a; border-color: #0c0f0a; color: #fbff12; }
-.neon :global(.ops-root.panel-tx th) { background: #f4f5f1; border-color: #e3e6df; color: #5c6259; }
-.neon :global(.ops-root.panel-tx td) { border-color: #eceee8; }
-.neon :global(.ops-root.panel-tx tbody tr:hover) { background: #fdffd6; }
-.neon :global(.ops-root.panel-tx .id),
-.neon :global(.ops-root.panel-tx .chev),
-.neon :global(.ops-root.panel-tx .cp),
-.neon :global(.ops-root.panel-tx .sh a) { color: #d1124f; }
+.aegean :global(.ops-root.panel-tx .card),
+.aegean :global(.ops-root.panel-tx .tabs),
+.aegean :global(.ops-root.panel-tx .f input),
+.aegean :global(.ops-root.panel-tx .f select),
+.aegean :global(.ops-root.panel-tx .packf),
+.aegean :global(.ops-root.panel-tx .ptx-month) { border-color: #ddd4c6; }
+.aegean :global(.ops-root.panel-tx .tab:hover),
+.aegean :global(.ops-root.panel-tx .packf:hover) { background: #f6f1ea; color: #14263a; }
+.aegean :global(.ops-root.panel-tx .tab em),
+.aegean :global(.ops-root.panel-tx .packf em) { background: #efe8de; color: #4a4a45; }
+.aegean :global(.ops-root.panel-tx .tab.on),
+.aegean :global(.ops-root.panel-tx .packf.on) { background: #1664b0; border-color: #1664b0; color: #fff; box-shadow: none; }
+.aegean :global(.ops-root.panel-tx .tab.on em),
+.aegean :global(.ops-root.panel-tx .packf.on em) { background: #efe8de; color: #11508d; }
+.aegean :global(.ops-root.panel-tx .btn),
+.aegean :global(.ops-root.panel-tx .b1) { background: #d21624; color: #fff; font-weight: 700; }
+.aegean :global(.ops-root.panel-tx .btn:hover) { background: #b0111d; }
+.aegean :global(.ops-root.panel-tx .btn-sec),
+.aegean :global(.ops-root.panel-tx .b2) { background: #fff; color: #1664b0; border-color: #b9d0e7; }
+.aegean :global(.ops-root.panel-tx .btn-sec:hover) { background: #1664b0; border-color: #1664b0; color: #fff; }
+.aegean :global(.ops-root.panel-tx th) { background: #f6f1ea; border-color: #ddd4c6; color: #5d5f5c; }
+.aegean :global(.ops-root.panel-tx td) { border-color: #eee7dc; }
+.aegean :global(.ops-root.panel-tx tbody tr:hover) { background: #f9f5ef; }
+.aegean :global(.ops-root.panel-tx .id),
+.aegean :global(.ops-root.panel-tx .chev),
+.aegean :global(.ops-root.panel-tx .cp),
+.aegean :global(.ops-root.panel-tx .sh a) { color: #1664b0; }
 
 @media (max-width: 900px) {
-  .neon .hero { min-height: 0; padding: 22px; }
-  .neon .quote { max-width: 100%; }
+  .aegean .hero { min-height: 0; padding: 22px 40px 22px 22px; box-shadow: inset -18px 0 0 #d21624; }
+  .aegean .quote { max-width: 100%; }
 }
