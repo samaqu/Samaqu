@@ -34,10 +34,11 @@
 .tp-pandang .w-tanah { fill: var(--banner-tanah, var(--ra2)); }
 .tp-pandang .w-gelap { fill: color-mix(in srgb, var(--ra) 58%, #0b1220); }
 .tp-pandang .w-bayang { fill: color-mix(in srgb, var(--ra) 18%, #fff); }
-.tp-pandang :is(.w-garis, .w-jejak, .w-burung, .w-centang, .w-lipat) { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tp-pandang :is(.w-garis, .w-jejak, .w-burung, .w-centang, .w-lipat, .w-jarum) { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .tp-pandang .w-garis { stroke: var(--banner-awan, color-mix(in srgb, var(--ra) 70%, #fff)); }
 .tp-pandang .w-jejak { stroke: var(--bm); stroke-dasharray: 1 7; }
 .tp-pandang .w-burung { stroke: var(--bm); }
 .tp-pandang .w-centang { stroke: #fff; stroke-width: 3; }
 .tp-pandang .w-lipat { stroke: var(--banner-sedang, color-mix(in srgb, var(--ra) 60%, #fff)); }
 .tp-pandang .w-nama { fill: #fff; font: 800 17px Inter, system-ui, sans-serif; letter-spacing: 3px; }
+.tp-pandang .w-jarum { stroke: color-mix(in srgb, var(--ra) 58%, #0b1220); stroke-width: 3; }

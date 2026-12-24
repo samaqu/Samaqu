@@ -1,0 +1,101 @@
+/* Menu Performa Admin. Kerangka dari `.aip-*` (ai-performance.css), warna dari `.tp` (tema-panel.css). */
+.prf { font-family: var(--font, inherit); }
+.prf .baik { --n: #17714a; --nb: #e2f5ea; }
+.prf .ingat { --n: #7a4a00; --nb: #fff1d6; }
+.prf .buruk { --n: #a32018; --nb: #fde8e8; }
+.prf .redup { color: var(--rm); }
+.prf-rentang { display: flex; gap: 3px; padding: 4px; border-radius: 13px; background: var(--ba); }
+.aip-alat .prf-rentang button { display: block; width: auto; height: 34px; padding: 0 12px; border-radius: 9px; background: none; font-size: 13px; white-space: nowrap; }
+.aip-alat .prf-rentang button[aria-pressed="true"] { background: var(--bt); color: var(--bb); }
+.prf-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.prf-tanggal { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: var(--rm); }
+.prf-tanggal input, .prf-isian :is(input, select) { height: 44px; min-width: 0; padding: 0 12px; border: 1.5px solid var(--rl); border-radius: 13px; background: var(--kartu); color: var(--ri); font-size: 14px; font-weight: 600; }
+.prf-info { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--rs); font-size: 14px; line-height: 1.5; }
+.prf-label { display: inline-block; padding: 4px 10px; border-radius: 99px; background: var(--nb, #eceff3); color: var(--n, #475569); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.prf-kepala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.prf-legenda { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--rm); }
+.prf-legenda i { width: 10px; height: 10px; border-radius: 3px; background: var(--ra); }
+.prf-legenda .telat { margin-left: 8px; }
+.prf-legenda .telat, .prf-grafik i { background: #e5533d; }
+
+.prf-tunggu { margin: 14px 0 0; padding: 0; list-style: none; }
+.prf-tunggu li + li { border-top: 1px solid var(--rl); }
+.prf-tunggu a { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 17px; align-items: center; gap: 4px 12px; padding: 12px 8px; margin: 0 -8px; border-radius: 12px; color: var(--ri); }
+.prf-tunggu a:hover { background: var(--rs2); }
+.prf-tunggu .foto { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--rs); color: var(--ra); font-weight: 800; }
+.prf-tunggu b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; }
+.prf-tunggu small { display: block; font-size: 12.5px; color: var(--rm); }
+.prf-tunggu svg { color: var(--ra); }
+
+.prf-grafik { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; }
+.prf-grafik > div { display: grid; flex: 1; justify-items: center; gap: 6px; min-width: 0; max-width: 72px; }
+.prf-grafik b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.prf-grafik span { position: relative; width: 100%; overflow: hidden; border-radius: 7px 7px 3px 3px; background: var(--ra); }
+.prf-grafik i { position: absolute; inset: auto 0 0; }
+.prf-grafik small { font-size: 11.5px; color: var(--rm); text-align: center; }
+
+.prf-tabel { margin-top: 14px; overflow-x: auto; }
+.prf-tabel table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.prf .prf-tabel :is(th, td) { padding: 12px 10px; border: 0; border-top: 1px solid var(--rl); background: none; color: var(--ri); font-size: 13.5px; text-align: left; text-transform: none; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prf .prf-tabel thead th { padding-top: 0; border-top: 0; color: var(--rm); font-size: 12.5px; font-weight: 600; }
+.prf-tabel tbody th { font-weight: 700; }
+.prf-capai { display: inline-flex; align-items: center; gap: 9px; }
+.prf-capai > span { width: 64px; height: 7px; overflow: hidden; border-radius: 99px; background: var(--rs); }
+.prf-capai i { display: block; height: 100%; border-radius: inherit; background: var(--n); }
+
+.prf-dua { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.prf-banding .ikon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--rs); color: var(--ra); }
+.prf-banding strong { display: block; margin-top: 6px; font-size: 32px; font-weight: 800; line-height: 1.15; letter-spacing: -.025em; }
+.prf-banding dl { margin: 14px 0 0; }
+.prf-banding dl div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--rl); font-size: 13.5px; }
+.prf-banding dt { color: var(--rm); }
+.prf-banding dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.prf-banding small { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.5; color: var(--rm); }
+.prf-pdf { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.prf-pdf p { margin: 3px 0 0; font-size: 13.5px; color: var(--rm); }
+.prf-utama { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border: 0; border-radius: 14px; background: var(--rc); color: var(--rcf); font-size: 14px; font-weight: 700; cursor: pointer; }
+.prf-utama:disabled { opacity: .6; }
+
+.prf-atur { display: grid; gap: 16px; }
+.prf-isian { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.prf-isian.tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.prf-isian > * { display: grid; align-content: start; gap: 6px; }
+.prf-isian > * > span { font-size: 13.5px; font-weight: 700; }
+.prf-isian small { font-size: 12.5px; line-height: 1.45; color: var(--rm); }
+.prf-isian input { width: 100%; }
+.prf-jam { display: flex; align-items: center; gap: 8px; }
+.prf-jam select { flex: 1; }
+.prf-hari { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.prf-hari button { min-width: 54px; height: 44px; border: 1.5px solid var(--rl); border-radius: 13px; background: var(--kartu); color: var(--rm); font-size: 14px; font-weight: 700; cursor: pointer; }
+.prf-hari button[aria-pressed="true"] { border-color: var(--ra); background: var(--ra); color: #fff; }
+.prf-saklar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rl); cursor: pointer; }
+.prf-saklar b { display: block; font-size: 14px; }
+.prf-saklar small { font-size: 12.5px; color: var(--rm); }
+.prf-saklar input { position: relative; flex: none; width: 48px; height: 28px; margin: 0; border-radius: 99px; background: color-mix(in srgb, var(--rm) 55%, #fff); appearance: none; cursor: pointer; transition: background .15s; }
+.prf-saklar input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.prf-saklar input:checked { background: var(--ra); }
+.prf-saklar input:checked::after { transform: translateX(20px); }
+.prf-simpan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13.5px; color: var(--rm); }
+
+@media (max-width: 760px) {
+  .prf-dua, .prf-isian.tiga { grid-template-columns: 1fr; }
+  .aip-alat .prf-rentang { flex: 1; }
+  .aip-alat .prf-rentang button { flex: 1; height: 38px; padding: 0 4px; }
+  .prf-bar .aip-tab button { font-size: 13px; padding: 0 4px; white-space: nowrap; }
+  .prf-tanggal { width: 100%; }
+  .prf-tanggal input { flex: 1; }
+  .prf-tunggu a { grid-template-columns: 42px minmax(0, 1fr) 17px; }
+  .prf-tunggu .prf-label { grid-column: 2; grid-row: 2; justify-self: start; }
+  .prf-grafik { gap: 5px; }
+  .prf-grafik small { font-size: 10.5px; line-height: 1.25; }
+  .prf-pdf { display: grid; }
+  .prf-utama { width: 100%; min-height: 50px; }
+  /* Baris tabel menjadi kartu. */
+  .prf-tabel thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .prf-tabel :is(table, tbody) { display: block; }
+  .prf-tabel tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 14px 0; border-top: 1px solid var(--rl); }
+  .prf .prf-tabel tbody :is(th, td) { padding: 0; border: 0; }
+  .prf-tabel tbody th { grid-column: 1 / -1; }
+  .prf .prf-tabel tbody th { font-size: 14.5px; }
+  .prf-tabel td::before { content: attr(data-kolom); display: block; margin-bottom: 2px; font-size: 12px; color: var(--rm); }
+}

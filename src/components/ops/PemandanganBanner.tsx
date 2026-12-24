@@ -103,10 +103,44 @@ function JalanToko() {
   );
 }
 
-export default function PemandanganBanner({ jenis }: { jenis: "chat" | "toko" }) {
+/** Performa Admin: stasiun dengan menara jam dan kereta yang tiba tepat waktu. */
+function Stasiun() {
+  return (
+    <>
+      <circle className="w-surya" cx="398" cy="88" r="42" />
+      <Awan x={250} y={40} s={0.85} /><Awan x={406} y={92} s={0.75} /><Awan x={632} y={24} s={0.8} />
+      <path className="w-burung" d="M446 34q6-7 11 0q5-7 11 0M476 20q5-6 9 0q4-6 9 0" />
+      <path className="w-tanah" d="M70 240c44-22 104-30 176-30h474v30z" />
+      <Cemara x={436} y={212} t={56} /><Cemara x={420} y={213} t={36} /><Cemara x={706} y={212} t={62} />
+      {/* sayap stasiun */}
+      <rect className="w-putih" x="456" y="130" width="236" height="82" /><rect className="w-teduh" x="680" y="130" width="12" height="82" />
+      <path className="w-sedang" d="M446 132l14-24h228l14 24z" />
+      {[470, 498, 616, 644].map((x) => <path key={x} className="w-sedang" d={`M${x} 200v-34a9 9 0 0 1 18 0v34z`} />)}
+      {[448, 470, 492, 514, 604, 627, 650, 673].map((x, i) => <path key={x} className={i % 2 ? "w-putih" : "w-aksen"} d={`M${x} 132h22v10a11 11 0 0 1-22 0z`} />)}
+      {/* menara jam */}
+      <rect className="w-putih" x="536" y="54" width="68" height="158" /><rect className="w-teduh" x="594" y="54" width="10" height="158" />
+      <path className="w-aksen" d="M526 56l44-38 44 38z" /><rect className="w-gelap" x="568.5" y="6" width="3" height="16" />
+      <circle className="w-gelap" cx="567" cy="86" r="22" /><circle className="w-putih" cx="567" cy="86" r="17" /><path className="w-jarum" d="M567 75v11l8 5" />
+      <rect className="w-teduh" x="532" y="118" width="76" height="6" />
+      <path className="w-gelap" d="M550 212v-46a17 17 0 0 1 34 0v46z" /><path className="w-sedang" d="M556 212v-45a11 11 0 0 1 22 0v45z" />
+      {/* rel + kereta */}
+      <path className="w-garis" d="M112 230h608" />
+      <path className="w-aksen" d="M206 158h186v60H172v-20c0-26 12-40 34-40z" /><path className="w-putih" d="M172 196h220v8H172z" />
+      <path className="w-putih" d="M206 168h16v20h-38c2-14 10-20 22-20z" />
+      {[234, 270, 306, 342].map((x) => <rect key={x} className="w-putih" x={x} y="168" width="26" height="20" rx="3" />)}
+      <rect className="w-gelap" x="376" y="168" width="10" height="44" rx="2" />
+      {[200, 226, 336, 362].map((x) => <circle key={x} className="w-gelap" cx={x} cy="220" r="8" />)}
+    </>
+  );
+}
+
+const ISI = { chat: KotaChat, toko: JalanToko, stasiun: Stasiun };
+
+export default function PemandanganBanner({ jenis }: { jenis: keyof typeof ISI }) {
+  const Isi = ISI[jenis];
   return (
     <svg className="tp-pandang" viewBox="0 0 720 240" aria-hidden="true" focusable="false">
-      {jenis === "chat" ? <KotaChat /> : <JalanToko />}
+      <Isi />
     </svg>
   );
 }
