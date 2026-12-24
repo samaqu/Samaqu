@@ -131,7 +131,91 @@
   }
 }
 
+/* Tirai gelap hanya dipakai versi HP; di tablet menu menutupi layar penuh. */
+.tirai {
+  display: none;
+}
+
+/* HP: panel geser dari kanan (sisi tombol menu). Memakai transform supaya ringan dan mulus. */
+@media (max-width: 767px) {
+  .tirai {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  .tirai[data-state="open"] {
+    animation: tiraiMasuk 0.3s ease-out both;
+  }
+
+  .tirai[data-state="closed"] {
+    animation: tiraiKeluar 0.24s ease-in both;
+  }
+
+  .positioner {
+    display: flex;
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+
+  .content {
+    width: min(88vw, 360px);
+    border-radius: 26px 0 0 26px;
+    clip-path: none;
+    will-change: transform;
+  }
+
+  .content[data-state="open"] {
+    animation: geserMasuk 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .content[data-state="closed"] {
+    animation: geserKeluar 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+}
+
+@keyframes tiraiMasuk {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tiraiKeluar {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes geserMasuk {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes geserKeluar {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .tirai,
+  .tirai[data-state="open"],
+  .tirai[data-state="closed"],
   .content,
   .content[data-state="open"],
   .content[data-state="closed"] {

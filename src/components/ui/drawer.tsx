@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  DialogBackdrop,
   DialogRoot,
   DialogPositioner,
   DialogContent,
@@ -37,6 +38,7 @@ export function MobileDrawer({ children, title = "SAMAQU" }: MobileDrawerProps) 
       unmountOnExit
       finalFocusEl={() => document.querySelector<HTMLElement>('button[aria-label="Buka menu"]')}
     >
+      <DialogBackdrop className={s.tirai} />
       <DialogPositioner className={s.positioner}>
         <DialogContent className={s.content}>
           <div className={s.header}>

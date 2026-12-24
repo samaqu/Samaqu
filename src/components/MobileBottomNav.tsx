@@ -2,7 +2,7 @@
 
 /**
  * Nav bawah ala aplikasi (mobile) untuk halaman toko: Beranda · Katalog · Open Order ·
- * Pesanan · Akun, memakai bar "liquid" Meniscus (manik yang bisa digeser). Muncul di bawah breakpoint `lg` — sama dengan navbar atas yang beralih ke
+ * Pesanan · Akun. HP (< md): bar datar selebar layar. Tablet: bar "liquid" Meniscus. Muncul di bawah breakpoint `lg` — sama dengan navbar atas yang beralih ke
  * drawer di sana — dan hanya dipasang di route group `(customer)`.
  *
  * Bar aksi bawah milik halaman (keranjang, checkout, detail produk) digeser naik setinggi
@@ -11,6 +11,7 @@
  */
 
 import { useRef, type ReactNode } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import MeniscusTabBar, { type MeniscusItem } from "@/components/ui/meniscus-liquid-tab-bar";
 import { useSafeLocale } from "@/lib/safe-i18n";
@@ -104,15 +105,43 @@ export default function MobileBottomNav() {
   else if (bare.startsWith("/cart")) last.current = 1; // keranjang = konteks belanja → manik di Katalog
   const active = last.current;
 
+  const tujuan = (href: string) => (href === "/" ? (customerLoggedIn ? `/${locale}/akun` : `/${locale}`) : `/${locale}${href}`);
   function go(index: number) {
-    const { href } = ITEMS[index];
-    router.push(href === "/" ? (customerLoggedIn ? `/${locale}/akun` : `/${locale}`) : `/${locale}${href}`);
+    router.push(tujuan(ITEMS[index].href));
   }
 
   return (
+    <>
+    {/* HP: menempel penuh di dasar layar. Tinggi 62px = --mobile-nav-h di globals.css. */}
     <nav
       aria-label="Navigasi bawah"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white"
+      style={{ borderTop: "1px solid rgba(0,0,0,.08)", paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <ul className="grid grid-cols-5 h-[61px] px-1">
+        {ITEMS.map((item, i) => {
+          const on = i === active;
+          return (
+            <li key={item.href}>
+              <Link
+                href={tujuan(item.href)}
+                aria-current={on ? "page" : undefined}
+                className="flex h-full flex-col items-center justify-center gap-1 font-ui text-[11px] leading-none whitespace-nowrap transition-colors duration-200 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+                style={{ color: on ? "#111" : "#6f6f6f", fontWeight: on ? 600 : 500, WebkitTapHighlightColor: "transparent" }}
+              >
+                <svg viewBox="0 0 24 24" width={23} height={23} fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  {item.icon}
+                </svg>
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+    <nav
+      aria-label="Navigasi bawah"
+      className="max-md:hidden lg:hidden fixed bottom-0 inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
       style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 8px)" }}
     >
       <div className="pointer-events-auto w-full max-w-[460px]">
@@ -129,5 +158,6 @@ export default function MobileBottomNav() {
         />
       </div>
     </nav>
+    </>
   );
 }
