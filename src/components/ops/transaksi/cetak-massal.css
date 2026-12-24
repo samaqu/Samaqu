@@ -1,0 +1,61 @@
+/* Buat & cetak resi massal (menu Transaksi). Tombol memakai .btn/.btn-sec milik halaman supaya ikut tema panel. */
+
+/* ── Tanda di baris tabel ── */
+.cm-tanda { display: flex !important; width: fit-content; align-items: center; gap: 4px; margin-top: 4px !important; padding: 3px 8px; border-radius: 999px; font-size: 11px !important; font-weight: 700; line-height: 1.2; background: #f1f5f9; color: #475569 !important; }
+.cm-tanda.sudah { background: #e7f6ee; color: #17714a !important; }
+
+/* ── Kartu ringkasan di atas daftar ── */
+.cm-kartu { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px 24px; margin-bottom: 14px; padding: 18px 20px; background: #fff; border: 1px solid rgba(15, 23, 42, .09); border-radius: 18px; }
+.cm-kartu h3 { margin: 0; font-size: 16px; font-weight: 800; color: #0f172a; }
+.cm-kartu p { margin: 3px 0 0; font-size: 13px; color: #5b6675; }
+.cm-kartu .cm-aksi { display: flex; gap: 8px; }
+.cm-kartu .btn:disabled, .cm-kartu .btn-sec:disabled, .cm-lembar .btn:disabled { opacity: .45; cursor: not-allowed; }
+.cm-garis { grid-column: 1 / -1; height: 8px; border-radius: 999px; background: #eceff3; overflow: hidden; }
+.cm-garis > i { display: block; height: 100%; width: 100%; border-radius: inherit; background: #1f9d63; transform-origin: left; transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+
+/* ── Lembar proses: bawah layar di HP, tengah di laptop ── */
+.cm-latar { position: fixed; inset: 0; z-index: 9600; display: flex; align-items: flex-end; justify-content: center; background: rgba(15, 23, 42, .5); }
+.cm-lembar { display: flex; flex-direction: column; width: 100%; max-height: 92dvh; background: #fff; color: #0f172a; border-radius: 22px 22px 0 0; overflow: hidden; outline: none; }
+.cm-kepala { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 14px; }
+.cm-kepala h2 { margin: 0; font-size: 19px; font-weight: 800; }
+.cm-kepala p { margin: 4px 0 0; font-size: 13.5px; color: #5b6675; }
+.cm-tutup { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: -6px -8px 0 0; border: 0; border-radius: 12px; background: transparent; color: #5b6675; cursor: pointer; }
+.cm-tutup:hover { background: #f1f5f9; }
+.cm-tutup:disabled { opacity: .35; cursor: not-allowed; }
+.cm-progres { flex: none; padding: 0 20px 14px; }
+.cm-daftar { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 20px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.cm-daftar li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid #edf0f4; }
+.cm-daftar strong { display: block; font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
+.cm-daftar span { display: block; margin-top: 1px; font-size: 12.5px; color: #5b6675; overflow-wrap: anywhere; }
+.cm-daftar .cm-ket { margin-top: 5px; font-weight: 650; }
+.cm-ikon { display: grid !important; place-items: center; width: 26px; height: 26px; margin: 0 !important; border-radius: 50%; background: #eceff3; color: #5b6675; }
+.cm-ikon.siap, .cm-ikon.berhasil { background: #e2f5ea; color: #17714a; }
+.cm-ikon.masalah, .cm-ikon.ragu { background: #fff1d6; color: #8a5300; }
+.cm-ikon.gagal { background: #fde8e8; color: #b42318; }
+.cm-ket.berhasil { color: #17714a; }
+.cm-ket.masalah, .cm-ket.ragu { color: #8a5300; }
+.cm-ket.gagal { color: #b42318; }
+.cm-putar { animation: cm-putar .8s linear infinite; }
+@keyframes cm-putar { to { transform: rotate(360deg); } }
+.cm-kaki { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid #e6eaf0; }
+.cm-kaki .btn, .cm-kaki .btn-sec { width: 100%; min-height: 48px; font-size: 14.5px; }
+.cm-setuju { display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
+.cm-setuju input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #1f9d63; }
+.cm-ukuran { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: #eef1f5; }
+.cm-ukuran button { min-height: 40px; border: 0; border-radius: 11px; background: transparent; font: 700 13px inherit; font-family: inherit; color: #475569; cursor: pointer; }
+.cm-ukuran button[aria-pressed="true"] { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
+.cm-lembar :focus-visible, .cm-kartu :focus-visible { outline: 3px solid rgba(31, 157, 99, .45); outline-offset: 2px; }
+
+@media (min-width: 720px) {
+  .cm-latar { align-items: center; padding: 24px; }
+  .cm-lembar { max-width: 560px; max-height: min(760px, 88dvh); border-radius: 22px; }
+}
+@media (max-width: 719.98px) {
+  .cm-kartu { grid-template-columns: 1fr; padding: 16px; }
+  .cm-kartu .cm-aksi { flex-direction: column-reverse; }
+  .cm-kartu .btn, .cm-kartu .btn-sec { width: 100%; min-height: 48px; font-size: 14.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-garis > i { transition: none; }
+  .cm-putar { animation-duration: 2.4s; }
+}

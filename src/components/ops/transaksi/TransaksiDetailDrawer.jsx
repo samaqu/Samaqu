@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Ban, CreditCard, MapPin, Pencil, Receipt, Scissors, ShoppingBag, Trash2, Truck, X } from "lucide-react";
+import { ArrowRight, Ban, Check, CreditCard, MapPin, Pencil, Receipt, Scissors, ShoppingBag, Trash2, Truck, X } from "lucide-react";
 import { NEUTRAL_ITEM_PHOTO } from "@/lib/order-photo";
 import { isPotongPanjangLine } from "@/lib/layanan";
 import { isPaketItem, variantName } from "@/lib/item-label";
@@ -106,7 +106,14 @@ function DeadlineBox({ order }) {
   );
 }
 
-export default function TransaksiDetailDrawer({ open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onEditDp = undefined, onRefunded = undefined }) {
+/** "2026-12-24T03:32:00Z" → "10.32" (WIB). */
+const jamCek = (iso) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * `cek` (opsional) = pesanan ini ada di antrean cek sebelum resi massal:
+ * { posisi, total, adaLanjut, sibuk, onTandai(checked), onLanjut }.
+ */
+export default function TransaksiDetailDrawer({ cek = null, open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onEditDp = undefined, onRefunded = undefined }) {
   const isPanel = variant === "panel";
   const [refundOpen, setRefundOpen] = useState(false);
   // Tema tampilan baru: panel admin (default) memakai warna pastel, dashboard ops memakai
@@ -483,6 +490,23 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
         hint: `Sisa Rp ${formatRupiah(order.balance_due)} sudah dibayar customer`,
         onClick: () => onSettle?.(order),
       });
+    } else if (cek) {
+      // Antrean cek: tandai lalu otomatis pindah ke pesanan berikutnya. "Lewati" = pindah tanpa menandai.
+      if (!order.packing_checked_at) {
+        if (cek.adaLanjut) aksi.push({ key: "lewati", label: "Lewati", jenis: "sekunder", disabled: cek.sibuk, onClick: cek.onLanjut });
+        aksi.push({
+          key: "cek",
+          label: cek.adaLanjut ? "Sudah dicek, lanjut" : "Sudah dicek",
+          jenis: "utama",
+          ikon: <Check size={15} strokeWidth={2.8} />,
+          loading: cek.sibuk,
+          disabled: cek.sibuk,
+          onClick: () => cek.onTandai(true),
+        });
+      } else {
+        aksi.push({ key: "batal-cek", label: "Tandai belum", jenis: "sekunder", loading: cek.sibuk, disabled: cek.sibuk, onClick: () => cek.onTandai(false) });
+        if (cek.adaLanjut) aksi.push({ key: "lanjut", label: "Pesanan berikutnya", jenis: "utama", ikon: <ArrowRight size={15} strokeWidth={2.6} />, disabled: cek.sibuk, onClick: cek.onLanjut });
+      }
     } else if (canPrint) {
       aksi.push({ key: "cetak", label: orderGosend || isCustomCourier(order.shipping_method) ? "Cetak Label" : "Cetak Resi", jenis: "utama", onClick: () => resiPanelRef.current?.print() });
     } else if (order.status !== "dibatalkan") {
@@ -561,9 +585,15 @@ export default function TransaksiDetailDrawer({ open, order, variant = "ops", ow
     return (
       <>
       <PanelDetailShell open={open} onClose={onClose} tema={tema}>
+        {/* key: pindah pesanan tanpa menutup drawer harus mulai dari atas dan membuang resi/isian pesanan sebelumnya. */}
         <PanelDetailPesanan
+          key={order.order_number}
           tema={tema}
-          sumber={order.is_preorder ? `${order.source_label} · Pre-Order` : order.source_label}
+          sumber={
+            cek
+              ? `Pesanan ${cek.posisi} dari ${cek.total} · ${order.packing_checked_at ? `Dicek ${order.packing_checked_by} ${jamCek(order.packing_checked_at)}` : "Belum dicek"}`
+              : order.is_preorder ? `${order.source_label} · Pre-Order` : order.source_label
+          }
           tahap={stage}
           createdAt={order.created_at}
           onClose={onClose}

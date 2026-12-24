@@ -32,6 +32,8 @@ import PreorderDpDialog from "@/components/ops/transaksi/PreorderDpDialog";
 import PreorderReasonDialog from "@/components/ops/transaksi/PreorderReasonDialog";
 import TransaksiFormModal from "@/components/ops/transaksi/TransaksiFormModal";
 import TransaksiDetailDrawer from "@/components/ops/transaksi/TransaksiDetailDrawer";
+import { KartuCekPesanan, LembarResiMassal } from "@/components/ops/transaksi/CetakResiMassal";
+import { alasanTidakMassal } from "@/lib/resi-massal";
 import ResellerEditItemModal from "@/components/ops/transaksi/ResellerEditItemModal";
 import { isResellerOrderNumber } from "@/lib/reseller/order-number";
 import StageIcon from "@/components/ops/transaksi/StageIcon";
@@ -75,6 +77,10 @@ const refundTanpaKirim = (order) =>
   !order.refund.partial &&
   order.refund.total >= orderRevenue(order) &&
   matchesStage(order, "belum_dipacking");
+
+/** Alasan pesanan tidak ikut resi massal; "" = ikut, null = bukan antrean packing. */
+const alasanCek = (order) => (refundTanpaKirim(order) ? null : alasanTidakMassal(order));
+const jamCek = (iso) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
 
 export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   // `variant="panel"` merender tampilan ala mockup (panel admin). Default "ops" = tak berubah.
@@ -244,6 +250,38 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   const [editing, setEditing] = useState(null);
   const [resellerEdit, setResellerEdit] = useState(null);
   const [detail, setDetail] = useState(null);
+
+  // ── Cek pesanan lalu buat resi sekaligus (hanya menu Transaksi, bukan menu Pre-Order) ──
+  // Antrean mengikuti daftar yang tampil, jadi filter tanggal/sumber/pencarian ikut berlaku.
+  const antreanCek = useMemo(() => (isPoPage ? [] : visibleOrders.filter((order) => alasanCek(order) === "")), [isPoPage, visibleOrders]);
+  const dilewatiCek = useMemo(() => (isPoPage ? 0 : visibleOrders.filter((order) => alasanCek(order)).length), [isPoPage, visibleOrders]);
+  const [resiMassal, setResiMassal] = useState(null);
+  const posisiCek = detail ? antreanCek.findIndex((order) => order.order_number === detail.order_number) : -1;
+  /** Pesanan belum dicek berikutnya setelah `nomor`, memutar ke awal daftar. */
+  const cekBerikutnya = (nomor = "") => {
+    const i = antreanCek.findIndex((order) => order.order_number === nomor);
+    return [...antreanCek.slice(i + 1), ...antreanCek.slice(0, Math.max(i, 0))].find((order) => !order.packing_checked_at) || null;
+  };
+  const cekMutation = useMutation({
+    mutationFn: ({ order, checked }) => base44.entities.Transaction.packingCheck(order.order_number, checked, order.packing_key),
+    onSuccess: (hasil, { order, checked }) => {
+      const patch = { packing_checked_at: hasil.packing_checked_at, packing_checked_by: hasil.packing_checked_by };
+      queryClient.setQueryData(["transaksi", "orders", start, end], (rows) =>
+        Array.isArray(rows) ? rows.map((row) => (row.order_number === order.order_number ? { ...row, ...patch } : row)) : rows,
+      );
+      if (!checked) {
+        setDetail((current) => (current?.order_number === order.order_number ? { ...current, ...patch } : current));
+        return;
+      }
+      const lanjut = cekBerikutnya(order.order_number);
+      setDetail(lanjut);
+      if (!lanjut) toast({ title: "Semua pesanan sudah dicek", description: "Resinya bisa dibuat sekaligus.", variant: "success" });
+    },
+    onError: (error) => {
+      queryClient.invalidateQueries({ queryKey: ["transaksi"] });
+      toast({ title: "Gagal menyimpan tanda cek", description: error instanceof Error ? error.message : "Coba lagi.", variant: "destructive" });
+    },
+  });
 
   // Drawer yang sedang terbuka ikut memakai baris terbaru setelah polling.
   useEffect(() => {
@@ -528,6 +566,18 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
       <TransaksiDetailDrawer
         open={!!detail}
         order={detail}
+        cek={
+          posisiCek >= 0
+            ? {
+                posisi: posisiCek + 1,
+                total: antreanCek.length,
+                adaLanjut: Boolean(cekBerikutnya(detail.order_number)),
+                sibuk: cekMutation.isPending,
+                onTandai: (checked) => cekMutation.mutate({ order: detail, checked }),
+                onLanjut: () => setDetail(cekBerikutnya(detail.order_number)),
+              }
+            : null
+        }
         variant="panel"
         owner={isPanel ? "panel" : "ops"}
         onResiCreated={handleResiCreated}
@@ -550,6 +600,12 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
           queryClient.invalidateQueries({ queryKey: ["transaksi"] });
           toast({ title: "Refund dicatat", variant: "success" });
         }}
+      />
+
+      <LembarResiMassal
+        orders={resiMassal}
+        onClose={() => setResiMassal(null)}
+        onSelesai={() => queryClient.invalidateQueries({ queryKey: ["transaksi"] })}
       />
 
       {resellerEdit ? (
@@ -866,6 +922,15 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
           </div>
         </div>
 
+        {stageFilter === "belum_dipacking" && !isLoading ? (
+          <KartuCekPesanan
+            antrean={antreanCek}
+            dilewati={dilewatiCek}
+            onCek={() => setDetail(cekBerikutnya())}
+            onBuat={() => setResiMassal(antreanCek.filter((order) => order.packing_checked_at))}
+          />
+        ) : null}
+
         <div className="card tw">
           {isLoading ? (
             <div style={{ padding: 48, textAlign: "center", color: "#8a7d83" }}>Memuat…</div>
@@ -1010,11 +1075,17 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             <small className="pack-todo">Menunggu pelunasan</small>
                           ) : refundTanpaKirim(order) ? (
                             <small>Sudah direfund</small>
-                          ) : (
-                            <small className={order.awb_no ? "pack-done" : "pack-todo"}>
-                              {order.awb_no ? "Menunggu pickup" : "Belum di packing"}
-                            </small>
-                          )
+                          ) : /* Di antrean packing, tanda cek menggantikan "Belum di packing" (semua barisnya memang belum). */
+                            stageFilter === "belum_dipacking" && alasanCek(order) === "" ? (
+                              <small className={`cm-tanda${order.packing_checked_at ? " sudah" : ""}`}>
+                                {order.packing_checked_at ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : null}
+                                {order.packing_checked_at ? `Dicek ${order.packing_checked_by} ${jamCek(order.packing_checked_at)}` : "Belum dicek"}
+                              </small>
+                            ) : (
+                              <small className={order.awb_no ? "pack-done" : "pack-todo"}>
+                                {order.awb_no ? "Menunggu pickup" : (stageFilter === "belum_dipacking" && alasanCek(order)) || "Belum di packing"}
+                              </small>
+                            )
                         ) : null}
                           </>
                         )}

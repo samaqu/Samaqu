@@ -197,6 +197,8 @@ export interface AksiFooter {
   hint?: string;
   /** Tampilkan spinner kecil (sedang diproses). */
   loading?: boolean;
+  /** Ikon tombol utama; kosong = ikon printer. */
+  ikon?: ReactNode;
 }
 
 const LANGKAH = ["Dibayar", "Dikemas", "Dikirim", "Selesai"];
@@ -601,7 +603,7 @@ export function PanelDetailFooter({ aksi }: { aksi: AksiFooter[] }) {
       ) : null}
       {utama.map((a) => (
         <button key={a.key} type="button" className={`dp-tombol ${a.jenis}`} onClick={a.onClick} disabled={a.disabled}>
-          <IkonPrinter size={13} />
+          {a.loading ? <span className="dp-spin" aria-hidden="true" /> : a.ikon ?? <IkonPrinter size={13} />}
           {a.label}
         </button>
       ))}

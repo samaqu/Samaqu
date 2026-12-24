@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { maskPhoneLast4 } from "@/lib/mask-phone";
@@ -42,28 +42,103 @@ interface OrderData {
   order_items?: { product_id?: string; product_name: string; color: string; size: string; series?: string | null; kain?: string | null; quantity: number; price: number }[];
 }
 
+const LABEL_SIZES = {
+  "100x150": { w: 100, h: 150, label: "100 × 150 mm" },
+  "78x100": { w: 78, h: 100, label: "78 × 100 mm" },
+} as const;
+type LabelSize = keyof typeof LABEL_SIZES;
+/** Batas label dalam satu halaman cetak. */
+const MAKS_LABEL = 60;
+const TENGAH = { display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", fontFamily: "sans-serif" } as const;
+
+/**
+ * Halaman label: `/label/<no-pesanan>` untuk satu label, `/label/<no-1>,<no-2>,…` untuk cetak massal (satu label per
+ * lembar, sekali print). Tombol cetak baru muncul/menyala setelah semua label selesai dimuat, termasuk barcodenya.
+ */
 export default function LabelPage() {
   const params = useParams();
-  const orderNumber = params.orderNumber as string;
+  const numbers = useMemo(
+    () => [...new Set(decodeURIComponent(String(params.orderNumber || "")).split(",").map((n) => n.trim()).filter(Boolean))].slice(0, MAKS_LABEL),
+    [params.orderNumber],
+  );
+  const banyak = numbers.length > 1;
+  const [status, setStatus] = useState<Record<string, "siap" | "gagal">>({});
+  const tandai = useCallback((nomor: string, hasil: "siap" | "gagal") => setStatus((s) => (s[nomor] === hasil ? s : { ...s, [nomor]: hasil })), []);
+  // Ukuran label yang dipilih: "100x150" (desain existing) atau "78x100" (format baru).
+  // Query string `?size=` (mis. dari tombol Cetak Resi di ops) hanya menentukan PILIHAN AWAL;
+  // kalau tidak ada atau tidak dikenal, perilakunya sama seperti sebelumnya (default 100x150)
+  // dan tombol di toolbar tetap bisa mengganti ukurannya.
+  const [size, setSize] = useState<LabelSize>(() => {
+    if (typeof window === "undefined") return "100x150";
+    const param = new URLSearchParams(window.location.search).get("size");
+    return param === "78x100" || param === "100x150" ? param : "100x150";
+  });
+  const dims = LABEL_SIZES[size];
+  const siap = numbers.filter((n) => status[n] === "siap").length;
+  const gagal = numbers.filter((n) => status[n] === "gagal").length;
+  const selesai = siap + gagal === numbers.length;
+
+  return (
+    <>
+      <style>{`
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, Helvetica, sans-serif; background: #e8e8e8; -webkit-font-smoothing: antialiased; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; text-rendering: optimizeLegibility; }
+        svg { shape-rendering: crispEdges; }
+        /* Ukuran halaman mengikuti pilihan label (100×150 atau 78×100). */
+        @page { size: ${dims.w}mm ${dims.h}mm; margin: 0; }
+        .label-lembar { margin-bottom: 16px; }
+        @media print {
+          body { margin: 0 !important; padding: 0 !important; background: white !important; }
+          .no-print { display: none !important; }
+          .label-lembar { margin: 0 !important; }
+          .label-lembar + .label-lembar { break-before: page; }
+          .label-wrap { box-shadow: none !important; }
+          .label-wrap, .label-wrap * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+          svg { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+      `}</style>
+      {banyak || siap > 0 ? (
+      <div className="no-print" style={{ padding: "16px", textAlign: "center" }}>
+        <div style={{ display: "inline-flex", border: "1px solid #c8c8c8", borderRadius: "8px", overflow: "hidden", marginBottom: "12px" }}>
+          {(Object.keys(LABEL_SIZES) as LabelSize[]).map((k) => (
+            <button
+              key={k}
+              onClick={() => setSize(k)}
+              style={{
+                padding: "9px 18px", fontSize: "13px", cursor: "pointer", border: "none",
+                background: size === k ? "#333" : "#fff", color: size === k ? "#fff" : "#333",
+                fontWeight: size === k ? 700 : 500,
+              }}
+            >
+              {LABEL_SIZES[k].label}
+            </button>
+          ))}
+        </div>
+        <div>
+          <button onClick={() => window.print()} disabled={!selesai || siap === 0} style={{ padding: "10px 24px", fontSize: "14px", cursor: selesai ? "pointer" : "progress", background: "#333", color: "#fff", border: "none", borderRadius: "6px", opacity: selesai && siap > 0 ? 1 : 0.5 }}>
+            {!banyak ? "Cetak Label" : selesai ? `Cetak ${siap} label` : `Memuat label ${siap + gagal} dari ${numbers.length}`}
+          </button>
+          <span style={{ marginLeft: "12px", fontSize: "12px", color: "#666" }}>Label {dims.label}</span>
+        </div>
+        {gagal > 0 && banyak ? <p style={{ marginTop: "10px", fontSize: "13px", fontWeight: 700, color: "#b42318" }}>{gagal} label tidak bisa dimuat dan tidak ikut dicetak. Lihat keterangannya di bawah.</p> : null}
+      </div>
+      ) : null}
+      {numbers.map((nomor) => (
+        <div key={nomor} className={banyak ? `label-lembar${status[nomor] === "gagal" ? " no-print" : ""}` : undefined}>
+          <LabelLembar orderNumber={nomor} size={size} banyak={banyak} onStatus={tandai} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+function LabelLembar({ orderNumber, size, banyak, onStatus }: { orderNumber: string; size: LabelSize; banyak: boolean; onStatus: (nomor: string, hasil: "siap" | "gagal") => void }) {
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   /** Kode layanan J&T dari tracking (EZ/ECO) — untuk pesanan lama yang shipping_method-nya "reguler". */
   const [trackedService, setTrackedService] = useState("");
   const [paymentType, setPaymentType] = useState<string | null>(null);
-  // Ukuran label yang dipilih: "100x150" (desain existing) atau "78x100" (format baru).
-  // Query string `?size=` (mis. dari tombol Cetak Resi di ops) hanya menentukan PILIHAN AWAL;
-  // kalau tidak ada atau tidak dikenal, perilakunya sama seperti sebelumnya (default 100x150)
-  // dan tombol di toolbar tetap bisa mengganti ukurannya.
-  const [size, setSize] = useState<"100x150" | "78x100">(() => {
-    if (typeof window === "undefined") return "100x150";
-    const param = new URLSearchParams(window.location.search).get("size");
-    return param === "78x100" || param === "100x150" ? param : "100x150";
-  });
-  const LABEL_SIZES = {
-    "100x150": { w: 100, h: 150, label: "100 × 150 mm" },
-    "78x100": { w: 78, h: 100, label: "78 × 100 mm" },
-  } as const;
   const dims = LABEL_SIZES[size];
   const barcodeRef = useRef<HTMLDivElement>(null);
 
@@ -197,13 +272,17 @@ export default function LabelPage() {
       setOrder(data);
       setLoading(false);
     }
-    fetchOrder();
+    fetchOrder().catch(() => {
+      setError("Label gagal dimuat. Muat ulang halaman ini.");
+      setLoading(false);
+    });
   }, [orderNumber]);
 
   useEffect(() => {
     // Pesanan GoSend tidak punya nomor resi: barcode dibuat dari nomor pesanan supaya label
     // tetap bisa discan/dicocokkan. Pesanan J&T dan label retur tetap memakai nomor resi.
     const barcodeValue = order ? (isGosend(order.shipping_method) ? order.order_number : order.awb_no) : null;
+    if (order && !barcodeValue) onStatus(orderNumber, "siap");
     if (!barcodeValue || !barcodeRef.current) return;
     barcodeRef.current.innerHTML = "";
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -235,8 +314,13 @@ export default function LabelPage() {
       } else {
         JsBarcode(svg, barcodeValue, { ...base, width: 2.5 });
       }
+      onStatus(orderNumber, "siap");
     });
-  }, [order, size]);
+  }, [order, size, dims.w, orderNumber, onStatus]);
+
+  useEffect(() => {
+    if (error) onStatus(orderNumber, "gagal");
+  }, [error, orderNumber, onStatus]);
 
   // Layanan J&T sebenarnya: tracking menang (EZ/ECO), lalu teks shipping_method, lalu fallback EZ.
   useEffect(() => {
@@ -256,8 +340,15 @@ export default function LabelPage() {
     return () => { cancelled = true; };
   }, [order?.awb_no, order?.shipping_method]);
 
-  if (loading) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", fontFamily: "sans-serif" }}>Memuat label...</div>;
-  if (error || !order) return <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", fontFamily: "sans-serif", color: "red" }}>{error || "Pesanan tidak ditemukan"}</div>;
+  if (loading) return banyak ? null : <div style={TENGAH}>Memuat label...</div>;
+  if (error || !order) {
+    const pesan = error || "Pesanan tidak ditemukan";
+    return banyak ? (
+      <p className="no-print" style={{ textAlign: "center", fontSize: "13px", color: "#b42318" }}>{orderNumber}: {pesan}</p>
+    ) : (
+      <div style={{ ...TENGAH, color: "red" }}>{pesan}</div>
+    );
+  }
 
   const isCod = paymentType === "cod";
   const weightKg = order.weight ? (order.weight / 1000).toFixed(2) : "1.00";
@@ -282,45 +373,6 @@ export default function LabelPage() {
 
   return (
     <>
-      <style>{`
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: Arial, Helvetica, sans-serif; background: #e8e8e8; -webkit-font-smoothing: antialiased; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; text-rendering: optimizeLegibility; }
-        svg { shape-rendering: crispEdges; }
-        /* Ukuran halaman mengikuti pilihan label (100×150 atau 78×100). */
-        @page { size: ${dims.w}mm ${dims.h}mm; margin: 0; }
-        @media print {
-          body { margin: 0 !important; padding: 0 !important; background: white !important; }
-          .no-print { display: none !important; }
-          .label-wrap { box-shadow: none !important; }
-          .label-wrap, .label-wrap * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
-          svg { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        }
-      `}</style>
-
-      <div className="no-print" style={{ padding: "16px", textAlign: "center" }}>
-        <div style={{ display: "inline-flex", border: "1px solid #c8c8c8", borderRadius: "8px", overflow: "hidden", marginBottom: "12px" }}>
-          {(["100x150", "78x100"] as const).map((k) => (
-            <button
-              key={k}
-              onClick={() => setSize(k)}
-              style={{
-                padding: "9px 18px", fontSize: "13px", cursor: "pointer", border: "none",
-                background: size === k ? "#333" : "#fff", color: size === k ? "#fff" : "#333",
-                fontWeight: size === k ? 700 : 500,
-              }}
-            >
-              {LABEL_SIZES[k].label}
-            </button>
-          ))}
-        </div>
-        <div>
-          <button onClick={() => window.print()} style={{ padding: "10px 24px", fontSize: "14px", cursor: "pointer", background: "#333", color: "#fff", border: "none", borderRadius: "6px" }}>
-            Cetak Label
-          </button>
-          <span style={{ marginLeft: "12px", fontSize: "12px", color: "#666" }}>Label {dims.label}</span>
-        </div>
-      </div>
-
       {size === "100x150" ? (
       <div className="label-wrap" style={{
         width: "100mm", minHeight: "150mm", margin: "0 auto", background: "#fff",

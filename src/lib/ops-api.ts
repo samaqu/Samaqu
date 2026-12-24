@@ -332,6 +332,16 @@ export const base44 = {
         });
       },
 
+      /** Tandai/batalkan "Sudah dicek" di antrean Belum di packing. */
+      async packingCheck(orderNumber: string, checked: boolean, packingKey = "") {
+        return call<{ order_number: string; packing_checked_at: string | null; packing_checked_by: string }>("PATCH", TRANSAKSI, {
+          action: "packing_check",
+          order_number: orderNumber,
+          checked,
+          packing_key: packingKey,
+        });
+      },
+
       /** Batalkan transaksi (stok dikembalikan lewat jalur pembatalan yang sama dengan admin). */
       async cancel(orderNumber: string, why?: { reason?: string; reason_note?: string }) {
         // `why` wajib untuk pre-order (server menolak tanpa alasan); pesanan reguler mengabaikannya.

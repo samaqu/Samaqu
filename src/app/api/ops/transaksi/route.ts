@@ -51,6 +51,7 @@ import {
   resolveAddonWeight,
 } from "@/lib/open-order-config";
 import { openOrderEffectivePrice } from "@/lib/open-order-offering";
+import { packingKey } from "@/lib/packing-check";
 import { syncLeadOnOrderSaved, syncLeadOnOrderEdited, revertLeadOnOrderCancelled } from "@/lib/ops-lead-sync";
 import { attributionColumns, recordManualAttribution, resolveManualAttribution, type ManualAttribution } from "@/lib/affiliate/manual-attribution";
 import {
@@ -622,6 +623,21 @@ async function loadOrderFlags(admin: ReturnType<typeof getSupabaseAdmin>, orderI
   return { waStatus, extraDue, editedAfterResi, editReady };
 }
 
+/** Tanda "Sudah dicek" per pesanan. Kolom belum ada / gagal dibaca = semua dianggap belum dicek, daftar tetap tampil. */
+async function loadPackingChecks(admin: ReturnType<typeof getSupabaseAdmin>, orderIds: string[]) {
+  const checks = new Map<string, { at: string; by: string; key: string }>();
+  const { data, error } = await admin
+    .from("orders")
+    .select("id, packing_checked_at, packing_checked_by, packing_checked_key")
+    .in("id", orderIds)
+    .not("packing_checked_at", "is", null);
+  if (error) console.error("[OPS] tanda sudah dicek gagal dibaca:", error.message);
+  for (const row of (data || []) as any[]) {
+    checks.set(String(row.id), { at: row.packing_checked_at, by: String(row.packing_checked_by || ""), key: String(row.packing_checked_key || "") });
+  }
+  return checks;
+}
+
 /** Daftar transaksi per PESANAN (bukan per item) untuk bulan terpilih. */
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
@@ -658,6 +674,7 @@ export async function GET(req: NextRequest) {
   const orderIds = list.map((order: any) => String(order.id));
 
   const { waStatus, extraDue, editedAfterResi, editReady } = await loadOrderFlags(admin, orderIds);
+  const packingChecks = await loadPackingChecks(admin, orderIds);
 
   // Refund yang sudah cair (retur type=return) per pesanan: total, jumlah barang, nama barang.
   const refundByOrder = new Map<string, { total: number; qty: number; names: string[] }>();
@@ -719,6 +736,12 @@ export async function GET(req: NextRequest) {
       "id, order_id, product_id, product_name, series, kain, color, size, quantity, price, product_image, customer_price, minimum_price, reseller_buy_price, reseller_sell_price, is_preorder_item",
     )
     .in("order_id", list.map((o) => o.id));
+
+  const rawItemsByOrder = new Map<string, any[]>();
+  for (const item of (lineItems || []) as any[]) {
+    const id = String(item.order_id);
+    rawItemsByOrder.set(id, [...(rawItemsByOrder.get(id) || []), item]);
+  }
 
   // Foto produk sering kosong di `order_items` (mis. baris Open Order yang belum punya snapshot,
   // atau foto yang sudah terhapus dari CDN). Diselesaikan di sini memakai rantai yang SAMA
@@ -870,6 +893,13 @@ export async function GET(req: NextRequest) {
       edit_warning: editGuard.warning,
       weight: order.weight == null ? null : Number(order.weight) || 0,
       items_edited_at: null,
+      // Tanda "Sudah dicek" hanya berlaku selama isi pesanan sama dengan saat dicek.
+      ...(() => {
+        const key = packingKey(order, rawItemsByOrder.get(String(order.id)) || []);
+        const check = packingChecks.get(String(order.id));
+        const valid = check?.key === key;
+        return { packing_key: key, packing_checked_at: valid ? check!.at : null, packing_checked_by: valid ? check!.by : "" };
+      })(),
       items_edited_after_resi: editedAfterResi.get(String(order.id)) || false,
       can_cancel: status === "pending" || status === "diproses",
       // Pre-order: penanda dipakai tabel, kartu, dan drawer. Pesanan reguler selalu false/null.
@@ -1398,6 +1428,27 @@ export async function PATCH(req: NextRequest) {
       if (settleError) return NextResponse.json({ error: settleError.message }, { status: 500 });
       console.log("[OPS] kurang bayar dilunasi:", order.order_number, (await opsIdentity(req))?.email);
       return NextResponse.json({ order_number: order.order_number, extra_balance_due: 0 });
+    }
+
+    // Tandai/batalkan "Sudah dicek". `packing_key` = isi pesanan yang dilihat admin di layar: kalau sudah berubah, ditolak.
+    if (action === "packing_check") {
+      const checked = body?.checked === true;
+      let patch: Record<string, string | null> = { packing_checked_at: null, packing_checked_by: null, packing_checked_key: null };
+      if (checked) {
+        if (order.status !== "diproses" || order.awb_no) return bad("Pesanan ini sudah tidak di antrean packing. Muat ulang daftarnya.");
+        const { data: isi, error: isiError } = await admin
+          .from("orders")
+          .select("customer_name, customer_whatsapp, shipping_address, shipping_city, shipping_kecamatan, shipping_province, shipping_postal_code, shipping_notes, total, order_items(product_id, series, kain, color, size, quantity)")
+          .eq("id", order.id)
+          .single();
+        if (isiError) return NextResponse.json({ error: isiError.message }, { status: 500 });
+        const key = packingKey(isi as any, (isi as any).order_items || []);
+        if (key !== String(body?.packing_key || "")) return bad("Pesanan ini baru saja diubah. Lihat lagi isinya, lalu tandai.");
+        patch = { packing_checked_at: new Date().toISOString(), packing_checked_by: (await opsIdentity(req))?.name || "Admin", packing_checked_key: key };
+      }
+      const { error: checkError } = await admin.from("orders").update(patch).eq("id", order.id);
+      if (checkError) return NextResponse.json({ error: checkError.message }, { status: 500 });
+      return NextResponse.json({ order_number: order.order_number, packing_checked_at: patch.packing_checked_at, packing_checked_by: patch.packing_checked_by || "" });
     }
 
     if (action !== "update") return bad("Aksi tidak dikenal");
