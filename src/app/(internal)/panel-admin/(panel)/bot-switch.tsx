@@ -142,7 +142,7 @@ export default function BotSwitchCard() {
   return (
     <section className={styles.card}>
       <div className={styles.ph}>
-        <div className={styles.ic} style={{ background: "#e8f3fb", color: "#2f6f9e" }}>
+        <div className={styles.ic} style={{ background: "color-mix(in srgb, var(--il-3, #d5e8f7) 50%, #fff)", color: "var(--il-1, #2f6f9e)" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="4" y="8" width="16" height="12" rx="3" />
             <path d="M12 8V4" />
@@ -163,7 +163,7 @@ export default function BotSwitchCard() {
         </div>
       ) : (
         <>
-          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", padding: "0 18px 12px" }}>
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(160px, 42%), 1fr))", padding: "14px var(--kartu-sisi, 18px) 12px" }}>
             {MODES.map((option) => {
               const active = mode === option.value;
               return (
@@ -174,8 +174,8 @@ export default function BotSwitchCard() {
                   onClick={() => void save(option.value)}
                   style={{
                     textAlign: "left",
-                    border: `1px solid ${active ? "#2f6f9e" : "#dbe5ee"}`,
-                    background: active ? "#2f6f9e" : "#fff",
+                    border: `1px solid ${active ? "var(--il-1, #2f6f9e)" : "#dbe5ee"}`,
+                    background: active ? "var(--il-1, #2f6f9e)" : "#fff",
                     color: active ? "#fff" : "#2a1a22",
                     borderRadius: 12,
                     padding: "10px 12px",
@@ -184,7 +184,7 @@ export default function BotSwitchCard() {
                   }}
                 >
                   <span style={{ display: "block", fontWeight: 700, fontSize: 13 }}>{option.label}</span>
-                  <span style={{ display: "block", marginTop: 2, fontSize: 11, color: active ? "rgba(255,255,255,.8)" : "#6b7785" }}>
+                  <span style={{ display: "block", marginTop: 2, fontSize: 12, color: active ? "#fff" : "#6b7785" }}>
                     {option.desc}
                   </span>
                 </button>
@@ -192,7 +192,7 @@ export default function BotSwitchCard() {
             })}
           </div>
 
-          <div style={{ padding: "0 18px 16px", fontSize: 12, color: error ? "#b3261e" : "#6b7785" }}>
+          <div style={{ padding: "0 var(--kartu-sisi, 18px) 16px", fontSize: 12, color: error ? "#b3261e" : "#6b7785" }}>
             {error
               ? error
               : mode === "off"

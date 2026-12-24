@@ -9,6 +9,7 @@
  * Omset mengikuti aturan bersama `SALE_STATUSES` (diproses/dikirim/selesai) seperti dashboard lain.
  */
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { statusLabel, SALE_BASIS_NOTE, SALE_STATUSES, saleCount, orderRevenue } from "@/lib/transaksi";
 import { orderStatusKey, ORDER_STAGE_STYLE } from "@/lib/order-flow";
 import { varianPensiun, varianKomponen } from "@/lib/ops-variants";
@@ -378,7 +379,7 @@ export default function PanelAdminHome() {
 
       <section className={styles.stats}>
         {metrics.map((m) => (
-          <div key={m.label} className={styles.card} title={m.hint}>
+          <div key={m.label} className={`${styles.card} ${styles[`st_${m.icon}`] ?? ""}`} title={m.hint}>
             <div className={styles.stHead}>
               <span className={styles.stIcon} style={{ color: m.iconColor }}>
                 <StatIcon name={m.icon} />
@@ -429,7 +430,7 @@ export default function PanelAdminHome() {
               <b>Pesanan terbaru</b>
               <small>Pesanan terakhir dari semua sumber.</small>
             </div>
-            <span className={styles.all}>Lihat semua ›</span>
+            <Link href="/panel-admin/transaksi" className={styles.all}>Lihat semua ›</Link>
           </div>
 
           {loading ? (
@@ -443,7 +444,7 @@ export default function PanelAdminHome() {
               </div>
               <b>Belum ada pesanan</b>
               <p>Pesanan akan muncul di sini begitu ada transaksi.</p>
-              <button className={styles.btn}>+&nbsp;&nbsp;Buat Pesanan Baru</button>
+              <Link href="/panel-admin/transaksi" className={styles.btn}>Buka Transaksi</Link>
             </div>
           ) : (
             <div className={styles.list}>
@@ -488,7 +489,7 @@ export default function PanelAdminHome() {
               <b>Stok menipis</b>
               <small>Varian dengan sisa stok ≤ 5 unit.</small>
             </div>
-            <span className={styles.all}>Lihat semua ›</span>
+            <Link href="/panel-admin/produk" className={styles.all}>Lihat semua ›</Link>
           </div>
 
           {loading ? (

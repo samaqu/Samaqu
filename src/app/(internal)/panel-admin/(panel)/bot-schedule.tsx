@@ -32,10 +32,10 @@ const TONES = {
 const box: CSSProperties = { border: "1px solid #dbe5ee", borderRadius: 12, padding: "12px 14px", background: "#fff", display: "grid", gap: 10, alignContent: "start" };
 const title: CSSProperties = { fontWeight: 800, fontSize: 13, color: "#2a1a22" };
 const hint: CSSProperties = { fontSize: 12, color: "#6b7785", lineHeight: 1.45 };
-const label: CSSProperties = { display: "grid", gap: 4, fontSize: 11, fontWeight: 700, color: "#6b7785" };
-const primary: CSSProperties = { height: 40, border: "none", borderRadius: 10, padding: "0 14px", fontSize: 13, fontWeight: 700, background: "#2f6f9e", color: "#fff", cursor: "pointer" };
+const label: CSSProperties = { display: "grid", gap: 4, fontSize: 12, fontWeight: 700, color: "#6b7785" };
+const primary: CSSProperties = { height: 40, border: "none", borderRadius: 10, padding: "0 14px", fontSize: 13, fontWeight: 700, background: "var(--il-1, #2f6f9e)", color: "#fff", cursor: "pointer" };
 const ghost: CSSProperties = { height: 40, border: "1px solid #dbe5ee", borderRadius: 10, padding: "0 14px", fontSize: 13, fontWeight: 700, background: "#fff", color: "#2a1a22", cursor: "pointer" };
-const chip: CSSProperties = { height: 32, border: "1px solid #dbe5ee", borderRadius: 999, padding: "0 12px", fontSize: 12, fontWeight: 700, background: "#f5f8fb", color: "#2f6f9e", cursor: "pointer" };
+const chip: CSSProperties = { height: 32, border: "1px solid #dbe5ee", borderRadius: 999, padding: "0 12px", fontSize: 12, fontWeight: 700, background: "#f5f8fb", color: "var(--il-1, #2f6f9e)", cursor: "pointer" };
 
 /** ms epoch -> teks "YYYY-MM-DDTHH:MM" dalam WIB (nilai internal pemilih hari + jam). */
 const toWibInput = (ms: number) => new Date(ms + WIB_MS).toISOString().slice(0, 16);
@@ -134,7 +134,7 @@ export default function BotScheduleSection({ mode }: { mode: string }) {
 
   if (!data) {
     return (
-      <div style={{ padding: "0 18px 16px", fontSize: 12, color: loadError ? "#b3261e" : "#6b7785" }}>
+      <div style={{ padding: "0 var(--kartu-sisi, 18px) 16px", fontSize: 12, color: loadError ? "#b3261e" : "#6b7785" }}>
         {loadError ? `${loadError} Bot memakai jadwal lama (aktif 16.30 sampai 07.30, Minggu penuh).` : "Memuat jadwal bot…"}
       </div>
     );
@@ -157,7 +157,7 @@ export default function BotScheduleSection({ mode }: { mode: string }) {
   };
 
   return (
-    <div style={{ padding: "4px 18px 16px", display: "grid", gap: 12, borderTop: "1px solid #eef2f6" }}>
+    <div style={{ padding: "4px var(--kartu-sisi, 18px) 16px", display: "grid", gap: 12, borderTop: "1px solid #eef2f6" }}>
       <div style={{ ...title, paddingTop: 12 }}>Jadwal bot</div>
 
       <div
