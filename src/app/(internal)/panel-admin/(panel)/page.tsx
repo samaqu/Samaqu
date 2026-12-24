@@ -5,6 +5,7 @@
  * datanya asli dari API ops:
  *   - kartu statistik & "Pesanan terbaru" ← GET /api/ops/transaksi
  *   - "Stok menipis"                      ← GET /api/ops/product-variants
+ *   - "Lead hari ini"                     ← GET /api/ops/leads (hanya jumlahnya)
  * Omset mengikuti aturan bersama `SALE_STATUSES` (diproses/dikirim/selesai) seperti dashboard lain.
  */
 import { useEffect, useState } from "react";
@@ -109,8 +110,6 @@ type MetricCard = {
   icon: StatIconName;
   /** Warna ikon per kategori (tetap dalam palet tema). */
   iconColor: string;
-  /** Warna angka bila memang perlu peringatan. */
-  valueColor?: string;
   /** Tooltip untuk memperjelas arti angka. */
   hint?: string;
   /** Chip kecil Pre-Order di kaki kartu (mis. "15 Pre-Order"); kosong = tidak ditampilkan. */
@@ -136,7 +135,7 @@ function Hand() {
   );
 }
 
-type StatIconName = "bag" | "basket" | "truck" | "box";
+type StatIconName = "bag" | "basket" | "truck" | "box" | "lead";
 
 function StatIcon({ name }: { name: StatIconName }) {
   switch (name) {
@@ -158,6 +157,13 @@ function StatIcon({ name }: { name: StatIconName }) {
           <path d="M2 7h12v10H2zM14 10h4l3 3v4h-7" />
           <circle cx="6" cy="18" r="2" />
           <circle cx="17" cy="18" r="2" />
+        </svg>
+      );
+    case "lead":
+      return (
+        <svg viewBox="0 0 24 24">
+          <circle cx="10" cy="8" r="4" />
+          <path d="M3 20a7 7 0 0114 0M19 8v6M16 11h6" />
         </svg>
       );
     case "box":
@@ -197,19 +203,29 @@ function EmptyStockArt() {
   );
 }
 
+type LeadCounts = { today: number; yesterday: number; month: number };
+
+/** Jumlah lead (bot + admin) pada rentang tanggal; `limit=1` karena yang dipakai hanya `count`. */
+const countLeads = async (start: string, end: string) => {
+  const { count } = await opsGet<{ count?: number }>(`/api/ops/leads?start=${start}&end=${end}&limit=1&options=0`);
+  if (typeof count !== "number") throw new Error("Jumlah lead tidak terbaca");
+  return count;
+};
+
 /**
  * Cache modul: data terakhir disimpan DI LUAR komponen supaya pindah menu lalu balik ke Beranda
  * tidak menampilkan layar "Memuat…" lagi — data terakhir langsung tampil, lalu disegarkan di
  * belakang. Tanggalnya ikut disimpan; kalau harinya (WIB) sudah berganti, data lama tetap tampil
  * sebentar sambil versi hari barunya diambil.
  */
-let panelCache: { day: string; orders: TxRow[]; variants: VariantRow[] } | null = null;
+let panelCache: { day: string; orders: TxRow[]; variants: VariantRow[]; leads: LeadCounts | null } | null = null;
 
 export default function PanelAdminHome() {
   const [loading, setLoading] = useState(!panelCache);
   const [error, setError] = useState<string | null>(null);
   const [orders, setOrders] = useState<TxRow[]>(panelCache?.orders ?? []);
   const [variants, setVariants] = useState<VariantRow[]>(panelCache?.variants ?? []);
+  const [leads, setLeads] = useState<LeadCounts | null>(panelCache?.leads ?? null);
   // Kunci tanggal WIB hari ini — ikut berubah otomatis saat lewat tengah malam WIB.
   const today = useWibToday();
   const greeting = useWibGreeting();
@@ -222,16 +238,22 @@ export default function PanelAdminHome() {
         // dan pembanding kemarin.
         const start = wibDateOffset(-60);
         const end = today;
-        const [tx, vr] = await Promise.all([
+        const kemarin = wibDateOffset(-1);
+        const [tx, vr, nextLeads] = await Promise.all([
           opsGet<{ items?: TxRow[] }>(`/api/ops/transaksi?start=${start}&end=${end}`),
           opsGet<{ items?: VariantRow[] }>("/api/ops/product-variants"),
+          // Lead gagal dibaca tidak boleh menggagalkan kartu lain; kartunya cukup tampil "-".
+          Promise.all([countLeads(today, today), countLeads(kemarin, kemarin), countLeads(`${today.slice(0, 7)}-01`, today)])
+            .then(([hariIni, sebelumnya, bulan]): LeadCounts => ({ today: hariIni, yesterday: sebelumnya, month: bulan }))
+            .catch(() => null),
         ]);
         if (cancelled) return;
         const nextOrders = Array.isArray(tx.items) ? tx.items : [];
         const nextVariants = Array.isArray(vr.items) ? vr.items : [];
-        panelCache = { day: today, orders: nextOrders, variants: nextVariants };
+        panelCache = { day: today, orders: nextOrders, variants: nextVariants, leads: nextLeads };
         setOrders(nextOrders);
         setVariants(nextVariants);
+        setLeads(nextLeads);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Gagal memuat data");
       } finally {
@@ -271,6 +293,14 @@ export default function PanelAdminHome() {
     const total = sumStock(v.stock_efektif);
     return total > 0 && total <= 5;
   });
+
+  const deltaLead = !leads
+    ? 0
+    : leads.yesterday > 0
+      ? Math.round(((leads.today - leads.yesterday) / leads.yesterday) * 100)
+      : leads.today > 0
+        ? 100
+        : 0;
 
   const latest = [...orders]
     .sort((a, b) => `${b.date_wib} ${b.time_wib ?? ""}`.localeCompare(`${a.date_wib} ${a.time_wib ?? ""}`))
@@ -316,15 +346,15 @@ export default function PanelAdminHome() {
           : undefined,
     },
     {
-      label: "Varian menipis",
-      value: String(lowStock.length),
-      caption: "Sisa stok 1–5 unit",
-      icon: "box",
-      iconColor: lowStock.length > 0
-        ? "var(--panel-metric-stock, currentColor)"
-        : "var(--panel-metric-stock-idle, currentColor)",
-      valueColor: lowStock.length > 0 ? "var(--panel-metric-stock, inherit)" : undefined,
-      hint: `${lowStock.length} varian dengan sisa stok 1–5 unit (bukan jumlah unit fisik)`,
+      label: "Lead hari ini",
+      value: leads ? leads.today.toLocaleString("id-ID") : "-",
+      caption: leads ? "Dari kemarin" : "Gagal memuat lead",
+      note: leads ? `Bulan ini ${leads.month.toLocaleString("id-ID")} lead` : undefined,
+      delta: leads ? `${deltaLead >= 0 ? "↗" : "↘"} ${Math.abs(deltaLead)}%` : undefined,
+      down: deltaLead < 0,
+      icon: "lead",
+      iconColor: "var(--panel-metric-orders, currentColor)",
+      hint: leads ? `Lead dari bot dan admin. Kemarin seharian: ${leads.yesterday}` : undefined,
     },
   ];
 
@@ -355,7 +385,7 @@ export default function PanelAdminHome() {
               </span>
               <span className={styles.stLabel}>{m.label}</span>
             </div>
-            <div className={styles.stValue} style={m.valueColor ? { color: m.valueColor } : undefined}>
+            <div className={styles.stValue}>
               {loading ? "—" : m.value}
             </div>
             {m.note ? <div className={styles.stNote}>{m.note}</div> : null}
