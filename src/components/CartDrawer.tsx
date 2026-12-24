@@ -266,7 +266,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
             {/* Footer checkout button */}
             {items.length > 0 && (
               <div className="md:hidden shrink-0">
-                <CheckoutBar total={total} count={items.reduce((s, i) => s + i.qty, 0)} onCheckout={handleCheckout} />
+                <CheckoutBar label={`Total ${items.reduce((s, i) => s + i.qty, 0)} barang`} total={total} onClick={handleCheckout}>Checkout</CheckoutBar>
               </div>
             )}
             {items.length > 0 && (

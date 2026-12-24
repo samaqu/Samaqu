@@ -254,7 +254,7 @@ dihapus); ditampilkan aman kalau ada, tidak dipakai lagi di alur beli. */}
       {/* Fixed Bottom Checkout Button */}
       {items.length > 0 && (
         <div className="md:hidden fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40">
-          <CheckoutBar total={total} count={items.reduce((s, i) => s + i.qty, 0)} onCheckout={checkoutAll} />
+          <CheckoutBar label={`Total ${items.reduce((s, i) => s + i.qty, 0)} barang`} total={total} onClick={checkoutAll}>Checkout</CheckoutBar>
         </div>
       )}
       {items.length > 0 && (

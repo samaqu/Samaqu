@@ -22,6 +22,7 @@ import { fetchActivePaymentMethods, isOnlinePaymentMethod, normalizeMethodType, 
 import { startOnlinePayment } from "@/lib/mayar-client";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
+import CheckoutBar from "@/components/CheckoutBar";
 import WilayahSelect from "@/components/wilayah/WilayahSelect";
 import { OngkirHargaPromo, OngkirPromoBadge, PROMO_RED, ongkirHematText } from "@/components/promo/OngkirPromo";
 import { ADDON_COVER_MAX_QTY, ADDON_COVER_OPTIONS, OPEN_ORDER_ADDON, OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, defaultCoverForCategories } from "@/lib/open-order-config";
@@ -1611,8 +1612,8 @@ function CheckoutContent() {
                 <span>{berat.toLocaleString("id-ID")} g ({(berat / 1000).toLocaleString("id-ID", { maximumFractionDigits: 3 })} kg)</span>
               </div>
               <div className="flex justify-between items-baseline pt-4 mt-1" style={{ borderTop: "1px solid rgba(0,0,0,.15)" }}>
-                <span className="text-lg font-ui font-semibold" style={{ color: "var(--espresso)" }}>Total</span>
-                <span className="text-[30px] sm:text-[34px] leading-none font-ui font-bold tabular-nums" style={{ color: "var(--espresso)" }}>Rp {total.toLocaleString("id-ID")}</span>
+                <span className="text-base sm:text-lg font-ui font-semibold" style={{ color: "var(--espresso)" }}>Total</span>
+                <span className="text-xl sm:text-[34px] leading-none font-ui font-semibold sm:font-bold tabular-nums" style={{ color: "var(--espresso)" }}>Rp {total.toLocaleString("id-ID")}</span>
               </div>
             </div>
 
@@ -1637,8 +1638,14 @@ function CheckoutContent() {
           yang sticky. Tingginya persis setinggi bar (--checkout-bar-h) → tanpa ruang kosong berlebih. */}
       <div className="lg:hidden" style={{ height: "var(--checkout-bar-h)" }} />
 
-      {/* Sticky mobile submit bar */}
-      <div className="lg:hidden fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40 px-4 pt-3" style={{ background: "linear-gradient(to top, var(--cream) 70%, transparent)", paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
+      {/* HP: bar penuh selebar layar */}
+      <div className="md:hidden fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40">
+        <CheckoutBar label={selectedShipping ? "Total bayar" : "Belum termasuk ongkir"} total={total} type="submit" form="checkout-form" disabled={submitting}>
+          {submitting ? "Memproses…" : "Buat Pesanan"}
+        </CheckoutBar>
+      </div>
+      {/* Tablet: bar submit */}
+      <div className="max-md:hidden lg:hidden fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40 px-4 pt-3" style={{ background: "linear-gradient(to top, var(--cream) 70%, transparent)", paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
         <button type="submit" form="checkout-form" disabled={submitting} className="w-full rounded-2xl py-4 text-[15px] font-ui font-semibold tracking-wide transition-all shadow-lg active:scale-[.99] disabled:opacity-60" style={{ background: "var(--espresso)", color: "var(--cream)" }}>
           {submitting ? "Memproses…" : "Buat Pesanan"}
         </button>
