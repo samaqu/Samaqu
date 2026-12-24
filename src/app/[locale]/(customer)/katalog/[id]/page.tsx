@@ -11,6 +11,7 @@ import { getKainSwatchColor } from "@/lib/kain-series-color";
 import Breadcrumb from "@/components/Breadcrumb";
 import { CartBadge } from "@/components/CartBadge";
 import TombolChatHp from "@/components/chat/TombolChatHp";
+import { RobotIcon } from "@/components/chat/shared";
 import { colorMap, isPlaceholderHex, type Product, type MediaItem } from "@/lib/katalog-data";
 import { getCatalogProductById, getAvailableSeries, getRelatedProducts, getLenganPendekModel, type ModelOption, type SeriesOption } from "@/lib/db";
 import { LENGAN_PANJANG, LENGAN_PENDEK } from "@/lib/lengan-pendek";
@@ -834,7 +835,6 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           <div className="min-w-0 flex-1">
             <Breadcrumb extra={[{ label: product.name }]} />
           </div>
-          <TombolChatHp />
           <MobileCartButton />
         </div>
         {/* Gallery */}
@@ -987,7 +987,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           {/* Sizes — dilewati untuk Cover & Hanger (paket, bukan ukuran pakaian) */}
           {!isPaket && (
           <div className="mb-5">
-            <p className="text-[10px] tracking-[0.1em] uppercase font-ui font-medium mb-2.5" style={{ color: "#000000" }}>Pilih Ukuran</p>
+            <div className="flex items-center justify-between gap-3 mb-2.5 max-md:mb-3.5">
+              <p className="text-[10px] tracking-[0.1em] uppercase font-ui font-medium" style={{ color: "#000000" }}>Pilih Ukuran</p>
+              <TombolChatHp className="gap-1.5 h-9 rounded-full px-3 text-[12.5px] font-semibold" style={{ background: "#111", color: "#fff" }}>
+                <RobotIcon size={16} />
+                Bingung ukuran? Tanya AI
+              </TombolChatHp>
+            </div>
             <div className="flex gap-1.5">
               {availableSizes.map((s) => (
                 <button key={s} onClick={() => setSelectedSize(s)}

@@ -27,6 +27,7 @@ import { SITE_URL } from "@/lib/site-config";
 import { useWishlist } from "@/lib/use-wishlist";
 import { useSafeTranslations } from "@/lib/safe-i18n";
 import { trackSearch } from "@/lib/meta-pixel";
+import CariHp from "@/components/katalog/CariHp";
 
 function ModalLoading({ label }: { label: string }) {
   return (
@@ -656,8 +657,14 @@ export default function KatalogPage() {
 
       {/* ── Controls: Search + Filter + Sort (desktop unified, mobile 2-row) ── */}
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14">
-        {/* Row 1: Search bar */}
-        <div className="mb-3 sm:mb-6 lg:mb-8">
+        {/* Row 1: Search bar (HP: CariHp) */}
+        <CariHp
+          value={searchQuery}
+          onChange={(v) => { setSearchQuery(v); setVisibleCount(12); }}
+          jumlahFilter={drawerFilterCount}
+          onFilter={() => setFilterDrawerOpen(true)}
+        />
+        <div className="max-md:hidden mb-3 sm:mb-6 lg:mb-8">
           <div className="lg:max-w-none lg:ml-0 max-w-md ml-auto relative">
             <div className="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none">
               <svg
@@ -743,9 +750,12 @@ export default function KatalogPage() {
           )}
 
           <div className="flex items-center justify-between pb-2 sm:pb-4">
+            <p className="md:hidden text-[14px] font-ui font-semibold" style={{ color: "#000000" }} aria-live="polite">
+              {loading ? "" : t("productCount", { count: filtered.length })}
+            </p>
             <button
               onClick={() => setFilterDrawerOpen(true)}
-              className="relative flex items-center gap-2 px-4 py-2.5 text-[12px] font-ui rounded-full transition-all duration-200"
+              className="max-md:hidden relative flex items-center gap-2 px-4 py-2.5 text-[12px] font-ui rounded-full transition-all duration-200"
               style={{
                 border: `1px solid ${drawerFilterCount > 0 ? "#000000" : "rgba(0,0,0,.15)"}`,
                 background: drawerFilterCount > 0 ? "rgba(0,0,0,.05)" : "transparent",

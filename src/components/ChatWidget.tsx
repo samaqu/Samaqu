@@ -130,7 +130,7 @@ export default function ChatWidget() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, fabBubbleVisible]);
 
-  // HP: tombolnya ada di navbar / baris atas detail produk (TombolChatHp). Di Cek Resi panel ini disembunyikan di HP.
+  // HP: tombolnya ada di pencarian katalog, detail produk, dan menu (TombolChatHp). Di Cek Resi panel ini disembunyikan di HP.
   const pathname = usePathname();
   const siap = ready && !pathname?.endsWith("/cek-resi");
   useEffect(() => {

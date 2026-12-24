@@ -2,7 +2,7 @@
 
 /** Filter katalog versi HP (< md), muncul dari bawah. Pilihan langsung berlaku, jadi jumlah di tombol selalu jumlah sebenarnya. */
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { X } from "lucide-react";
 import { colorMap } from "@/lib/katalog-data";
 import { pilihanWarna, priceRanges, type FilterState } from "@/lib/katalog-filter";
@@ -33,7 +33,11 @@ export default function FilterHp({ category, filters, onFilters, sizeOptions, co
   }, []);
 
   const { sizes, colors, priceRange } = filters;
+  const [semuaWarna, setSemuaWarna] = useState(false);
   const warna = pilihanWarna(colorOptions, category);
+  // Delapan teratas dulu supaya tidak penuh; warna yang sedang dipilih selalu ikut tampil.
+  const ringkas = warna.length > 10 && !semuaWarna;
+  const warnaTampil = ringkas ? warna.filter((w, i) => i < 8 || colors.includes(w.nama)) : warna;
   const labelHarga: Record<string, string> = { under300: t("priceUnder"), "300to500": t("priceMid"), above500: t("priceAbove") };
   const adaPilihan = sizes.length + colors.length > 0 || priceRange !== null;
   const ganti = (daftar: string[], v: string) => (daftar.includes(v) ? daftar.filter((x) => x !== v) : [...daftar, v]);
@@ -72,13 +76,16 @@ export default function FilterHp({ category, filters, onFilters, sizeOptions, co
             <section>
               <h3>{t("color")}</h3>
               <div className="fh-warna">
-                {warna.map((w) => (
+                {warnaTampil.map((w) => (
                   <button key={w.nama} type="button" aria-pressed={colors.includes(w.nama)} onClick={() => onFilters({ ...filters, colors: ganti(colors, w.nama) })}>
                     <i style={{ background: w.hex ?? colorMap[w.nama] ?? "#cccccc" }} />
                     {w.nama}
                   </button>
                 ))}
               </div>
+              {ringkas && (
+                <button type="button" className="fh-semua" onClick={() => setSemuaWarna(true)}>{t("allColors", { count: warna.length })}</button>
+              )}
             </section>
           )}
           <section>

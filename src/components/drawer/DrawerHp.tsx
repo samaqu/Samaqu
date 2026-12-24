@@ -9,6 +9,8 @@ import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Drawer } from "vaul";
 import type { Locale } from "@/i18n/config";
+import TombolChatHp from "@/components/chat/TombolChatHp";
+import { RobotIcon } from "@/components/chat/shared";
 import DrawerMenu from "./DrawerMenu";
 import s from "./drawer-hp.module.css";
 
@@ -52,6 +54,10 @@ export default function DrawerHp({ open, onOpenChange, locale, locales, homeHref
               </svg>
             </Drawer.Close>
           </header>
+          <TombolChatHp className={s.ai} onBuka={() => onOpenChange(false)}>
+            <span><RobotIcon size={20} /></span>
+            <b>{t("katalog.askAi")}<small>{t("katalog.askAiHint")}</small></b>
+          </TombolChatHp>
           <div className={s.isi}>
             {/* open=false: animasi berulang di kartu promo dimatikan, supaya geseran panel tetap ringan. */}
             <DrawerMenu

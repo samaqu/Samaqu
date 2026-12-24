@@ -229,7 +229,12 @@
     "close": "Tutup",
     "priceUnder": "Di bawah 300rb",
     "priceMid": "300 - 500rb",
-    "priceAbove": "Di atas 500rb"
+    "priceAbove": "Di atas 500rb",
+    "searchHp": "Cari produk",
+    "askAi": "Tanya AI",
+    "askAiHint": "Cek stok, ukuran, dan cara pesan",
+    "productCount": "{count} produk",
+    "allColors": "Lihat semua {count} warna"
   },
   "productDetail": {
     "notFound": "Produk tidak ditemukan",

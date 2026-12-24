@@ -229,7 +229,12 @@
     "close": "Close",
     "priceUnder": "Under 300k",
     "priceMid": "300 - 500k",
-    "priceAbove": "Over 500k"
+    "priceAbove": "Over 500k",
+    "searchHp": "Search",
+    "askAi": "Ask AI",
+    "askAiHint": "Check stock, sizing, and how to order",
+    "productCount": "{count} products",
+    "allColors": "See all {count} colours"
   },
   "productDetail": {
     "notFound": "Product not found",

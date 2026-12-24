@@ -22,7 +22,6 @@ import menu from "@/components/MobileMenu.module.css";
 import DrawerMenu from "@/components/drawer/DrawerMenu";
 import ProfileDropdown from "@/components/ProfileDropdown";
 import { CartBadge } from "@/components/CartBadge";
-import TombolChatHp from "@/components/chat/TombolChatHp";
 import CartDrawer from "@/components/CartDrawer";
 import { getWhatsAppLink } from "@/lib/store-settings";
 import { locales, type Locale } from "@/i18n/config";
@@ -329,9 +328,8 @@ export default function Navbar() {
 
               {/* Right: language switcher + profile (desktop) + cart + hamburger */}
               <div className="flex items-center gap-3 sm:gap-4">
-                {/* Language switcher: di HP pindah ke menu garis tiga, tempatnya dipakai tombol chat */}
-                <TombolChatHp />
-                <div className="max-md:hidden flex items-center rounded-full overflow-hidden" style={{ border: "1px solid rgba(0,0,0,.2)" }}>
+                {/* Language switcher */}
+                <div className="flex items-center rounded-full overflow-hidden" style={{ border: "1px solid rgba(0,0,0,.2)" }}>
                   {locales.map((loc) => (
                     <button
                       key={loc}

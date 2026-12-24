@@ -6,6 +6,11 @@
 .judul img { display: block; width: auto; height: 26px; }
 .tutup { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #e2e2e2; border-radius: 50%; background: #fff; }
 .tutup:focus-visible { outline: 2px solid #111; outline-offset: 3px; }
+/* Tampil/sembunyinya diatur .tombol-chat-hp (globals.css). */
+.ai { flex: none; gap: 14px; margin-top: 12px; padding: 9px 14px 9px 6px; border-radius: 16px; background: #111; color: #fff; text-align: left; }
+.ai span { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #111; }
+.ai b { font-size: 15.5px; font-weight: 600; line-height: 1.25; }
+.ai small { display: block; color: #cfcfcf; font-size: 12px; font-weight: 400; }
 .isi { display: flex; flex: 1 1 auto; min-height: 0; overflow: hidden; padding-top: 14px; }
 /* pan-y: gulir ke atas-bawah milik browser, geser ke samping milik Vaul. */
 .isi > * { width: 100%; min-height: 0; touch-action: pan-y; }

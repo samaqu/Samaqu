@@ -99,12 +99,15 @@ const WARNA_KAIN: Record<string, string> = {
   "Deep Maroon": "#3c1d1e",
 };
 
+/** Warna terlaris (penjualan Sep-Des 2026), tampil duluan; sisanya di balik "Lihat semua warna". */
+const WARNA_UTAMA = ["Superblack", "Broken White", "Navy", "Deep Maroon", "Grey Indigo", "Latte", "Mint", "Coffee Brown"];
+
 /**
  * Pilihan warna filter HP, dengan nama persis seperti di katalog. Paket cover dan motif kabak bukan
  * warna, jadi dibuang. Warna baru yang belum ada di daftar tetap tampil di belakang (`hex` null).
  */
 export function pilihanWarna(nama: string[], kategori: string): { nama: string; hex: string | null }[] {
-  const urutan = Object.keys(WARNA_KAIN);
+  const urutan = [...WARNA_UTAMA, ...Object.keys(WARNA_KAIN)];
   const rank = (n: string) => (urutan.indexOf(n) + 1 || Infinity);
   return nama
     .filter((n) => !/kabak|cover|hanger/i.test(n))
