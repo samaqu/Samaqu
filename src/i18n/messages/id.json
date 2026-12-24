@@ -244,15 +244,7 @@
     "priceAbove": "Di atas 500rb",
     "infoFabric": "Perbedaan jenis kain",
     "infoSeries": "Perbedaan series",
-    "stockFailed": "Stok belum termuat. Muat ulang halaman, jangan mengira produk habis.",
-    "warna_hitam": "Hitam",
-    "warna_putih": "Putih",
-    "warna_abu": "Abu",
-    "warna_biru": "Biru",
-    "warna_hijau": "Hijau",
-    "warna_cokelat": "Cokelat",
-    "warna_krem": "Krem",
-    "warna_merah": "Merah"
+    "stockFailed": "Stok belum termuat. Muat ulang halaman, jangan mengira produk habis."
   },
   "productDetail": {
     "notFound": "Produk tidak ditemukan",

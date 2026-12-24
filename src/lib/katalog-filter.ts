@@ -65,33 +65,49 @@ export function applyFilters<T extends { name: string; colors: string[]; price: 
   return result;
 }
 
-/** Kelompok warna untuk filter HP: customer mencari "cokelat", bukan "Cinnamon". Urutan = urutan tampil. */
-export const KELOMPOK_WARNA = [
-  { id: "hitam", hex: "#161616" },
-  { id: "putih", hex: "#fbf8f0" },
-  { id: "abu", hex: "#8d9096" },
-  { id: "biru", hex: "#2b3f63" },
-  { id: "hijau", hex: "#4d7a66" },
-  { id: "cokelat", hex: "#6b4630" },
-  { id: "krem", hex: "#cdb28c" },
-  { id: "merah", hex: "#6b1d22" },
-] as const;
+/**
+ * Warna bulatan di filter HP, diambil dari foto kain di katalog (Des 2026). Kode warna di database dan
+ * `colorMap` tidak dipakai karena banyak yang beda dari fotonya (Mint, Latte, Sand Beige, ...).
+ * Urutan di sini = urutan tampil. Kunci "Kategori Warna" dipakai kalau kainnya beda di kategori itu.
+ */
+const WARNA_KAIN: Record<string, string> = {
+  Superblack: "#1c1a1f",
+  Jetblack: "#22232b",
+  Black: "#3c3c3c",
+  "Charcoal Grey": "#5c4e55",
+  "Grey Indigo": "#4e4d5d",
+  "Kandora Grey Indigo": "#3a3648",
+  Navy: "#232647",
+  "Deep Forest Green": "#1f5546",
+  Mint: "#a6b0a5",
+  "Kandora Mint": "#cbcfcc",
+  "Broken White": "#e6e4e0",
+  "Light Greige": "#f0efec",
+  "Light Warm Grey": "#d1d1d3",
+  "Abu Silver": "#dbd1d2",
+  "Soft Grey": "#c5b9b6",
+  "Dark Taupe": "#c8c0bc",
+  Beige: "#c2aca6",
+  "Warm Taupe": "#af9e96",
+  "Sand Beige": "#d6b399",
+  Latte: "#846850",
+  "Kandora Latte": "#a57050",
+  Cinnamon: "#924b35",
+  "Coffee Brown": "#4c2d21",
+  "Kandora Coffee Brown": "#83613e",
+  Maroon: "#551d24",
+  "Deep Maroon": "#3c1d1e",
+};
 
-export type KelompokWarna = (typeof KELOMPOK_WARNA)[number]["id"];
-
-/** Urutan penting: "Grey Indigo" itu biru, "Light Greige" itu krem, jadi dicek sebelum abu. */
-const POLA_WARNA: [KelompokWarna, RegExp][] = [
-  ["hitam", /black|hitam/i],
-  ["biru", /navy|indigo|blue|biru/i],
-  ["hijau", /green|mint|army|olive|hijau/i],
-  ["merah", /maroon|red\b|merah|burgundy|plum/i],
-  ["krem", /greige|beige|sand|cream|krem/i],
-  ["putih", /white|putih/i],
-  ["abu", /grey|gray|abu|silver/i],
-  ["cokelat", /taupe|brown|latte|coffe|cinnamon|cokelat|mocha/i],
-];
-
-/** Kelompok untuk satu nama warna; null kalau bukan nama warna yang dikenal (mis. "Kabak 01"). */
-export function kelompokWarna(nama: string): KelompokWarna | null {
-  return POLA_WARNA.find(([, pola]) => pola.test(nama))?.[0] ?? null;
+/**
+ * Pilihan warna filter HP, dengan nama persis seperti di katalog. Paket cover dan motif kabak bukan
+ * warna, jadi dibuang. Warna baru yang belum ada di daftar tetap tampil di belakang (`hex` null).
+ */
+export function pilihanWarna(nama: string[], kategori: string): { nama: string; hex: string | null }[] {
+  const urutan = Object.keys(WARNA_KAIN);
+  const rank = (n: string) => (urutan.indexOf(n) + 1 || Infinity);
+  return nama
+    .filter((n) => !/kabak|cover|hanger/i.test(n))
+    .sort((a, b) => (rank(a) === rank(b) ? a.localeCompare(b) : rank(a) - rank(b)))
+    .map((n) => ({ nama: n, hex: WARNA_KAIN[`${kategori} ${n}`] ?? WARNA_KAIN[n] ?? null }));
 }

@@ -79,7 +79,7 @@
   .km-kotak button { min-height: 46px; padding: 0 2px; border-radius: 12px; background: #f3f3f3; font-size: 13px; font-weight: 500; }
   .km-kotak .on { background: #111; color: #fff; }
   .km-warna { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; padding-top: 4px; }
-  .km-warna button { font-size: 12.5px; line-height: 1.25; text-align: center; }
+  .km-warna button { align-self: start; font-size: 12px; line-height: 1.25; text-align: center; }
   .km-warna i { display: block; width: 44px; height: 44px; margin: 0 auto 8px; border: 1px solid rgba(0, 0, 0, .14); border-radius: 50%; }
   .km-warna .on { font-weight: 600; }
   .km-warna .on i { outline: 2px solid #111; outline-offset: 3px; }

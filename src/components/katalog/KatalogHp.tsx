@@ -14,7 +14,7 @@ import { useToast } from "@/components/Toast";
 import { useCart } from "@/lib/cart-context";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import { allCategories, colorMap, type Category, type Product } from "@/lib/katalog-data";
-import { KELOMPOK_WARNA, kelompokWarna, priceRanges, warnaProduk, type FilterState } from "@/lib/katalog-filter";
+import { pilihanWarna, priceRanges, warnaProduk, type FilterState } from "@/lib/katalog-filter";
 import { katalogFont } from "@/lib/katalog-font";
 import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import { useBodyScrollLock } from "@/lib/use-scroll-lock";
@@ -65,8 +65,7 @@ export default function KatalogHp(props: Props) {
   const [sheet, setSheet] = useState<Bagian | "atas" | null>(null);
 
   const diKategori = category !== "Semua";
-  const kelompokAktif = new Set(filters.colors.map((c) => kelompokWarna(c) ?? c)).size;
-  const jumlahFilter = filters.sizes.length + kelompokAktif + (filters.priceRange ? 1 : 0) + (kain ? 1 : 0);
+  const jumlahFilter = filters.sizes.length + filters.colors.length + (filters.priceRange ? 1 : 0) + (kain ? 1 : 0);
   const menyaring = jumlahFilter > 0 || search.trim() !== "";
 
   // Di dalam kategori, bar atas sendiri (kembali, cari, keranjang) menggantikan navbar. Lihat katalog-hp.css.
@@ -82,7 +81,7 @@ export default function KatalogHp(props: Props) {
   }
 
   const isiKategori = items.filter((p) => p.category === category);
-  const jumlahWarna = new Set(isiKategori.flatMap(warnaProduk).filter((w) => kelompokWarna(w))).size;
+  const jumlahWarna = pilihanWarna([...new Set(isiKategori.flatMap(warnaProduk))], category).length;
   const mulai = isiKategori.length > 0 ? rupiah(Math.min(...isiKategori.map(harga))) : "";
   const terakhir = isiKeranjang[isiKeranjang.length - 1];
 
@@ -140,7 +139,7 @@ export default function KatalogHp(props: Props) {
               {urutkan}
               <ChevronDown size={15} aria-hidden />
             </span>
-            <button type="button" onClick={() => setSheet("warna")} className={kelompokAktif > 0 ? "on" : ""}>{t("color")}</button>
+            {jumlahWarna > 0 && <button type="button" onClick={() => setSheet("warna")} className={filters.colors.length > 0 ? "on" : ""}>{t("color")}</button>}
             <button type="button" onClick={() => setSheet("ukuran")} className={filters.sizes.length > 0 ? "on" : ""}>{t("size")}</button>
             <button type="button" onClick={() => setSheet("harga")} className={filters.priceRange ? "on" : ""}>{t("price")}</button>
             {props.kainOptions.length > 1 && (
@@ -287,18 +286,8 @@ function FilterBawah({ mulaiDari, jumlahFilter, onHapus, onClose, ...p }: Props 
   }, [mulaiDari]);
 
   const { sizes, colors, priceRange } = p.filters;
-  const kelompok = KELOMPOK_WARNA.map((k) => ({ id: k.id as string, hex: k.hex as string, label: t(`warna_${k.id}`), nama: p.colorOptions.filter((c) => kelompokWarna(c) === k.id) }));
-  // Warna baru yang belum dikenal tetap muncul dengan namanya sendiri; nama paket dan kabak bukan warna.
-  const lain = p.colorOptions
-    .filter((c) => !kelompokWarna(c) && !/kabak|cover|hanger/i.test(c))
-    .map((c) => ({ id: c, hex: colorMap[c] || "#cccccc", label: c, nama: [c] }));
-  const warna = [...kelompok, ...lain].filter((k) => k.nama.length > 0);
+  const warna = pilihanWarna(p.colorOptions, p.category);
   const labelHarga: Record<string, string> = { under300: t("priceUnder"), "300to500": t("priceMid"), above500: t("priceAbove") };
-
-  const ubahWarna = (nama: string[]) => {
-    const aktif = nama.some((n) => colors.includes(n));
-    p.onFilters({ ...p.filters, colors: aktif ? colors.filter((c) => !nama.includes(c)) : [...colors, ...nama] });
-  };
 
   return (
     <div className="km-tirai" onClick={onClose}>
@@ -332,11 +321,11 @@ function FilterBawah({ mulaiDari, jumlahFilter, onHapus, onClose, ...p }: Props 
             <Blok id="warna" judul={t("color")}>
               <div className="km-warna">
                 {warna.map((k) => {
-                  const on = k.nama.some((n) => colors.includes(n));
+                  const on = colors.includes(k.nama);
                   return (
-                    <button key={k.id} type="button" aria-pressed={on} className={on ? "on" : ""} onClick={() => ubahWarna(k.nama)}>
-                      <i style={{ background: k.hex }} />
-                      {k.label}
+                    <button key={k.nama} type="button" aria-pressed={on} className={on ? "on" : ""} onClick={() => p.onFilters({ ...p.filters, colors: on ? colors.filter((x) => x !== k.nama) : [...colors, k.nama] })}>
+                      <i style={{ background: k.hex ?? colorMap[k.nama] ?? "#cccccc" }} />
+                      {k.nama}
                     </button>
                   );
                 })}

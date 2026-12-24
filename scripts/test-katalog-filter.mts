@@ -41,15 +41,8 @@ assert.equal(id(applyFilters(produk, { sizes: ["XL"], colors: ["Navy"], priceRan
 assert.deepEqual(urutkanUkuran(["XL", "ALL SIZE", "S", "XS", "3XL", "XXL", "M", "L", "4XL"]), ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"]);
 console.log("katalog-filter OK");
 
-// kelompok warna untuk filter HP: semua warna yang dijual punya kelompok, nama paket tidak ikut
-const { kelompokWarna, KELOMPOK_WARNA } = await import("../src/lib/katalog-filter");
-const { colorMap } = await import("../src/lib/katalog-data");
-for (const w of Object.keys(colorMap)) assert.ok(kelompokWarna(w), `warna tanpa kelompok: ${w}`);
-assert.equal(kelompokWarna("Grey Indigo"), "biru");
-assert.equal(kelompokWarna("Light Greige"), "krem");
-assert.equal(kelompokWarna("Light Warm Grey"), "abu");
-assert.equal(kelompokWarna("Broken White"), "putih");
-assert.equal(kelompokWarna("Coffee Brown"), "cokelat");
-assert.equal(kelompokWarna("Kabak 01"), null);
-assert.equal(kelompokWarna("Cover Koko + Hanger"), null);
-assert.equal(new Set(KELOMPOK_WARNA.map((k) => k.id)).size, 8);
+// pilihan warna filter HP: nama persis katalog, paket dan kabak dibuang, warna baru tetap ada di belakang
+const { pilihanWarna } = await import("../src/lib/katalog-filter");
+assert.deepEqual(pilihanWarna(["Warna Baru", "Kabak 01", "Latte", "Cover Koko + Hanger", "Superblack"], "Thobe").map((w) => w.nama), ["Superblack", "Latte", "Warna Baru"]);
+assert.equal(pilihanWarna(["Warna Baru"], "Thobe")[0].hex, null);
+assert.notEqual(pilihanWarna(["Latte"], "Kandora")[0].hex, pilihanWarna(["Latte"], "Thobe")[0].hex);

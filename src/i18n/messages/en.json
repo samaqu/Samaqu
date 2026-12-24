@@ -244,15 +244,7 @@
     "priceAbove": "Over 500k",
     "infoFabric": "Compare fabrics",
     "infoSeries": "Compare series",
-    "stockFailed": "Stock could not be loaded. Reload the page; products may still be available.",
-    "warna_hitam": "Black",
-    "warna_putih": "White",
-    "warna_abu": "Grey",
-    "warna_biru": "Blue",
-    "warna_hijau": "Green",
-    "warna_cokelat": "Brown",
-    "warna_krem": "Cream",
-    "warna_merah": "Red"
+    "stockFailed": "Stock could not be loaded. Reload the page; products may still be available."
   },
   "productDetail": {
     "notFound": "Product not found",
