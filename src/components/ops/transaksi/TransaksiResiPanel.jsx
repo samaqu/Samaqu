@@ -136,7 +136,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
         data-testid="preorder-waiting-panel"
         className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs font-semibold text-purple-800 dark:border-purple-900/40 dark:bg-purple-900/20 dark:text-purple-200"
       >
-        Pre-order menunggu stok. Resi dan pengiriman dibuka setelah barangnya tersedia: tandai “Stok sudah ready” di menu Pre-Order.
+        Pre-order menunggu stok. Resi dan pengiriman dibuka setelah barangnya tersedia: klik “Isi barang datang” di menu Pre-Order.
         {order.dp_pending ? ` Sisa DP Rp ${Math.round(Number(order.balance_due) || 0).toLocaleString("id-ID")} juga harus dilunasi dulu (Catat pelunasan).` : ""}
       </div>
     );

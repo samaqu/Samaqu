@@ -160,10 +160,6 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     enabled: isPoPage,
     refetchInterval: 120_000,
   });
-  const poReadyByNumber = useMemo(
-    () => new Map((poSummary?.orders || []).map((entry) => [entry.order_number, entry])),
-    [poSummary],
-  );
 
   const visibleOrders = useMemo(() => {
     const query = search.toLowerCase();
@@ -387,17 +383,6 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         description: error instanceof Error ? error.message : "Coba lagi.",
         variant: "destructive",
       }),
-  });
-
-  /** "Stok sudah ready" satu PO: stok dipotong, lalu PO mengikuti alur pesanan reguler. */
-  const readyMutation = useMutation({
-    mutationFn: (order) => base44.entities.Preorder.ready(order.order_number),
-    onSuccess: (_result, order) => {
-      queryClient.invalidateQueries({ queryKey: ["transaksi"] });
-      toast({ title: "✅ Stok sudah ready", description: `${order.order_number} · stok dipotong, siap dibuatkan resi`, variant: "success" });
-    },
-    onError: (error) =>
-      toast({ title: "Gagal menandai ready", description: error instanceof Error ? error.message : "Coba lagi.", variant: "destructive" }),
   });
 
   /**
@@ -1013,7 +998,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
               {/* Lebar kolom dipatok di sini (`table-layout: fixed`) supaya semua tab tampil sama. */}
               <colgroup>
                 {/* Menu Pre-Order: kolom Resi dan Status sedikit lebih lebar (ada "Menunggu stok" dan
-                    tombol "Stok ready") supaya tabel tetap muat tanpa scroll mendatar. */}
+                    tombol pelunasan DP) supaya tabel tetap muat tanpa scroll mendatar. */}
                 {isPoPage ? (
                   <>
                     <col style={{ width: "21%" }} />
@@ -1203,27 +1188,6 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                             }}
                           >
                             Ubah DP
-                          </button>
-                        ) : null}
-                        {/* Menu Pre-Order: tombol "Stok sudah ready" langsung di baris (stok dicek server). */}
-                        {isPoPage && order.preorder_waiting && !poBelumBayar(order) ? (
-                          <button
-                            type="button"
-                            className="btn-sec"
-                            data-testid="po-ready"
-                            style={{ display: "block", marginTop: 6, padding: "3px 10px", fontSize: 11, lineHeight: 1.2, whiteSpace: "normal" }}
-                            disabled={readyMutation.isPending || poReadyByNumber.get(order.order_number)?.can_ready === false}
-                            title={
-                              poReadyByNumber.get(order.order_number)?.can_ready === false
-                                ? "Stok belum cukup untuk pesanan ini"
-                                : "Tandai barang sudah ada: stok dipotong, lalu siap dibuatkan resi"
-                            }
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              readyMutation.mutate(order);
-                            }}
-                          >
-                            ✓ Stok ready
                           </button>
                         ) : null}
                       </td>

@@ -2949,7 +2949,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                             {
                               value: false,
                               title: "Semua barang PO",
-                              hint: "Stok tidak dipotong. Terpotong nanti saat “Stok sudah ready”.",
+                              hint: "Stok tidak dipotong. Terpotong nanti saat barangnya datang.",
                             },
                             {
                               value: true,

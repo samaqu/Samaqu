@@ -503,7 +503,7 @@ export default function TransaksiDetailDrawer({ cek = null, open, order, variant
         jenis: "utama",
         disabled: true,
         hint: order.preorder_waiting
-          ? "Pre-order menunggu stok. Tandai “Stok sudah ready” di menu Pre-Order dulu."
+          ? "Pre-order menunggu stok. Klik “Isi barang datang” di menu Pre-Order dulu."
           : "Resi belum dibuat. Terbitkan resi dulu (Atur Pesanan / input resi HBO).",
         onClick: () => {},
       });

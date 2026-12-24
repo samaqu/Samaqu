@@ -63,7 +63,6 @@
   .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) small { grid-column: 1 / -1; }
   .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) small[data-testid="po-balance"] { grid-area: sisa; align-self: start; font-size: 12.5px; text-align: right; }
   .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) .btn-sec { min-height: 44px; margin: 12px 0 0 !important; font-size: 13.5px !important; }
-  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) [data-testid="po-ready"] { grid-column: 1 / -1; }
   .ops-root.panel-ops.panel-tx .tw tbody tr:active { background: color-mix(in srgb, var(--il-3, #fbdde8) 25%, #fff); }
   .ops-root.panel-ops.panel-tx .tw tbody td { min-width: 0; padding: 0; border: 0; background: none; }
   .ops-root.panel-ops.panel-tx .tw tbody td::before { display: none; }
