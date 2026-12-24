@@ -358,6 +358,18 @@ export default function KatalogPage() {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<string | null>(null);
   const [sort, setSort] = useState<"newest" | "az" | "popular">("newest");
+  /** Peringkat terlaris per kartu ("Kategori::Nama" -> urutan), dimuat saat "Terpopuler" pertama kali dipilih. */
+  const [peringkat, setPeringkat] = useState<Map<string, number> | null>(null);
+  useEffect(() => {
+    if (sort !== "popular" || peringkat) return;
+    fetch("/api/products/popular")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { urutan: string[] }) => setPeringkat(new Map(d.urutan.map((k, i) => [k, i]))))
+      .catch((e) => {
+        console.error("[katalog] gagal memuat produk terpopuler:", e);
+        setSort("newest");
+      });
+  }, [sort, peringkat]);
   const [showFilters, setShowFilters] = useState(false);
   const [visibleCount, setVisibleCount] = useState(12);
   const [searchQuery, setSearchQuery] = useState("");
@@ -543,9 +555,13 @@ export default function KatalogPage() {
     if (sort === "az") {
       result.sort((a, b) => a.name.localeCompare(b.name));
     }
+    if (sort === "popular" && peringkat) {
+      const urutan = (p: Product) => peringkat.get(`${p.category}::${p.name}`) ?? peringkat.size;
+      result.sort((a, b) => urutan(a) - urutan(b));
+    }
 
     return result;
-  }, [catalogItems, category, selectedKain, selectedColor, selectedSeries, sort, searchQuery, drawerFilters, ukuranTersedia]);
+  }, [catalogItems, category, selectedKain, selectedColor, selectedSeries, sort, peringkat, searchQuery, drawerFilters, ukuranTersedia]);
 
   const visible = filtered.slice(0, visibleCount);
   const hasMore = visibleCount < filtered.length;
