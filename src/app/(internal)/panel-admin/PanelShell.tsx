@@ -31,7 +31,7 @@ const AVATAR =
 
 /** Akun Surya: foto profil dan tema "Aegean" sendiri. */
 const SURYA_ID = "5d1e89d1-c423-4550-a41f-9f89eb3ff0b7";
-const AVATAR_SURYA = "/images/panel/avatar-surya.svg";
+const AVATAR_SURYA = "/images/panel/avatar-surya.svg?v=2";
 
 type PanelTheme = "berry" | "sunflower" | "tropical" | "aegean";
 const THEME_KEY = "samaqu:panel-theme";

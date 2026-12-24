@@ -1888,17 +1888,16 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .aegean .themeCheck { color: #d21624; }
 .aegean .collapseBtn:hover { background: #1664b0; border-color: #1664b0; color: #fff; }
 
-/* Banner Beranda: biru rata dengan bidang merah di tepi kanan. */
+/* Banner Beranda: biru rata + ilustrasi pesisir (langitnya sewarna banner, jadi menyatu tanpa tepi). */
 .aegean .hero {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: 14px;
-  min-height: 200px;
-  padding: 28px 96px 28px 32px;
-  background: #1664b0;
-  box-shadow: inset -64px 0 0 #d21624;
+  min-height: 220px;
+  padding: 28px 32px;
+  background: #1664b0 url("/images/panel/hero-aegean.svg") right bottom / auto 100% no-repeat;
 }
 .aegean .heroArt { display: none; }
 .aegean .heroText { padding: 0; }
@@ -1991,7 +1990,12 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .aegean :global(.ops-root.panel-tx .cp),
 .aegean :global(.ops-root.panel-tx .sh a) { color: #1664b0; }
 
+/* Layar tanggung: ilustrasi dikecilkan supaya perahu tidak tertutup kotak kutipan. */
+@media (max-width: 1200px) {
+  .aegean .hero { background-size: auto 70%; }
+}
 @media (max-width: 900px) {
-  .aegean .hero { min-height: 0; padding: 22px 40px 22px 22px; box-shadow: inset -18px 0 0 #d21624; }
+  /* HP: teks di atas, ilustrasi di bawahnya. */
+  .aegean .hero { min-height: 0; padding: 22px 22px 150px; background-size: auto 140px; }
   .aegean .quote { max-width: 100%; }
 }
