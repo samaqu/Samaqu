@@ -12,6 +12,7 @@
  */
 
 .ops-root.panel-ops {
+  background: transparent;
   --color-blue-50: #fdf3f7;
   --color-blue-100: #fbe7ef;
   --color-blue-200: #f7d3e4;

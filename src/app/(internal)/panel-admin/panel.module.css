@@ -917,6 +917,17 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 /* Palet: Hijau Daun #2F5D3A (sidebar, tab aktif, tautan), Kuning Kelopak #FFC531 (menu aktif, tombol utama),
    Langit Pagi #FFE7AE (banner), Krem #FFFBEA (latar), Cokelat Biji #2B1F0E (teks). Warna rata, tanpa gradasi (24 Des 2026). */
 .sunflower {
+  /* Banner bergambar di menu (`.tp`): langitnya sama dengan Beranda. */
+  --banner: #ffe7ae;
+  --banner-surya: #ff9d3b;
+  --banner-awan: #fff8e3;
+  --banner-tanah: #7fb069;
+  --banner-sedang: #6f9a5c;
+  --banner-teduh: #f6dfae;
+  --banner-skema: light;
+  --banner-teks: #2b1f0e;
+  --banner-redup: #523c18;
+  --banner-alat: #fff;
   --pink: #2f5d3a;
   --pink-d: #24492d;
   --plum: #2b1f0e;
@@ -1242,6 +1253,17 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 /* Palet: Deep Lagoon #14708A (sidebar, tab aktif), Koral pekat #CF3F2B (tombol utama, tulisan putih), Aqua #C3EBF3 (banner, menu aktif),
    Seashell Cream #FFF8F0 (latar), Deep Ocean #123F4F (teks). Warna rata, tanpa gradasi (24 Des 2026). Semua rule di-scope `.tropical` supaya tema lain tidak berubah. */
 .tropical {
+  /* Banner bergambar di menu (`.tp`): langitnya sama dengan Beranda. */
+  --banner: #c3ebf3;
+  --banner-surya: #ffc24b;
+  --banner-awan: #fff;
+  --banner-tanah: #31b0c6;
+  --banner-sedang: #4bb3c4;
+  --banner-teduh: #f3d9b1;
+  --banner-skema: light;
+  --banner-teks: #123f4f;
+  --banner-redup: #1d4a5a;
+  --banner-alat: #fff;
   --il-1: #14708a;
   --il-2: #ff7f6b;
   --il-3: #c3ebf3;
@@ -1771,6 +1793,9 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
    tema lain tidak berubah. */
 .themeSwatchAegean { background: #d21624; box-shadow: inset 9px 0 0 #1664b0; }
 .aegean {
+  --banner: #1664b0;
+  --banner-sedang: #4f8fca;
+  --banner-teduh: #efe8de;
   --il-1: #1664b0;
   --il-2: #d21624;
   --il-3: #cfe0f0;

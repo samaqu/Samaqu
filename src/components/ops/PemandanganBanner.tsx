@@ -1,0 +1,112 @@
+/**
+ * Pemandangan flat di banner menu panel, segaya dengan gambar Beranda tapi beda isi tiap menu.
+ * Hiasan (`aria-hidden`); warnanya ikut tema lewat kelas di `tema-panel.css`. Ukuran kanvas = gambar Beranda.
+ */
+function Awan({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return <path className="w-awan" transform={`translate(${x} ${y}) scale(${s})`} d="M8 36h64a8 8 0 0 0 0-16h-7a15 15 0 0 0-28-6 11 11 0 0 0-20 6H8a8 8 0 0 0 0 16z" />;
+}
+
+function Cemara({ x, y, t }: { x: number; y: number; t: number }) {
+  return <path className="w-gelap" d={`M${x} ${y}c${-t / 4.5} ${-t / 4} ${-t / 4.5} ${-t * 0.6} 0 ${-t}c${t / 4.5} ${t * 0.4} ${t / 4.5} ${t * 0.75} 0 ${t}z`} />;
+}
+
+/** Gedung dengan sisi teduh dan jendela berjajar. */
+function Gedung({ x, y, l, warna = "w-putih", jendela = "w-sedang" }: { x: number; y: number; l: number; warna?: string; jendela?: string }) {
+  const baris = Math.floor((214 - y) / 24);
+  return (
+    <>
+      <rect className={warna} x={x} y={y} width={l} height={240 - y} />
+      <rect className="w-teduh" x={x + l - 8} y={y} width="8" height={240 - y} />
+      {Array.from({ length: baris }, (_, i) => (
+        <g key={i} className={jendela}>
+          <rect x={x + 7} y={y + 13 + i * 24} width="8" height="12" rx="1" />
+          <rect x={x + 21} y={y + 13 + i * 24} width="8" height="12" rx="1" />
+        </g>
+      ))}
+    </>
+  );
+}
+
+/** AI Performance: kota chat. Ponsel sebagai menara, balon chat sebagai awan, gedung sebagai grafik penjualan. */
+function KotaChat() {
+  return (
+    <>
+      <circle className="w-surya" cx="436" cy="92" r="44" />
+      <Awan x={596} y={2} s={0.8} />
+      <path className="w-tanah" d="M96 240c44-30 104-42 176-42h448v42z" />
+      <path className="w-garis" d="M190 226h36M250 214h22M300 230h42" />
+      {/* balon chat */}
+      <path className="w-putih" d="M286 34h84a12 12 0 0 1 12 12v24a12 12 0 0 1-12 12h-58l-16 14V82h-10a12 12 0 0 1-12-12V46a12 12 0 0 1 12-12z" />
+      <g className="w-sedang"><circle cx="308" cy="58" r="5" /><circle cx="328" cy="58" r="5" /><circle cx="348" cy="58" r="5" /></g>
+      {/* pesawat kertas */}
+      <path className="w-jejak" d="M160 150c22 14 44 6 54-14" />
+      <path className="w-putih" d="m216 130 52-26-22 46-10-12z" /><path className="w-teduh" d="m268 104-32 34 1 16 9-7z" />
+      {/* gedung grafik */}
+      <Gedung x={566} y={158} l={42} />
+      <Gedung x={614} y={118} l={42} warna="w-aksen" jendela="w-putih" />
+      <Gedung x={662} y={74} l={58} />
+      <rect className="w-sedang" x="656" y="68" width="64" height="7" />
+      <Cemara x={452} y={208} t={50} /><Cemara x={436} y={210} t={34} />
+      {/* ponsel */}
+      <rect className="w-gelap" x="468" y="40" width="92" height="178" rx="16" />
+      <rect className="w-putih" x="475" y="48" width="78" height="162" rx="10" />
+      <path className="w-sedang" d="M485 48h58a10 10 0 0 1 10 10v16h-78V58a10 10 0 0 1 10-10z" />
+      <circle className="w-putih" cx="488" cy="61" r="6" /><rect className="w-putih" x="499" y="58" width="32" height="6" rx="3" />
+      <rect className="w-teduh" x="482" y="84" width="46" height="18" rx="7" />
+      <rect className="w-aksen" x="502" y="108" width="44" height="18" rx="7" />
+      <rect className="w-teduh" x="482" y="132" width="50" height="38" rx="7" />
+      <path className="w-sedang" d="M501 137h12l9 6-4 8-3-2v17h-16v-17l-3 2-4-8z" />
+      <rect className="w-aksen" x="502" y="176" width="44" height="18" rx="7" /><path className="w-centang" d="m517 185 5 5 9-9" />
+      {/* paket */}
+      <rect className="w-putih" x="374" y="194" width="46" height="34" /><rect className="w-teduh" x="412" y="194" width="8" height="34" /><path className="w-aksen" d="M391 194h10v15l-5-4-5 4z" />
+      <rect className="w-aksen" x="384" y="172" width="28" height="22" /><rect className="w-putih" x="395" y="172" width="6" height="22" />
+    </>
+  );
+}
+
+/** Pelanggan: jalan pertokoan. Toko Samaqu, rumah pelanggan dengan penanda lokasi, dan mobil pengantar. */
+function JalanToko() {
+  const pin = (x: number, y: number) => (
+    <g transform={`translate(${x} ${y})`}><path className="w-aksen" d="M0 0c-10-13-15-19-15-27a15 15 0 0 1 30 0c0 8-5 14-15 27z" /><circle className="w-putih" cx="0" cy="-27" r="6" /></g>
+  );
+  return (
+    <>
+      <circle className="w-surya" cx="322" cy="84" r="40" />
+      <Awan x={336} y={84} s={0.75} /><Awan x={196} y={34} s={0.85} /><Awan x={630} y={0} s={0.7} />
+      <path className="w-burung" d="M402 38q6-7 11 0q5-7 11 0M434 24q5-6 9 0q4-6 9 0" />
+      <path className="w-tanah" d="M80 240c44-24 104-34 176-34h464v34z" />
+      <path className="w-garis" d="M176 230h34M330 230h34M400 230h34" />
+      {/* rumah kiri */}
+      <rect className="w-putih" x="372" y="154" width="70" height="66" /><rect className="w-teduh" x="433" y="154" width="9" height="66" />
+      <path className="w-sedang" d="m362 156 45-36 45 36z" /><path className="w-aksen" d="M382 220v-28a9 9 0 0 1 18 0v28z" /><rect className="w-sedang" x="410" y="174" width="14" height="14" rx="1" />
+      {pin(407, 116)}
+      <Cemara x={356} y={220} t={52} /><Cemara x={342} y={221} t={34} />
+      {/* rumah kanan */}
+      <rect className="w-putih" x="662" y="128" width="58" height="92" /><path className="w-sedang" d="m650 130 44-36 26 21v15z" />
+      <path className="w-sedang" d="M676 166v-14a7 7 0 0 1 14 0v14zM698 166v-14a7 7 0 0 1 14 0v14z" /><path className="w-aksen" d="M686 220v-30a9 9 0 0 1 18 0v30z" />
+      {pin(692, 88)}
+      {/* toko */}
+      <rect className="w-putih" x="474" y="92" width="172" height="130" /><rect className="w-teduh" x="634" y="92" width="12" height="130" />
+      <rect className="w-gelap" x="466" y="68" width="188" height="30" rx="4" /><text className="w-nama" x="560" y="89" textAnchor="middle">SAMAQU</text>
+      {Array.from({ length: 8 }, (_, i) => (
+        <path key={i} className={i % 2 ? "w-putih" : "w-aksen"} d={`M${468 + i * 23} 98h23v22a11.5 11.5 0 0 1-23 0z`} />
+      ))}
+      <path className="w-bayang" d="M474 136h160v5H474z" />
+      <rect className="w-sedang" x="486" y="146" width="78" height="60" rx="2" /><rect className="w-teduh" x="480" y="206" width="90" height="7" />
+      <path className="w-putih" d="M518 153h14l13 9-5 11-5-3v33h-20v-33l-5 3-5-11z" /><path className="w-lipat" d="M525 155v18" />
+      <path className="w-gelap" d="M586 222v-58a18 18 0 0 1 36 0v58z" /><path className="w-sedang" d="M592 192v-28a12 12 0 0 1 24 0v28z" /><circle className="w-putih" cx="616" cy="202" r="2.4" />
+      {/* mobil pengantar */}
+      <path className="w-putih" d="M214 164h66v52h-66z" /><path className="w-aksen" d="M214 184h66v10h-66z" />
+      <path className="w-sedang" d="M280 178h24l16 18v20h-40z" /><path className="w-putih" d="M287 184h14l10 12h-24z" />
+      <circle className="w-gelap" cx="236" cy="217" r="10" /><circle className="w-gelap" cx="300" cy="217" r="10" /><circle className="w-putih" cx="236" cy="217" r="4" /><circle className="w-putih" cx="300" cy="217" r="4" />
+    </>
+  );
+}
+
+export default function PemandanganBanner({ jenis }: { jenis: "chat" | "toko" }) {
+  return (
+    <svg className="tp-pandang" viewBox="0 0 720 240" aria-hidden="true" focusable="false">
+      {jenis === "chat" ? <KotaChat /> : <JalanToko />}
+    </svg>
+  );
+}

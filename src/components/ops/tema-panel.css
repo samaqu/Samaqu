@@ -1,0 +1,43 @@
+/* Warna bersama untuk halaman yang dititipkan ke panel admin: ikut tema aktif (`panel.module.css`).
+ * Di luar panel (dashboard ops, /admin) memakai cadangan abu tua. Warna rata, tanpa gradasi. */
+.tp {
+  --ra: var(--il-1, #0f172a);
+  --ra2: color-mix(in srgb, var(--ra) 84%, #000);
+  --rk: var(--il-2, #94a3b8);
+  --rs: color-mix(in srgb, var(--il-3, #dbe3ec) 50%, #fff);
+  --rs2: color-mix(in srgb, var(--il-3, #dbe3ec) 22%, #fff);
+  --rt: color-mix(in srgb, var(--il-3, #dbe3ec) 80%, #fff);
+  --rc: var(--cta, #0f172a);
+  --rcf: var(--cta-fg, #fff);
+  --ri: var(--plum, #0f172a);
+  --rm: color-mix(in srgb, var(--mut, #64748b) 82%, var(--ri));
+  --rl: var(--line, #e2e8f0);
+  --kartu: #fff;
+  /* Banner bergambar: langitnya sama dengan Beranda panel, isinya `PemandanganBanner.tsx`. */
+  --bb: var(--banner, var(--ra));
+  --bt: var(--banner-teks, #fff);
+  --bm: var(--banner-redup, color-mix(in srgb, var(--il-3, #dbe3ec) 60%, #fff));
+  --ba: var(--banner-alat, var(--ra2));
+  color: var(--ri);
+}
+.dark .tp { --ra: #3b4a63; --ra2: #2b364a; --rs: #232a3a; --rs2: #1f2533; --rt: #35405a; --ri: #f1f5f9; --rm: #a3aec0; --rl: #2b3345; --kartu: #1a1d28; --rc: #f1f5f9; --rcf: #0f172a; }
+.tp :is(button, a, input, select):focus-visible { outline: 3px solid var(--rk); outline-offset: 2px; }
+
+.tp-banner { position: relative; isolation: isolate; overflow: hidden; background: var(--bb); color: var(--bt); }
+.tp-pandang { position: absolute; right: 0; bottom: 0; z-index: -1; width: auto; max-width: none; }
+.tp-pandang .w-putih { fill: #fff; }
+.tp-pandang .w-aksen { fill: var(--rk); }
+.tp-pandang .w-surya { fill: var(--banner-surya, var(--rk)); }
+.tp-pandang .w-sedang { fill: var(--banner-sedang, color-mix(in srgb, var(--ra) 60%, #fff)); }
+.tp-pandang .w-awan { fill: var(--banner-awan, color-mix(in srgb, var(--ra) 70%, #fff)); }
+.tp-pandang .w-teduh { fill: var(--banner-teduh, color-mix(in srgb, var(--il-3, #dbe3ec) 85%, #fff)); }
+.tp-pandang .w-tanah { fill: var(--banner-tanah, var(--ra2)); }
+.tp-pandang .w-gelap { fill: color-mix(in srgb, var(--ra) 58%, #0b1220); }
+.tp-pandang .w-bayang { fill: color-mix(in srgb, var(--ra) 18%, #fff); }
+.tp-pandang :is(.w-garis, .w-jejak, .w-burung, .w-centang, .w-lipat) { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tp-pandang .w-garis { stroke: var(--banner-awan, color-mix(in srgb, var(--ra) 70%, #fff)); }
+.tp-pandang .w-jejak { stroke: var(--bm); stroke-dasharray: 1 7; }
+.tp-pandang .w-burung { stroke: var(--bm); }
+.tp-pandang .w-centang { stroke: #fff; stroke-width: 3; }
+.tp-pandang .w-lipat { stroke: var(--banner-sedang, color-mix(in srgb, var(--ra) 60%, #fff)); }
+.tp-pandang .w-nama { fill: #fff; font: 800 17px Inter, system-ui, sans-serif; letter-spacing: 3px; }

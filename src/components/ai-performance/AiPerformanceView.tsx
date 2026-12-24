@@ -1,13 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, MessageSquare, RefreshCw, Sparkles, Users, Wallet, XCircle } from "lucide-react";
+import { CheckCircle, Loader2, MessageSquare, RefreshCw, Sparkles, Users } from "lucide-react";
 import { opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { isAdminHours } from "@/lib/admin-hours";
 import FollowupAgentCard from "@/components/ai-performance/FollowupAgentCard";
+import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import RestockCard from "@/components/ai-performance/RestockCard";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
+import CountUp from "@/components/admin/CountUp";
 import PromoFchSection, { type PromoFchData } from "@/components/ops/laporan/PromoFchSection";
+import "@/components/ops/tema-panel.css";
+import "./ai-performance.css";
 
 type Stats = {
   conversations: number;
@@ -71,21 +75,18 @@ function ChatRamaiChart({
   /** "bulan ini" untuk bulan berjalan, selain itu nama bulan (mis. "Oktober 2026"). */
   periode: string;
 }) {
-  const card = "rounded-2xl border bg-white p-4 shadow-sm sm:p-5";
-  const head = (
-    <div>
-      <h3 className="text-base font-black" style={{ color: "#2a1a22" }}>Waktu Pelanggan Paling Ramai Menghubungi</h3>
-      <p className="mt-0.5 text-xs" style={{ color: "#8a7d83" }}>
-        Menampilkan waktu dan hari dengan aktivitas WhatsApp tertinggi selama {periode}.
-      </p>
-    </div>
+  const judul = (
+    <>
+      <h2>Kapan customer paling ramai chat</h2>
+      <p>Pesan WhatsApp yang masuk selama {periode}, waktu WIB.</p>
+    </>
   );
   if (!data || data.total === 0) {
     return (
-      <div className={card} style={{ borderColor: "#e3ebf1" }}>
-        {head}
-        <p className="mt-3 py-4 text-sm" style={{ color: "#8a7d83" }}>Belum ada chat pada periode ini.</p>
-      </div>
+      <section className="aip-blok">
+        {judul}
+        <p>Belum ada chat pada periode ini.</p>
+      </section>
     );
   }
 
@@ -95,130 +96,67 @@ function ChatRamaiChart({
   const peakDay = data.perHari.indexOf(maxHari);
 
   return (
-    <div className={card} style={{ borderColor: "#e3ebf1" }}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        {head}
-        <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ background: "#e8f3fb", color: "#2f6f9e" }}>
-          {number(data.total)} pesan {periode}
-        </span>
-      </div>
-
-      <ul className="mt-3 space-y-0.5 text-sm" style={{ color: "#2a1a22" }}>
-        <li>
-          <b>Jam tersibuk: {jam(peakHour)}–{jam((peakHour + 1) % 24)}</b>
-          <span style={{ color: "#6B6A64" }}> ({number(maxJam)} pesan selama {periode})</span>
-        </li>
-        <li>
-          <b>Hari tersibuk: {HARI[peakDay]}</b>
-          <span style={{ color: "#6B6A64" }}> ({number(maxHari)} pesan selama {periode})</span>
-        </li>
-      </ul>
-
-      <p className="mt-4 text-[10px] font-bold uppercase tracking-wider" style={{ color: "#7c93a6" }}>
-        Jumlah pesan berdasarkan jam
-      </p>
-      <div className="mt-2 flex h-28 items-end gap-[3px]" role="img" aria-label="Grafik jumlah pesan berdasarkan jam">
-        {data.perJam.map((count, hour) => (
-          <div key={hour} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${jam(hour)}: ${number(count)} pesan`}>
-            <div
-              className="w-full rounded-t"
-              style={{
-                height: `${count > 0 ? Math.max(4, Math.round((count / maxJam) * 100)) : 0}%`,
-                background: hour === peakHour ? "#2f6f9e" : "#b9d3e6",
-              }}
-            />
+    <section className="aip-blok">
+      <h2>
+        Paling ramai hari {HARI[peakDay]}, jam {jam(peakHour)} sampai {jam((peakHour + 1) % 24)}
+      </h2>
+      <p>Dari {number(data.total)} pesan WhatsApp yang masuk selama {periode}, waktu WIB.</p>
+      <div className="aip-ramai">
+        <div>
+          <h3>Jumlah pesan per jam</h3>
+          <div className="aip-jam" role="img" aria-label={`Grafik jumlah pesan per jam, tertinggi jam ${jam(peakHour)} dengan ${number(maxJam)} pesan`}>
+            {data.perJam.map((count, hour) => (
+              <div key={hour} className={hour === peakHour ? "puncak" : undefined} title={`${jam(hour)}: ${number(count)} pesan`}>
+                <i style={{ height: `${count > 0 ? Math.max(3, Math.round((count / maxJam) * 100)) : 0}%` }} />
+              </div>
+            ))}
           </div>
-        ))}
+          <div className="aip-sumbu" aria-hidden="true">
+            {data.perJam.map((_, hour) => (
+              <span key={hour}>{hour % 3 === 0 ? String(hour).padStart(2, "0") : ""}</span>
+            ))}
+          </div>
+        </div>
+        <div>
+          <h3>Jumlah pesan per hari</h3>
+          <ul className="aip-hari">
+            {URUTAN_HARI.map((day) => (
+              <li key={day} className={day === peakDay ? "puncak" : undefined}>
+                <span>{HARI[day]}</span>
+                <div>
+                  <i style={{ width: `${Math.round((data.perHari[day] / maxHari) * 100)}%` }} />
+                </div>
+                <b>{number(data.perHari[day])}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
-      <div className="mt-1.5 flex gap-[3px]">
-        {data.perJam.map((_, hour) => (
-          <span key={hour} className="min-w-0 flex-1 text-center text-[9px] tabular-nums" style={{ color: "#9aacb8" }}>
-            {hour % 3 === 0 ? String(hour).padStart(2, "0") : ""}
-          </span>
-        ))}
-      </div>
-
-      <p className="mt-4 text-[10px] font-bold uppercase tracking-wider" style={{ color: "#7c93a6" }}>
-        Jumlah pesan berdasarkan hari
-      </p>
-      <div className="mt-2 grid grid-cols-7 gap-1.5">
-        {URUTAN_HARI.map((day) => {
-          const isPeak = day === peakDay;
-          return (
-            <div
-              key={day}
-              className="rounded-lg px-1 py-1.5 text-center"
-              style={{ background: isPeak ? "#e8f3fb" : "#f5f8fa", border: `1px solid ${isPeak ? "#b9d3e6" : "#edf1f4"}` }}
-            >
-              <p className="text-[10px] font-bold" style={{ color: isPeak ? "#2f6f9e" : "#7c93a6" }}>{HARI[day].slice(0, 3)}</p>
-              <p className="text-xs font-black tabular-nums" style={{ color: "#2a1a22" }}>{number(data.perHari[day])}</p>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    </section>
   );
 }
 
-function Delta({ value }: { value: number | null }) {
-  if (value === null) return <span style={{ color: "#9aacb8" }}>—</span>;
-  if (value === 0) return <span style={{ color: "#8a7d83" }}>0%</span>;
-  return (
-    <span style={{ color: value > 0 ? "#1f8a58" : "#b24a4a" }}>
-      {value > 0 ? "+" : ""}{value}% <span style={{ opacity: 0.7 }}>dari periode lalu</span>
-    </span>
-  );
+/** Naik/turun dibanding bulan sebelumnya; null = tidak ada pembanding. */
+function Delta({ value, polos = false }: { value: number | null; polos?: boolean }) {
+  if (value === null) return null;
+  const teks = value === 0 ? "Sama dengan bulan lalu" : `${value > 0 ? "Naik" : "Turun"} ${percent(Math.abs(value))} dari bulan lalu`;
+  return <span className={polos || value === 0 ? undefined : value > 0 ? "naik" : "turun"}>{teks}</span>;
 }
 
-function KpiCard({
-  label,
-  value,
-  hint,
-  secondary,
-  delta,
-  tone = "#2f6f9e",
-  icon,
-  chips,
-}: {
-  label: string;
-  value: string;
-  hint?: React.ReactNode;
-  secondary?: string;
-  delta?: number | null;
-  tone?: string;
-  icon: React.ReactNode;
-  /** Penanda aturan hitung (pil kecil berikon) di bawah angka. */
-  chips?: { label: string; icon: React.ReactNode; color: string }[];
-}) {
-  const hasDelta = delta !== undefined && delta !== null;
+function KpiCard({ label, value, icon, porsi, children }: { label: string; value: number; icon: React.ReactNode; porsi?: number; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border bg-white p-4 shadow-sm" style={{ borderColor: "#e3ebf1" }}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#7c93a6" }}>{label}</p>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `${tone}14`, color: tone }}>{icon}</span>
+    <div className="aip-kartu">
+      <div className="baris">
+        <span className="nama">{label}</span>
+        <span className="ikon">{icon}</span>
       </div>
-      <p className="mt-2 text-2xl font-black tabular-nums" style={{ color: "#2a1a22" }}>{value}</p>
-      {secondary ? (
-        <p className="mt-0.5 text-sm font-black tabular-nums" style={{ color: tone }}>{secondary}</p>
-      ) : null}
-      <p className="mt-1 text-[11px] font-semibold" style={{ color: "#8a7d83" }}>
-        {hasDelta ? <Delta value={delta as number} /> : hint}
-      </p>
-      {hasDelta && hint ? <p className="mt-0.5 text-[10px]" style={{ color: "#9aacb8" }}>{hint}</p> : null}
-      {chips && chips.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {chips.map((chip) => (
-            <span
-              key={chip.label}
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold leading-none"
-              style={{ background: `${chip.color}14`, color: chip.color }}
-            >
-              {chip.icon}
-              {chip.label}
-            </span>
-          ))}
+      <strong className="angka"><CountUp value={value} format={number} duration={1000} /></strong>
+      {porsi !== undefined ? (
+        <div className="aip-porsi">
+          <i style={{ width: `${Math.min(100, Math.max(0, porsi))}%` }} />
         </div>
       ) : null}
+      <p className="ket">{children}</p>
     </div>
   );
 }
@@ -254,31 +192,16 @@ function BotStatusBadge() {
 
   if (adminNow === null) return null;
   const badge = off
-    ? {
-        label: "Bot dimatikan",
-        background: "rgba(248,113,113,.16)",
-        color: "#fca5a5",
-        hint: "Mode bot dimatikan (kill switch): bot tidak membalas customer sama sekali.",
-      }
+    ? { label: "Bot dimatikan", titik: "#ff8a7a", hint: "Mode bot dimatikan (kill switch): bot tidak membalas customer sama sekali." }
     : adminNow
       ? {
-          label: "Jam admin, bot standby",
-          background: "rgba(147,197,253,.16)",
-          color: "#9cc7ee",
+          label: "Jam admin, bot siaga",
+          titik: "#ffd166",
           hint: "Senin-Sabtu 07.30-16.40 WIB admin yang membalas. Bot tetap hidup dan mencatat pesan, tapi tidak membalas.",
         }
-      : {
-          label: "Agent Sedang Bekerja",
-          background: "rgba(83,224,145,.14)",
-          color: "#82e6a8",
-          hint: "Di luar jam admin: bot yang membalas customer.",
-        };
+      : { label: "Bot sedang membalas", titik: "#5fe0a0", hint: "Di luar jam admin: bot yang membalas customer." };
   return (
-    <span
-      className="rounded-full px-3 py-1 text-[11px] font-bold"
-      style={{ background: badge.background, color: badge.color }}
-      title={badge.hint}
-    >
+    <span className="aip-bot" style={{ "--titik": badge.titik } as React.CSSProperties} title={badge.hint}>
       {badge.label}
     </span>
   );
@@ -312,145 +235,83 @@ export default function AiPerformanceView() {
   const periode = month === wibMonth() ? "bulan ini" : data?.period.label || month;
 
   return (
-    <section className="flex min-h-0 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "#7c93a6" }}>SAMAQU Intelligence Overview</p>
-          <h1 className="mt-1 text-2xl font-black" style={{ color: "#2a1a22" }}>AI Performance Center</h1>
-          <p className="mt-1 text-sm" style={{ color: "#6B6A64" }}>
-            Percakapan, closing, dan nilai transaksi yang ditangani AI.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="month"
-            value={month}
-            onChange={(event) => setMonth(event.target.value || wibMonth())}
-            aria-label="Pilih periode"
-            className="h-10 rounded-xl border bg-white px-3 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
-            style={{ borderColor: "#d5e3ee", color: "#2a1a22" }}
-          />
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={loading}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border bg-white px-3 text-xs font-bold disabled:opacity-50"
-            style={{ borderColor: "#d5e3ee", color: "#2f6f9e" }}
-          >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Muat ulang
-          </button>
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-3xl p-5 shadow-sm sm:p-6" style={{ background: "linear-gradient(120deg,#1f3a4d 0%,#2d5368 60%,#3b687d 100%)", color: "#fff" }}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/12"><Sparkles size={20} /></span>
+    <section className="tp aip">
+      <header className="tp-banner aip-hero">
+        <PemandanganBanner jenis="chat" />
+        <div className="aip-atas">
+          <div className="aip-judul">
+            <span><Sparkles size={22} aria-hidden="true" /></span>
             <div>
-              <p className="text-sm font-black">AI Performance</p>
-              <p className="text-xs text-white/60">SAMAQU Intelligence Overview</p>
+              <h1>AI Performance</h1>
+              <p>Hasil kerja bot WhatsApp, {data?.period.label || month}</p>
             </div>
           </div>
-          <BotStatusBadge />
+          <div className="aip-alat">
+            <BotStatusBadge />
+            <input type="month" value={month} onChange={(event) => setMonth(event.target.value || wibMonth())} aria-label="Pilih bulan" />
+            <button type="button" onClick={() => void load()} disabled={loading} aria-label="Muat ulang" title="Muat ulang">
+              <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
+            </button>
+          </div>
         </div>
-        <h2 className="mt-5 text-2xl font-black sm:text-3xl">Performa AI Agent</h2>
-        <p className="mt-1 text-xs text-white/60">Periode: {data?.period.label || month}</p>
-      </div>
+        {stats ? (
+          <div className="aip-hasil">
+            <div>
+              <small>Penjualan yang diselesaikan bot</small>
+              <strong><CountUp value={stats.nominal} format={money} duration={1200} /></strong>
+              <p>
+                {stats.closing > 0 ? `${number(stats.closing)} closing, rata-rata ${money(stats.nominal / stats.closing)}. ` : `Belum ada closing ${periode}. `}
+                <Delta value={stats.growth.nominal} polos />
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </header>
 
-      {error ? (
-        <div className="rounded-xl border px-4 py-3 text-sm" style={{ background: "#FCE8E8", borderColor: "#F3CFCB", color: "#9B2C2C" }}>{error}</div>
-      ) : null}
+      {error ? <p className="aip-galat" role="alert">{error}</p> : null}
 
-      <div className="flex gap-2">
+      <div className="aip-tab" role="group" aria-label="Tampilan">
         {([["ringkasan", "Ringkasan"], ["followup", "Follow-up Agent"]] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className="h-10 rounded-full border-2 px-5 text-sm font-bold transition"
-            style={tab === key ? { background: "#25506b", borderColor: "#25506b", color: "#fff" } : { background: "#fff", borderColor: "#9db8cb", color: "#25506b" }}
-          >
-            {label}
-          </button>
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
 
       {tab === "followup" ? (
         <FollowupAgentCard />
       ) : loading && !stats ? (
-        <div className="flex min-h-[260px] items-center justify-center gap-2 rounded-2xl border bg-white text-sm" style={{ borderColor: "#e3ebf1", color: "#6B6A64" }}>
-          <Loader2 className="animate-spin" size={18} /> Memuat performa AI…
-        </div>
+        <div className="aip-muat"><Loader2 className="animate-spin" size={18} /> Memuat performa AI…</div>
       ) : stats ? (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-            <KpiCard
-              label="Chat ditangani AI"
-              value={number(stats.aiHandled)}
-              secondary={percent(stats.aiShare)}
-              hint={
-                <>
-                  dari {number(stats.conversations)} percakapan
-                  <br />
-                  {number(stats.messages)} pesan WhatsApp
-                </>
-              }
-              icon={<MessageSquare size={16} />}
-            />
-            <KpiCard
-              label="Leads dicatat AI"
-              value={number(stats.leadsFromChat)}
-              secondary={percent(stats.leadsFromChatShare)}
-              hint={`Dari ${number(stats.leads)} lead baru`}
-              icon={<Users size={16} />}
-              tone="#1f8a58"
-            />
-            <KpiCard
-              label="Berhasil closing"
-              value={number(stats.closing)}
-              delta={stats.growth.closing}
-              hint={
-                `Lead ber-PIC Agent yang sudah closing ${periode}`
-              }
-              icon={<Check size={16} />}
-              tone="#8a5a12"
-              chips={[{ label: "Batal tidak dihitung", icon: <XCircle size={11} />, color: "#b24a4a" }]}
-            />
-            <KpiCard
-              label="Nominal closing"
-              value={money(stats.nominal)}
-              delta={stats.growth.nominal}
-              hint={
-                stats.closing > 0
-                  ? `Rata-rata ${money(stats.nominal / stats.closing)} per closing`
-                  : `Belum ada closing ${periode}`
-              }
-              icon={<Wallet size={16} />}
-              tone="#7a4a8a"
-              chips={[
-                { label: "Hanya harga produk", icon: <Check size={11} />, color: "#1f8a58" },
-                { label: "Ongkir tidak dihitung", icon: <XCircle size={11} />, color: "#7a4a8a" },
-              ]}
-            />
+          <div className="aip-kpi">
+            <KpiCard label="Ditangani bot" value={stats.aiHandled} icon={<MessageSquare size={18} />} porsi={stats.aiShare}>
+              {percent(stats.aiShare)} dari {number(stats.conversations)} customer, tanpa bantuan admin
+            </KpiCard>
+            <KpiCard label="Lead dicatat bot" value={stats.leadsFromChat} icon={<Users size={18} />} porsi={stats.leadsFromChatShare}>
+              {percent(stats.leadsFromChatShare)} dari {number(stats.leads)} lead baru
+            </KpiCard>
+            <KpiCard label="Berhasil closing" value={stats.closing} icon={<CheckCircle size={18} />}>
+              <Delta value={stats.growth.closing} />
+              {stats.growth.closing !== null ? <br /> : null}Pesanan batal tidak dihitung
+            </KpiCard>
+            <RestockCard />
           </div>
-
-          <RestockCard />
 
           <ChatRamaiChart data={stats.chatRamai} periode={periode} />
 
-          <ProdukTerjualAi data={stats.produkTerjual} periode={periode} />
+          <div className="aip-laporan">
+            <ProdukTerjualAi data={stats.produkTerjual} periode={periode} />
+            {stats.promoCover ? <PromoFchSection month={month} data={stats.promoCover} modeAi /> : null}
+          </div>
 
-          {stats.promoCover ? <PromoFchSection month={month} data={stats.promoCover} modeAi /> : null}
-
-          <p className="text-[11px] leading-relaxed" style={{ color: "#8a7d83" }}>
-            Closing = lead ber-PIC <b>Agent</b> yang sudah closing (termasuk yang diselesaikan manual karena chatnya belum
-            dikembalikan ke bot), sama dengan baris Agent di Laporan Leads. Nominal = <b>harga produk saja</b>, tanpa ongkir.{" "}
-            Chat ditangani AI = percakapan unik periode ini dikurangi yang perlu bantuan admin
-            (handover ke Pertanyaan AI atau sudah dibalas admin). Leads dicatat AI = lead periode
-            ini yang nomornya ada di percakapan WhatsApp periode ini. Pesan grup dan draft/order
-            batal tidak dihitung. 1 percakapan = 1 nomor customer unik; jumlah pesan WhatsApp
-            bukan jumlah lead.
-          </p>
+          <details className="aip-catatan">
+            <summary>Cara angka ini dihitung</summary>
+            <p>
+              Closing adalah lead dengan PIC <b>Agent</b> yang sudah membeli, termasuk yang diselesaikan manual karena chatnya belum
+              dikembalikan ke bot. Angkanya sama dengan baris Agent di Laporan Leads. Nominal hanya <b>harga produk</b>, tanpa ongkir.
+              Chat ditangani bot adalah jumlah customer yang chat dikurangi yang dibantu admin. Lead dicatat bot adalah lead baru yang
+              nomornya ada di chat WhatsApp periode ini. Pesan grup dan pesanan batal tidak dihitung.
+            </p>
+          </details>
         </>
       ) : null}
     </section>

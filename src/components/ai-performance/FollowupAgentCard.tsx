@@ -25,7 +25,7 @@ type Resp = { sentSummary?: Array<{ name: string; sent: number; replied: number;
 const STATE: Record<Item["state"], { text: string; stripe: string; bg: string; fg: string }> = {
   terlambat: { text: "Terlambat", stripe: "#c0392b", bg: "#fdecea", fg: "#a52a1f" },
   hari_ini: { text: "Hari ini", stripe: "#1f8a58", bg: "#e3f5ec", fg: "#13683f" },
-  mendatang: { text: "Mendatang", stripe: "#4a90c2", bg: "#e8f1f8", fg: "#2f6f9e" },
+  mendatang: { text: "Mendatang", stripe: "#4a90c2", bg: "var(--rs)", fg: "var(--ra)" },
   nonaktif: { text: "Belum dijadwalkan", stripe: "#d99a1c", bg: "#fff3d6", fg: "#7a5200" },
 };
 
@@ -165,15 +165,15 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
     });
 
   return (
-    <div className="grid shrink-0 overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3" }}>
-      <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "#e3ebf1", background: "#f6f9fc" }}>
+    <div className="grid shrink-0 overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "var(--rl)" }}>
+      <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "var(--rl)", background: "var(--rs2)" }}>
         <span className="w-fit rounded-full px-3 py-1 text-xs font-black" style={{ background: st.bg, color: st.fg }}>{st.text}</span>
         <CopyNomor nomor={item.kontak} />
-        <p className="text-sm font-semibold" style={{ color: "#3d5566" }}>{item.produk || "Produk belum tercatat"}</p>
-        <p className="flex items-center gap-1.5 text-sm" style={{ color: "#3d5566" }}>
+        <p className="text-sm font-semibold" style={{ color: "var(--rm)" }}>{item.produk || "Produk belum tercatat"}</p>
+        <p className="flex items-center gap-1.5 text-sm" style={{ color: "var(--rm)" }}>
           <Clock size={14} /> {item.nextFollowupAt ? fmtWibDateTime(item.nextFollowupAt) : "Belum ada jadwal"}
         </p>
-        {item.catatan ? <p className="line-clamp-2 text-xs" style={{ color: "#5b7080" }}>{item.catatan}</p> : null}
+        {item.catatan ? <p className="line-clamp-2 text-xs" style={{ color: "var(--rm)" }}>{item.catatan}</p> : null}
       </div>
 
       <div className="flex flex-col gap-3 p-4">
@@ -182,11 +182,11 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
           onChange={(e) => setDraft(e.target.value)}
           rows={3}
           placeholder="Belum ada draf pesan. Klik “Siapkan draf” dan Agent akan menulisnya."
-          className="w-full resize-y rounded-xl border-2 bg-white p-3 text-[15px] leading-relaxed outline-none placeholder:text-slate-400 focus-visible:border-[#3b87b8]"
-          style={{ borderColor: draft ? "#9db8cb" : "#d5e3ee", color: "#16293a" }}
+          className="w-full resize-y rounded-xl border-2 bg-white p-3 text-[15px] leading-relaxed outline-none placeholder:text-slate-400 focus-visible:border-[var(--ra)]"
+          style={{ borderColor: draft ? "var(--rl)" : "var(--rl)", color: "var(--ri)" }}
         />
 
-        {draftNote ? <p className="-mt-1 text-xs font-semibold" style={{ color: draftNote.startsWith("Draf belum") ? "#a52a1f" : "#5b7080" }}>{draftNote}</p> : null}
+        {draftNote ? <p className="-mt-1 text-xs font-semibold" style={{ color: draftNote.startsWith("Draf belum") ? "#a52a1f" : "var(--rm)" }}>{draftNote}</p> : null}
 
         {item.sent ? (
           <p className="text-sm font-bold" style={{ color: "#13683f" }}>
@@ -206,16 +206,16 @@ ${draft}`}
         />
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={!wa || !draft.trim() || !!busy || !!item.sent} onClick={() => setConfirmSend(true)} className={`${btn} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
+          <button type="button" disabled={!wa || !draft.trim() || !!busy || !!item.sent} onClick={() => setConfirmSend(true)} className={`${btn} hover:brightness-95`} style={{ background: "var(--rc)", color: "var(--rcf)" }}>
             {busy === "kirim" ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Kirim
           </button>
-          <button type="button" onClick={makeDraft} disabled={!!busy} className={`${btn} text-white hover:brightness-110`} style={{ background: "#25506b" }}>
+          <button type="button" onClick={makeDraft} disabled={!!busy} className={`${btn} text-white hover:brightness-110`} style={{ background: "var(--ra)" }}>
             {busy === "draf" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {draft ? "Buat ulang draf" : "Siapkan draf"}
           </button>
-          <button type="button" disabled={draft === savedText || !!busy} onClick={() => void run("simpandraf", () => saveDraft(draft, true))} className={`${btn} border-2 bg-white hover:bg-slate-50 active:scale-95`} style={{ borderColor: "#9db8cb", color: "#25506b" }}>
+          <button type="button" disabled={draft === savedText || !!busy} onClick={() => void run("simpandraf", () => saveDraft(draft, true))} className={`${btn} border-2 bg-white hover:bg-slate-50 active:scale-95`} style={{ borderColor: "var(--rl)", color: "var(--ra)" }}>
             {busy === "simpandraf" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan draf
           </button>
-          <button type="button" disabled={!draft} onClick={() => void copyDraft()} className={`${btn} border-2 bg-white hover:bg-slate-50 active:scale-95`} style={{ borderColor: tersalin ? "#1f8a58" : "#9db8cb", color: tersalin ? "#13683f" : "#25506b" }}>
+          <button type="button" disabled={!draft} onClick={() => void copyDraft()} className={`${btn} border-2 bg-white hover:bg-slate-50 active:scale-95`} style={{ borderColor: tersalin ? "#1f8a58" : "var(--rl)", color: tersalin ? "#13683f" : "var(--ra)" }}>
             {tersalin ? <Check size={15} /> : <Copy size={15} />} {tersalin ? "Tersalin" : "Salin"}
           </button>
           <button type="button" disabled={!wa || !draft || !!busy} onClick={openWa} className={`${btn} text-white hover:brightness-110`} style={{ background: "#1f8a58" }}>
@@ -223,9 +223,9 @@ ${draft}`}
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-xl p-3" style={{ background: "#eef4f9" }}>
-          <span className="text-xs font-black" style={{ color: "#3d5566" }}>Hasil follow-up</span>
-          <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className="h-10 min-w-[190px] rounded-xl border-2 bg-white px-3 text-[13px] font-semibold" style={{ borderColor: "#9db8cb", color: "#16293a" }}>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl p-3" style={{ background: "var(--rs2)" }}>
+          <span className="text-xs font-black" style={{ color: "var(--rm)" }}>Hasil follow-up</span>
+          <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className="h-10 min-w-[190px] rounded-xl border-2 bg-white px-3 text-[13px] font-semibold" style={{ borderColor: "var(--rl)", color: "var(--ri)" }}>
             <option value="">Pilih hasil…</option>
             <option value="closing">Sudah closing</option>
             {OUTCOMES.filter((o) => o.code !== "buy").map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
@@ -237,7 +237,7 @@ ${draft}`}
                 onChange={(e) => setOrderNo(e.target.value)}
                 placeholder="Nomor order, mis. OPS-20261129-393"
                 className="h-10 w-[250px] rounded-xl border-2 bg-white px-3 text-[13px]"
-                style={{ borderColor: "#9db8cb", color: "#16293a" }}
+                style={{ borderColor: "var(--rl)", color: "var(--ri)" }}
               />
               {!orderNo.trim() ? (
                 <input
@@ -246,21 +246,21 @@ ${draft}`}
                   onChange={(e) => setNominal(e.target.value)}
                   placeholder="atau Nominal (kalau order belum ada)"
                   className="h-10 w-[250px] rounded-xl border-2 bg-white px-3 text-[13px]"
-                  style={{ borderColor: "#9db8cb", color: "#16293a" }}
+                  style={{ borderColor: "var(--rl)", color: "var(--ri)" }}
                 />
               ) : (
-                <span className="w-full text-xs font-semibold" style={{ color: "#3d5566" }}>
+                <span className="w-full text-xs font-semibold" style={{ color: "var(--rm)" }}>
                   Nominal diambil dari order (harga produk tanpa ongkir), dan lead tertaut ke order itu.
                 </span>
               )}
             </>
           ) : null}
           {outcome === "not_interested" ? (
-            <select value={lost} onChange={(e) => setLost(e.target.value)} className="h-10 rounded-xl border-2 bg-white px-3 text-[13px]" style={{ borderColor: "#9db8cb", color: "#16293a" }}>
+            <select value={lost} onChange={(e) => setLost(e.target.value)} className="h-10 rounded-xl border-2 bg-white px-3 text-[13px]" style={{ borderColor: "var(--rl)", color: "var(--ri)" }}>
               {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
             </select>
           ) : null}
-          <button type="button" disabled={!outcome || !!busy} onClick={save} className={`${btn} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
+          <button type="button" disabled={!outcome || !!busy} onClick={save} className={`${btn} hover:brightness-95`} style={{ background: "var(--rc)", color: "var(--rcf)" }}>
             {busy === "simpan" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan hasil
           </button>
           {msg ? <span className="w-full text-sm font-semibold" style={{ color: "#a52a1f" }}>{msg}</span> : null}
@@ -272,7 +272,7 @@ ${draft}`}
 
 function Chip({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="rounded-2xl bg-white/12 px-4 py-3">
+    <div className="rounded-2xl bg-black/20 px-4 py-3">
       <p className="text-2xl font-black leading-none" style={{ color: tone || "#fff" }}>{value.toLocaleString("id-ID")}</p>
       <p className="mt-1 text-xs font-semibold text-white/70">{label}</p>
     </div>
@@ -303,10 +303,10 @@ export default function FollowupAgentCard() {
   );
 
   return (
-    <div className="overflow-hidden rounded-3xl border shadow-sm" style={{ borderColor: "#c9d8e3", background: "#fff" }}>
-      <div className="p-5 text-white sm:p-6" style={{ background: "linear-gradient(120deg,#1f3a4d 0%,#2d5368 60%,#3b687d 100%)" }}>
+    <div className="overflow-hidden rounded-3xl border shadow-sm" style={{ borderColor: "var(--rl)", background: "#fff" }}>
+      <div className="p-5 text-white sm:p-6" style={{ background: "var(--ra)" }}>
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15"><Users size={22} /></span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/20"><Users size={22} /></span>
           <div>
             <h2 className="text-xl font-black">Follow-up Agent</h2>
             <p className="text-sm text-white/75">Agent menyiapkan draf pesan. Admin yang membaca, mengirim, dan mencatat hasilnya.</p>
@@ -318,7 +318,7 @@ export default function FollowupAgentCard() {
             <Chip label="Terlambat" value={data.stats.terlambat} tone="#ffb4a8" />
             <Chip label="Jatuh tempo hari ini" value={data.stats.hariIni} tone="#a8f0cb" />
             <Chip label="Sudah ada draf" value={data.stats.adaDraf} />
-            <ProgressHariIni className="col-span-2 rounded-2xl bg-white/12 px-4 py-3 sm:col-span-4" selesai={data.stats.selesaiSaya ?? 0} sisa={data.stats.hariIni} />
+            <ProgressHariIni className="col-span-2 rounded-2xl bg-black/20 px-4 py-3 sm:col-span-4" selesai={data.stats.selesaiSaya ?? 0} sisa={data.stats.hariIni} />
             <TimHariIni className="col-span-2 sm:col-span-4" tim={data.stats.tim} />
           </div>
         ) : null}
@@ -332,7 +332,7 @@ export default function FollowupAgentCard() {
               type="button"
               onClick={() => setFilter(f.key)}
               className="h-9 rounded-full border-2 px-4 text-[13px] font-bold transition"
-              style={filter === f.key ? { background: "#25506b", borderColor: "#25506b", color: "#fff" } : { background: "#fff", borderColor: "#9db8cb", color: "#25506b" }}
+              style={filter === f.key ? { background: "var(--ra)", borderColor: "var(--ra)", color: "#fff" } : { background: "#fff", borderColor: "var(--rl)", color: "var(--ra)" }}
             >
               {f.label}
             </button>
@@ -340,7 +340,7 @@ export default function FollowupAgentCard() {
         </div>
 
         {data?.sentSummary?.length ? (
-          <div className="mb-4 rounded-xl p-3 text-sm" style={{ background: "#eef4f9", color: "#16293a" }}>
+          <div className="mb-4 rounded-xl p-3 text-sm" style={{ background: "var(--rs2)", color: "var(--ri)" }}>
             <p className="font-black">Follow-up terkirim hari ini</p>
             {data.sentSummary.map((r) => (
               <p key={r.name}>
@@ -351,13 +351,13 @@ export default function FollowupAgentCard() {
         ) : null}
 
         {error ? <p className="text-sm font-semibold" style={{ color: "#a52a1f" }}>{error}</p> : null}
-        {!data && !error ? <p className="flex items-center gap-2 text-sm" style={{ color: "#3d5566" }}><Loader2 size={15} className="animate-spin" /> Memuat…</p> : null}
-        {data && shown.length === 0 ? <p className="text-sm" style={{ color: "#3d5566" }}>Tidak ada lead di kategori ini.</p> : null}
+        {!data && !error ? <p className="flex items-center gap-2 text-sm" style={{ color: "var(--rm)" }}><Loader2 size={15} className="animate-spin" /> Memuat…</p> : null}
+        {data && shown.length === 0 ? <p className="text-sm" style={{ color: "var(--rm)" }}>Tidak ada lead di kategori ini.</p> : null}
 
         <div className="flex flex-col gap-3">
           {shown.slice(0, 50).map((it) => <Row key={it.id} item={it} onChanged={load} />)}
         </div>
-        {shown.length > 50 ? <p className="mt-3 text-xs" style={{ color: "#5b7080" }}>Menampilkan 50 teratas dari {shown.length} lead.</p> : null}
+        {shown.length > 50 ? <p className="mt-3 text-xs" style={{ color: "var(--rm)" }}>Menampilkan 50 teratas dari {shown.length} lead.</p> : null}
       </div>
     </div>
   );

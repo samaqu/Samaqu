@@ -106,9 +106,9 @@ export default function ProdukTerjualAi({
           <ArrowUpRight size={18} strokeWidth={1.9} />
         </span>
         <div>
-          <h2 className="text-lg font-black tracking-tight text-[#374151]">Produk Paling Banyak Terjual Melalui AI</h2>
+          <h2 className="text-lg font-black tracking-tight text-[#374151]">Produk terlaris lewat bot</h2>
           <p className="text-xs font-medium text-slate-500">
-            Daftar produk yang berhasil terjual melalui bantuan AI {periode === "bulan ini" ? periode : `pada ${periode}`}, diurutkan berdasarkan jumlah unit terjual.
+            Penjualan bot {periode === "bulan ini" ? periode : `pada ${periode}`}. Klik baris untuk melihat ukurannya.
           </p>
         </div>
       </div>
@@ -265,7 +265,7 @@ export default function ProdukTerjualAi({
                             className="block h-full rounded-full"
                             style={{
                               width: `${width}%`,
-                              background: index === 0 ? "#0F172A" : index < 3 ? "#475569" : "#94A3B8",
+                              background: index === 0 ? "var(--ra)" : "color-mix(in srgb, var(--ra) 55%, var(--rs))",
                             }}
                           />
                         </span>
@@ -305,7 +305,7 @@ export default function ProdukTerjualAi({
                             </ul>
                           </div>
                         ) : (
-                          <BreakdownColumn title="Per ukuran" items={row.sizes} accent="#475569" />
+                          <BreakdownColumn title="Per ukuran" items={row.sizes} accent="var(--ra)" />
                         )}
                       </div>
                     ) : null}
