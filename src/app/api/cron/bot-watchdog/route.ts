@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getFonnteConfigs, resolveAdminTargets, sendFonnteMessage } from "@/lib/fonnte";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { loadBotSchedule } from "@/lib/wa-bot-schedule-store";
-import { isBotActive } from "@/lib/wa-bot-schedule";
+import { adminMessageWindows, DEFAULT_SCHEDULE, isBotActive } from "@/lib/wa-bot-schedule";
+import { diLuarJamAdmin, pesanBelumDijawab, pilihBelumDijawab, ULANG_MS, type PesanMenunggu } from "@/lib/bot-belum-dijawab";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,10 +17,12 @@ export const dynamic = "force-dynamic";
  * Kondisi:
  * - mode local/auto: heartbeat local > 10 menit → bot dianggap mati.
  * - mode server: tidak ada run wa-agent > 10 menit → bot dianggap mati.
- * - >= 3 kegagalan AI/kirim dalam 15 menit → alert error berulang.
+ * - >= 3 kegagalan AI/kirim/run bot dalam 15 menit → alert error berulang. Run bot dibaca dari `wa_agent_runs`, karena
+ *   `ai_usage_logs` hanya mencatat panggilan WA yang sukses (24 Des 2026: AI lambat, tidak ada alert).
+ * - customer belum dijawab bot > 5 menit saat jadwal bot aktif → alert, 30 menit sekali per customer.
  * - begitu hidup lagi → kirim notifikasi pulih sekali.
  *
- * Dedupe & cooldown disimpan di tabel `ops_alert_state` (key: bot_down / bot_errors).
+ * Dedupe & cooldown disimpan di tabel `ops_alert_state` (key: bot_down / bot_errors / belum_dijawab).
  */
 
 const ACADEMY_URL = (process.env.ACADEMY_SUPABASE_URL || "").replace(/\/+$/, "");
@@ -31,11 +34,14 @@ const FAIL_WINDOW_MS = 15 * 60 * 1000;
 const FAIL_THRESHOLD = 3;
 const COOLDOWN_DOWN_MS = 60 * 60 * 1000;
 const COOLDOWN_ERROR_MS = 30 * 60 * 1000;
+/** Pesan lebih tua dari ini urusan admin, bukan tanda bot sedang macet. */
+const ANTREAN_LOOKBACK_MS = 6 * 60 * 60 * 1000;
 
 type AlertState = {
   key: string;
   status: string;
   last_sent_at: string | null;
+  detail: { dikabari?: Record<string, number> } | null;
 };
 
 async function academy<T>(query: string, init: RequestInit = {}): Promise<T | null> {
@@ -97,7 +103,7 @@ function jakartaClock(iso: string | null): string {
 
 async function readState(key: string): Promise<AlertState | null> {
   const rows = await academy<AlertState[]>(
-    `ops_alert_state?select=key,status,last_sent_at&key=eq.${encodeURIComponent(key)}`,
+    `ops_alert_state?select=key,status,last_sent_at,detail&key=eq.${encodeURIComponent(key)}`,
   );
   return rows?.[0] ?? null;
 }
@@ -141,6 +147,55 @@ async function sendAdmin(message: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Kabari customer yang masih mengantre. Data gagal dibaca = tidak ada alert (bukan alert palsu, bukan "sudah normal"). */
+async function cekBelumDijawab(now: number): Promise<string | null> {
+  const db = getSupabaseAdmin();
+  const [antre, kasus, state, schedule] = await Promise.all([
+    db
+      .from("wa_inbox")
+      .select("sender, sender_name, message, created_at")
+      .in("status", ["pending", "processing", "failed"])
+      .eq("is_group", false)
+      // Chat dari nomor penerima alert sendiri tidak dihitung customer.
+      .neq("sender", alertNumber())
+      .gte("created_at", new Date(now - ANTREAN_LOOKBACK_MS).toISOString())
+      .order("created_at", { ascending: true })
+      .limit(500),
+    // Kasus yang baru diteruskan sudah dikirim ke WA admin, dan bot memang menahan diri dulu.
+    db
+      .from("wa_escalations")
+      .select("sender")
+      .in("status", ["open", "claimed"])
+      .gte("created_at", new Date(now - ULANG_MS).toISOString()),
+    readState("belum_dijawab"),
+    loadBotSchedule(db),
+  ]);
+  if (antre.error || kasus.error) return "antrean gagal dibaca";
+
+  const rows = diLuarJamAdmin((antre.data || []) as PesanMenunggu[], adminMessageWindows(now, schedule || DEFAULT_SCHEDULE));
+  const dikabari = state?.detail?.dikabari || {};
+  const baru = pilihBelumDijawab(rows, dikabari, new Set((kasus.data || []).map((row) => String(row.sender))), now);
+  if (baru.length) {
+    const sent = await sendAdmin(pesanBelumDijawab(baru, now));
+    if (!sent) return "alert belum dijawab GAGAL dikirim";
+    const masih = Object.fromEntries(Object.entries(dikabari).filter(([, at]) => now - at < ULANG_MS));
+    for (const row of baru) masih[row.sender] = now;
+    await writeState("belum_dijawab", "alert", { dikabari: masih });
+    return `alert ${baru.length} customer belum dijawab terkirim`;
+  }
+  if (state?.status === "alert" && !rows.some((row) => dikabari[row.sender])) {
+    // Alert lama (bot sempat tidak aktif di antaranya): tutup diam-diam, kabarnya sudah tidak relevan.
+    if (cooldownPassed(state, COOLDOWN_DOWN_MS)) {
+      await writeState("belum_dijawab", "ok");
+      return null;
+    }
+    const sent = await sendAdmin("Sudah normal: customer yang tadi menunggu sudah tidak ada di antrean bot.");
+    if (sent) await writeState("belum_dijawab", "ok");
+    return sent ? "recovery belum dijawab terkirim" : "recovery belum dijawab GAGAL dikirim";
+  }
+  return null;
 }
 
 export async function GET(req: NextRequest) {
@@ -197,7 +252,11 @@ export async function GET(req: NextRequest) {
   } catch {
     sendFailures = 0;
   }
-  const failures = aiFailures + sendFailures;
+  const failedRuns = await academy<{ id: number }[]>(
+    `wa_agent_runs?select=id&mode=eq.error&created_at=gte.${encodeURIComponent(failSince)}&limit=100`,
+  );
+  const runFailures = (failedRuns || []).length;
+  const failures = aiFailures + sendFailures + runFailures;
 
   const downState = await readState("bot_down");
   if (down && inWindow && cooldownPassed(downState, COOLDOWN_DOWN_MS)) {
@@ -217,9 +276,10 @@ export async function GET(req: NextRequest) {
   if (failures >= FAIL_THRESHOLD && cooldownPassed(errState, COOLDOWN_ERROR_MS)) {
     const sent = await sendAdmin(
       `Alert: bot WhatsApp SAMAQU error berulang — ${failures} kegagalan dalam 15 menit ` +
-        `(AI ${aiFailures}, kirim/pesan ${sendFailures}). Cek log wa-agent.`,
+        `(balasan bot ${runFailures}, AI ${aiFailures}, kirim/pesan ${sendFailures}). ` +
+        `Customer mungkin menunggu lama. Cek Log Bot di WA Inbox.`,
     );
-    if (sent) await writeState("bot_errors", "alert", { failures, aiFailures, sendFailures });
+    if (sent) await writeState("bot_errors", "alert", { failures, aiFailures, sendFailures, runFailures });
     notes.push(sent ? "alert error terkirim" : "alert error GAGAL dikirim");
   } else if (failures === 0 && errState?.status === "alert") {
     const sent = await sendAdmin("Bot WhatsApp SAMAQU kembali normal — tidak ada error baru.");
@@ -227,9 +287,18 @@ export async function GET(req: NextRequest) {
     notes.push(sent ? "recovery error terkirim" : "recovery error GAGAL dikirim");
   }
 
+  if (inWindow) {
+    try {
+      const note = await cekBelumDijawab(now);
+      if (note) notes.push(note);
+    } catch (error) {
+      console.error("[WATCHDOG] cek belum dijawab gagal:", error instanceof Error ? error.message : error);
+    }
+  }
+
   console.log(
     `[WATCHDOG] mode=${mode} window=${inWindow ? "on" : "off"} live=${Math.round(liveAge / 1000)}s ` +
-      `failures=${failures} (ai=${aiFailures}, inbox=${sendFailures}) ${notes.join(" · ") || "no action"}`,
+      `failures=${failures} (run=${runFailures}, ai=${aiFailures}, inbox=${sendFailures}) ${notes.join(" · ") || "no action"}`,
   );
 
   return NextResponse.json({
