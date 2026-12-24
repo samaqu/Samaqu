@@ -46,19 +46,6 @@ export const DRAWER_NAV: DrawerNavItem[] = [
   { path: "/tentang-kami", labelKey: "nav.tentang", icon: Store },
 ];
 
-/** Kategori produk di menu HP. `slug` = parameter `?kategori=` halaman katalog. */
-export const DRAWER_KATEGORI = [
-  { nama: "Thobe", slug: "thobe" },
-  { nama: "Kandora", slug: "kandora" },
-  { nama: "Koko", slug: "koko" },
-  { nama: "Vest", slug: "vest" },
-  { nama: "Kabak", slug: "kabak" },
-  { nama: "Cover & Hanger", slug: "cover-hanger" },
-] as const;
-
-/** Dikirim saat kategori dipilih dari menu HP; `detail` = nama kategori, null = semua produk. */
-export const EVENT_KATEGORI = "samaqu:kategori";
-
 /** Satu tombol di grid Bantuan. */
 export interface DrawerHelpItem {
   path: string;
