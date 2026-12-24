@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useMemo, useEffect } from "react";
+import { useCallback, useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { m as motion, AnimatePresence, type Variants } from "framer-motion";
@@ -27,6 +27,12 @@ import { SITE_URL } from "@/lib/site-config";
 import { useWishlist } from "@/lib/use-wishlist";
 import { useSafeTranslations } from "@/lib/safe-i18n";
 import { trackSearch } from "@/lib/meta-pixel";
+import KatalogHp, { type Kategori } from "@/components/katalog/KatalogHp";
+
+/** `?kategori=cover-hanger` <-> "Cover & Hanger". */
+const slugKategori = (c: string) => c.toLowerCase().replace(/[^a-z]+/g, "-");
+const kategoriDariUrl = (): Kategori =>
+  allCategories.find((c) => slugKategori(c) === new URLSearchParams(window.location.search).get("kategori")) ?? "Semua";
 
 function ModalLoading({ label }: { label: string }) {
   return (
@@ -372,6 +378,41 @@ export default function KatalogPage() {
   const [stockLoadFailed, setStockLoadFailed] = useState(false);
   const [katalogInfoImages, setKatalogInfoImages] = useState<{ id: string; category: string; type: string; image_url: string; alt_text: string }[]>([]);
   const wishlist = useWishlist();
+  // Versi HP (< md) dirender komponen sendiri; kartu desktop tidak ikut dibuat supaya fotonya tidak diunduh dobel.
+  const [hp, setHp] = useState(false);
+  const dibukaDariDaftar = useRef(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const cek = () => setHp(mq.matches);
+    const dariUrl = () => { setCategory(kategoriDariUrl()); setVisibleCount(12); };
+    cek();
+    dariUrl();
+    mq.addEventListener("change", cek);
+    window.addEventListener("popstate", dariUrl);
+    return () => { mq.removeEventListener("change", cek); window.removeEventListener("popstate", dariUrl); };
+  }, []);
+
+  /** HP: tiap kategori punya alamat sendiri, jadi tombol kembali jalan dan link-nya bisa dikirim ke customer. */
+  function bukaKategoriHp(c: Kategori) {
+    if (c === category) return;
+    dibukaDariDaftar.current = true;
+    window.history.pushState(null, "", `${window.location.pathname}?kategori=${slugKategori(c)}`);
+    setCategory(c);
+    setVisibleCount(12);
+    window.scrollTo(0, 0);
+  }
+  function kembaliHp() {
+    if (dibukaDariDaftar.current) {
+      dibukaDariDaftar.current = false;
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+    setCategory("Semua");
+    setVisibleCount(12);
+    window.scrollTo(0, 0);
+  }
 
   useEffect(() => {
     if (filterDrawerOpen) setFilterEverOpened(true);
@@ -570,15 +611,42 @@ export default function KatalogPage() {
           })),
         },
       }) }} />
-      {/* ── Page Header ── */}
+      <KatalogHp
+        category={category}
+        onCategory={bukaKategoriHp}
+        onBack={kembaliHp}
+        search={searchQuery}
+        onSearch={(v) => { setSearchQuery(v); setVisibleCount(12); }}
+        sort={sort}
+        onSort={setSort}
+        items={catalogItems}
+        visible={hp ? visible : []}
+        total={filtered.length}
+        hasMore={hasMore}
+        onMore={() => setVisibleCount((v) => v + 12)}
+        loading={loading}
+        stockFailed={stockLoadFailed}
+        stock={ukuranByProduct ? groupStock : {}}
+        lowStock={LOW_STOCK_THRESHOLD}
+        filters={drawerFilters}
+        onFilters={(f) => { setDrawerFilters(f); setVisibleCount(12); }}
+        sizeOptions={opsiUkuran}
+        colorOptions={opsiWarna}
+        kainOptions={kainOptionsForCategory}
+        kain={selectedKain}
+        onKain={setSelectedKain}
+        onInfo={setInfoSheet}
+        wishlist={wishlist}
+      />
+      {/* ── Page Header (tablet & desktop) ── */}
       {stockLoadFailed && (
-        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14 pt-6">
+        <div className="max-md:hidden max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14 pt-6">
           <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[12px] font-semibold text-amber-900">
             Stok belum termuat. Muat ulang halaman — jangan mengira produk habis.
           </div>
         </div>
       )}
-      <div className="pt-24 pb-6 sm:pt-32 sm:pb-16 lg:pt-36 lg:pb-16">
+      <div className="max-md:hidden pt-24 pb-6 sm:pt-32 sm:pb-16 lg:pt-36 lg:pb-16">
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14">
           <div className="mb-3 sm:mb-8">
             <Breadcrumb />
@@ -618,7 +686,7 @@ export default function KatalogPage() {
       </div>
 
       {/* ── Controls: Search + Filter + Sort (desktop unified, mobile 2-row) ── */}
-      <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14">
+      <div className="max-md:hidden max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14">
         {/* Row 1: Search bar */}
         <div className="mb-3 sm:mb-6 lg:mb-8">
           <div className="lg:max-w-none lg:ml-0 max-w-md ml-auto relative">
@@ -842,7 +910,7 @@ export default function KatalogPage() {
       </div>
 
       {/* ── Product Grid ── */}
-      <div className="max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14 py-4 sm:py-12">
+      <div className="max-md:hidden max-w-[1200px] mx-auto px-5 sm:px-8 lg:px-14 py-4 sm:py-12">
         {filtered.length === 0 ? (
           /* Empty State */
           <div className="text-center py-20">
@@ -864,7 +932,7 @@ export default function KatalogPage() {
               className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6"
             >
               <AnimatePresence mode="popLayout">
-                {visible.map((p, i) => (
+                {!hp && visible.map((p, i) => (
                   <ProductCard key={p.id} product={p} index={i} wishlist={wishlist} colorHex={colorHex} totalStock={groupStock[p.id] ?? null} />
                 ))}
               </AnimatePresence>

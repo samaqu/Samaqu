@@ -64,3 +64,34 @@ export function applyFilters<T extends { name: string; colors: string[]; price: 
   }
   return result;
 }
+
+/** Kelompok warna untuk filter HP: customer mencari "cokelat", bukan "Cinnamon". Urutan = urutan tampil. */
+export const KELOMPOK_WARNA = [
+  { id: "hitam", hex: "#161616" },
+  { id: "putih", hex: "#fbf8f0" },
+  { id: "abu", hex: "#8d9096" },
+  { id: "biru", hex: "#2b3f63" },
+  { id: "hijau", hex: "#4d7a66" },
+  { id: "cokelat", hex: "#6b4630" },
+  { id: "krem", hex: "#cdb28c" },
+  { id: "merah", hex: "#6b1d22" },
+] as const;
+
+export type KelompokWarna = (typeof KELOMPOK_WARNA)[number]["id"];
+
+/** Urutan penting: "Grey Indigo" itu biru, "Light Greige" itu krem, jadi dicek sebelum abu. */
+const POLA_WARNA: [KelompokWarna, RegExp][] = [
+  ["hitam", /black|hitam/i],
+  ["biru", /navy|indigo|blue|biru/i],
+  ["hijau", /green|mint|army|olive|hijau/i],
+  ["merah", /maroon|red\b|merah|burgundy|plum/i],
+  ["krem", /greige|beige|sand|cream|krem/i],
+  ["putih", /white|putih/i],
+  ["abu", /grey|gray|abu|silver/i],
+  ["cokelat", /taupe|brown|latte|coffe|cinnamon|cokelat|mocha/i],
+];
+
+/** Kelompok untuk satu nama warna; null kalau bukan nama warna yang dikenal (mis. "Kabak 01"). */
+export function kelompokWarna(nama: string): KelompokWarna | null {
+  return POLA_WARNA.find(([, pola]) => pola.test(nama))?.[0] ?? null;
+}

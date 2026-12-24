@@ -40,3 +40,16 @@ assert.equal(id(applyFilters(produk, { sizes: ["XL"], colors: ["Navy"], priceRan
 // urutan ukuran: XS dulu, ALL SIZE dibuang, yang tak dikenal di belakang
 assert.deepEqual(urutkanUkuran(["XL", "ALL SIZE", "S", "XS", "3XL", "XXL", "M", "L", "4XL"]), ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"]);
 console.log("katalog-filter OK");
+
+// kelompok warna untuk filter HP: semua warna yang dijual punya kelompok, nama paket tidak ikut
+const { kelompokWarna, KELOMPOK_WARNA } = await import("../src/lib/katalog-filter");
+const { colorMap } = await import("../src/lib/katalog-data");
+for (const w of Object.keys(colorMap)) assert.ok(kelompokWarna(w), `warna tanpa kelompok: ${w}`);
+assert.equal(kelompokWarna("Grey Indigo"), "biru");
+assert.equal(kelompokWarna("Light Greige"), "krem");
+assert.equal(kelompokWarna("Light Warm Grey"), "abu");
+assert.equal(kelompokWarna("Broken White"), "putih");
+assert.equal(kelompokWarna("Coffee Brown"), "cokelat");
+assert.equal(kelompokWarna("Kabak 01"), null);
+assert.equal(kelompokWarna("Cover Koko + Hanger"), null);
+assert.equal(new Set(KELOMPOK_WARNA.map((k) => k.id)).size, 8);
