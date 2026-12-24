@@ -6,7 +6,6 @@ import { applyTrackingToOrder } from "@/lib/jnt/tracking-sync";
 import { cancelOrderCompletely } from "@/lib/cancel-order";
 import {
   notifyCustomerOrderDeliveredGosend,
-  notifyCustomerOrderPaid,
   notifyCustomerOrderShipped,
   notifyCustomerOrderShippedOther,
   notifyCustomerOrderShippedGosend,
@@ -14,6 +13,7 @@ import {
 import { isGosend } from "@/lib/gosend";
 import { buildCustomCourierMethod, isCustomCourier, parseCustomCourier } from "@/lib/custom-courier";
 import { claimOrderNotification, recordShippedNotifyStatus, sendOnce } from "@/lib/order-notify";
+import { kabariPembayaranDiterima } from "@/lib/order-paid-notify";
 import { notifyResellerOrderPaid, notifyResellerOrderShipped } from "@/lib/reseller/notify";
 import { isCodOrderPayment } from "@/lib/payment-methods";
 import { isOpsAdmin, opsIdentity, unauthorized } from "@/lib/ops-auth";
@@ -835,7 +835,7 @@ export async function PATCH(request: NextRequest) {
         await notifyResellerOrderPaid(String(previous.reseller_id), previous.order_number || identifier);
       } else if (paidRows && paidRows.length > 0 && previous.customer_whatsapp) {
         await sendOnce(previous.id, "paid", "WA pembayaran diterima (verifikasi admin)", () =>
-          notifyCustomerOrderPaid({
+          kabariPembayaranDiterima(supabaseAdmin, previous.id, {
             orderNumber: previous.order_number || identifier,
             customerName: previous.customer_name || "",
             customerWhatsapp: previous.customer_whatsapp as string,

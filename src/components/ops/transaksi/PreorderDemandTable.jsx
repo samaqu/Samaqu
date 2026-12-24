@@ -1,3 +1,4 @@
+import { PackagePlus } from "lucide-react";
 import { groupDemand } from "@/lib/preorder";
 
 const tone = (short) => (short > 0 ? "bg-red-100 text-red-700" : "bg-emerald-50 text-emerald-700");
@@ -13,7 +14,7 @@ export default function PreorderDemandTable({ demand, onRestock }) {
 
   return (
     <div data-testid="preorder-demand" className="mb-3 overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-[#1a1d28] dark:text-white">
-      <div className="flex flex-wrap items-baseline justify-between gap-1 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
         <p className="text-sm font-black">Kebutuhan barang pre-order</p>
         <p className="text-xs font-semibold text-slate-500">
           {totalNeed} pcs dibutuhkan · <span className={totalShort ? "text-red-600" : "text-emerald-600"}>{totalShort ? `kurang ${totalShort} pcs` : "stok cukup"}</span>
@@ -25,7 +26,7 @@ export default function PreorderDemandTable({ demand, onRestock }) {
             onClick={onRestock}
             className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-amber-600 active:scale-95"
           >
-            📦 Isi barang datang
+            <PackagePlus size={16} strokeWidth={2.2} aria-hidden="true" /> Isi barang datang
           </button>
         ) : null}
       </div>

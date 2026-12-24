@@ -1826,3 +1826,168 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   :global(html[data-panel-sidebar="collapsed"]) .navSub,
   :global(html[data-panel-sidebar="collapsed"]) .nav .navChevron { display: none; }
 }
+
+/* ---------- tema Neon Night (khusus akun Surya) ----------
+   Palet: Night #0C0F0A (sidebar, banner), Rose #FF206E (aksi utama, tab aktif), Lemon #FBFF12 (menu aktif, penekanan).
+   Isi halaman tetap terang karena banyak halaman ops memakai warna terang langsung. Tulisan di atas Rose memakai Night
+   (kontras 5,2; putih hanya 3,7). Semua rule di-scope `.neon`, tema lain tidak berubah. */
+.themeSwatchNeon { background: linear-gradient(135deg, #0c0f0a 0 38%, #ff206e 38% 70%, #fbff12 70%); }
+.neon {
+  --pink: #ff206e;
+  --pink-d: #d1124f;
+  --plum: #0c0f0a;
+  --side: #0c0f0a;
+  --side-on: #fbff12;
+  --mut: #5c6259;
+  --line: #e3e6df;
+  --card-line: #e3e6df;
+  --canvas: #f4f5f1;
+  --pink-bg: #ffe4ed;
+  --panel-accent: #d1124f;
+  --panel-hand: #ff206e;
+  --panel-down-bg: #ffe4ed;
+  --panel-down-fg: #b30f44;
+  --panel-soon-bg: #fbff12;
+  --panel-soon-fg: #0c0f0a;
+  --panel-danger: #d1124f;
+  --panel-metric-revenue: #d1124f;
+}
+
+/* Sidebar */
+.neon .side {
+  background:
+    radial-gradient(110% 42% at 0% 100%, rgba(255, 32, 110, 0.42) 0%, rgba(255, 32, 110, 0) 72%),
+    #0c0f0a;
+  color: #d5d9d0;
+}
+.neon .logo { background: #ff206e; color: #0c0f0a; }
+.neon .brand b,
+.neon .footText b { color: #fff; }
+.neon .brand small,
+.neon .foot { color: #a3a99d; }
+.neon .sec { color: #a3a99d; }
+.neon .navItem,
+.neon .nav a { color: #d5d9d0; }
+.neon .navItem svg,
+.neon .nav a svg { color: #a3a99d; }
+.neon .navItem:hover,
+.neon .nav a:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.neon .navItem:hover svg,
+.neon .nav a:hover svg { color: #fbff12; }
+.neon .nav a.on { background: #fbff12; border-color: #fbff12; color: #0c0f0a; font-weight: 700; }
+.neon .nav a.on svg { color: #0c0f0a; }
+.neon .navGroupActive { color: #fbff12; }
+.neon .navGroupActive svg { color: #fbff12; }
+.neon .navSub { border-left-color: rgba(255, 255, 255, 0.2); }
+.neon .navItemSoon:hover { background: transparent; color: #d5d9d0; }
+
+/* Bar atas */
+.neon .date svg { color: #d1124f; }
+.neon .bell::after { background: #ff206e; }
+.neon .av { background: #0c0f0a; border-color: #ff206e; }
+.neon .themeBtn:hover,
+.neon .themeOption:hover,
+.neon .themeOptionOn { background: #f4f5f1; }
+.neon .themeCheck { color: #d1124f; }
+.neon .collapseBtn:hover { background: #fbff12; border-color: #fbff12; color: #0c0f0a; }
+
+/* Banner Beranda */
+.neon .hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  min-height: 220px;
+  padding: 28px 32px;
+  background:
+    radial-gradient(46% 120% at 100% 100%, #fbff12 0%, rgba(251, 255, 18, 0) 58%),
+    radial-gradient(70% 150% at 92% 60%, #ff206e 0%, rgba(255, 32, 110, 0) 70%),
+    #0c0f0a;
+}
+.neon .heroArt { display: none; }
+.neon .heroText { padding: 0; }
+.neon .heroTitle { color: #fff; flex-wrap: wrap; white-space: normal; }
+.neon .heroName { color: #fbff12; }
+.neon .heroTitle svg,
+.neon svg.heart { color: #ff206e; }
+.neon .heroSub { color: #d5d9d0; max-width: 46ch; }
+.neon .quote {
+  display: block;
+  width: auto;
+  max-width: 380px;
+  padding: 10px 16px 10px 40px;
+  border-radius: 14px;
+  background: rgba(12, 15, 10, 0.72);
+  color: #f4f5f1;
+  font-size: 13px;
+}
+.neon .quote::before { left: 14px; top: 0; font-size: 36px; color: #fbff12; }
+
+/* Beranda, gerbang login, asisten */
+.neon .btn,
+.neon .gateBtn,
+.neon .aiSend { background: #ff206e; color: #0c0f0a; }
+.neon .btn:hover,
+.neon .gateBtn:hover,
+.neon .aiSend:hover { background: #ff4a88; }
+.neon .gateInput:focus { border-color: #ff206e; box-shadow: 0 0 0 3px rgba(255, 32, 110, 0.16); }
+.neon .aiUser { background: #0c0f0a; color: #fff; }
+
+/* Halaman ops yang dititipkan ke panel */
+.neon :global(.ops-root),
+.neon :global(.ops-root.panel-ops),
+.neon :global(.ops-root.panel-ops.panel-tx) { background: #f4f5f1; color: #0c0f0a; }
+.neon :global(.ops-root [data-testid="po-restock-open"]) { background: #fbff12; color: #0c0f0a; box-shadow: none; }
+.neon :global(.ops-root [data-testid="po-restock-open"]:hover) { background: #0c0f0a; color: #fbff12; }
+.neon :global(.ops-root.panel-ops) {
+  --color-blue-50: #fff1f6;
+  --color-blue-100: #ffe4ed;
+  --color-blue-200: #ffc7d9;
+  --color-blue-300: #ff9dbd;
+  --color-blue-400: #ff5e96;
+  --color-blue-500: #e8165c;
+  --color-blue-600: #d1124f;
+  --color-blue-700: #a90e40;
+  --color-blue-800: #850b33;
+  --color-blue-900: #5e0824;
+  --color-blue-950: #3a0516;
+}
+.neon :global(.ops-root.panel-ops .bg-slate-900),
+.neon :global(.ops-root.panel-ops .bg-\[\#18181b\]) { background-color: #0c0f0a; }
+.neon :global(.ops-root.panel-ops .hover\:bg-slate-800:hover) { background-color: #2a3026; }
+.neon :global(.ops-root.panel-ops .bg-\[\#c2255c\]) { background-color: #d1124f; }
+
+/* Transaksi & Pre-Order (panel-transaksi.css) */
+.neon :global(.ops-root.panel-tx .card),
+.neon :global(.ops-root.panel-tx .tabs),
+.neon :global(.ops-root.panel-tx .f input),
+.neon :global(.ops-root.panel-tx .f select),
+.neon :global(.ops-root.panel-tx .packf),
+.neon :global(.ops-root.panel-tx .ptx-month) { border-color: #e3e6df; }
+.neon :global(.ops-root.panel-tx .tab:hover),
+.neon :global(.ops-root.panel-tx .packf:hover) { background: #f4f5f1; color: #0c0f0a; }
+.neon :global(.ops-root.panel-tx .tab em),
+.neon :global(.ops-root.panel-tx .packf em) { background: #eceee8; color: #3f453c; }
+.neon :global(.ops-root.panel-tx .tab.on),
+.neon :global(.ops-root.panel-tx .packf.on) { background: #ff206e; border-color: #ff206e; color: #0c0f0a; box-shadow: none; }
+.neon :global(.ops-root.panel-tx .tab.on em),
+.neon :global(.ops-root.panel-tx .packf.on em) { background: #0c0f0a; color: #fbff12; }
+.neon :global(.ops-root.panel-tx .btn),
+.neon :global(.ops-root.panel-tx .b1) { background: #ff206e; color: #0c0f0a; font-weight: 700; }
+.neon :global(.ops-root.panel-tx .btn:hover) { background: #ff4a88; }
+.neon :global(.ops-root.panel-tx .btn-sec),
+.neon :global(.ops-root.panel-tx .b2) { background: #fff; color: #0c0f0a; border-color: #c9cec3; }
+.neon :global(.ops-root.panel-tx .btn-sec:hover) { background: #0c0f0a; border-color: #0c0f0a; color: #fbff12; }
+.neon :global(.ops-root.panel-tx th) { background: #f4f5f1; border-color: #e3e6df; color: #5c6259; }
+.neon :global(.ops-root.panel-tx td) { border-color: #eceee8; }
+.neon :global(.ops-root.panel-tx tbody tr:hover) { background: #fdffd6; }
+.neon :global(.ops-root.panel-tx .id),
+.neon :global(.ops-root.panel-tx .chev),
+.neon :global(.ops-root.panel-tx .cp),
+.neon :global(.ops-root.panel-tx .sh a) { color: #d1124f; }
+
+@media (max-width: 900px) {
+  .neon .hero { min-height: 0; padding: 22px; }
+  .neon .quote { max-width: 100%; }
+}

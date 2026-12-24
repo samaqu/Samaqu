@@ -29,7 +29,11 @@ import { usePendingDraftCount } from "@/lib/use-pending-drafts";
 const AVATAR =
   "https://res.cloudinary.com/j4ka1ty6/image/upload/w_96,h_96,c_fill,f_auto,q_auto/v1792158930/Avatar_Hijab_Merah_Muda_dalam_Lencana.png";
 
-type PanelTheme = "berry" | "sunflower" | "tropical";
+/** Akun Surya: foto profil dan tema "Neon Night" sendiri. */
+const SURYA_ID = "5d1e89d1-c423-4550-a41f-9f89eb3ff0b7";
+const AVATAR_SURYA = "/images/panel/avatar-surya.svg";
+
+type PanelTheme = "berry" | "sunflower" | "tropical" | "neon";
 const THEME_KEY = "samaqu:panel-theme";
 /** Status lipat sidebar (dipakai lagi saat halaman dibuka ulang / pindah halaman). */
 const SIDEBAR_KEY = "samaqu:panel-sidebar";
@@ -37,18 +41,21 @@ const THEMES: { id: PanelTheme; label: string; hint: string }[] = [
   { id: "berry", label: "Berry", hint: "Tema default SAMAQU" },
   { id: "sunflower", label: "Bunga Matahari", hint: "Krem hangat + aksen emas" },
   { id: "tropical", label: "Tropical Beach", hint: "Biru laut + krem pantai" },
+  { id: "neon", label: "Neon Night", hint: "Khusus Surya: hitam, rose, lemon" },
 ];
 /** Kelas CSS module per tema. Berry = tema dasar (tanpa kelas tambahan). */
 const THEME_APP_CLASS: Record<PanelTheme, string> = {
   berry: "",
   sunflower: styles.sunflower,
   tropical: styles.tropical,
+  neon: styles.neon,
 };
 /** Swatch kecil di tombol & menu pemilih tema. */
 const THEME_SWATCH_CLASS: Record<PanelTheme, string> = {
   berry: "",
   sunflower: styles.themeSwatchSun,
   tropical: styles.themeSwatchTropical,
+  neon: styles.themeSwatchNeon,
 };
 const themeLabel = (id: PanelTheme) => THEMES.find((option) => option.id === id)?.label ?? "Berry";
 
@@ -280,8 +287,11 @@ export default function PanelShell({ children }: { children: ReactNode }) {
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<PanelTheme>("berry");
+  const [themePilihan, setTheme] = useState<PanelTheme>("berry");
   const [themeOpen, setThemeOpen] = useState(false);
+  const milikSurya = me?.userId === SURYA_ID;
+  // Tema tersimpan di browser, bukan di akun: kalau akun lain login di browser yang sama, tema Surya tidak ikut dipakai.
+  const theme: PanelTheme = themePilihan === "neon" && me && !milikSurya ? "berry" : themePilihan;
   /**
    * Sidebar terlipat (mode ikon, desktop saja). Nilai asli dibaca dari atribut
    * `data-panel-sidebar` yang dipasang script di layout SEBELUM render pertama, jadi
@@ -869,7 +879,7 @@ export default function PanelShell({ children }: { children: ReactNode }) {
                   aria-label="Tutup pilihan tema"
                 />
                 <div className={styles.themeMenu} role="menu">
-                  {THEMES.map((option) => {
+                  {THEMES.filter((option) => option.id !== "neon" || milikSurya).map((option) => {
                     const active = theme === option.id;
                     return (
                       <button
@@ -921,7 +931,7 @@ export default function PanelShell({ children }: { children: ReactNode }) {
                 </svg>
               </span>
             ) : (
-              <img className={styles.av} src={AVATAR} alt={me?.name || "Lea"} width={40} height={40} />
+              <img className={styles.av} src={milikSurya ? AVATAR_SURYA : AVATAR} alt={me?.name || "Lea"} width={40} height={40} />
             )}
             <div>
               <b>{me?.name || "Lea"}</b>

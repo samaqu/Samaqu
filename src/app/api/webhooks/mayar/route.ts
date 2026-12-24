@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getMayarConfig, getMayarInvoice, getMayarTransaction } from "@/lib/mayar";
-import { notifyCustomerOrderPaid } from "@/lib/fonnte";
+import { kabariPembayaranDiterima } from "@/lib/order-paid-notify";
 import { sendOnce } from "@/lib/order-notify";
 import { syncCommissionStatus } from "@/lib/affiliate/commission";
 
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
     // dan kegagalan Fonnte tidak pernah menggagalkan webhook.
     if (order.customer_whatsapp) {
       await sendOnce(order.id, "paid", "WA pembayaran diterima (Mayar)", () =>
-        notifyCustomerOrderPaid({
+        kabariPembayaranDiterima(supabaseAdmin, order.id, {
           orderNumber: order.order_number,
           customerName: order.customer_name || "",
           customerWhatsapp: order.customer_whatsapp as string,

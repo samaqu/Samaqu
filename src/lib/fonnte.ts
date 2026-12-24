@@ -437,6 +437,13 @@ export interface OrderPaidNotification {
   total: number;
 }
 
+/** WA pembayaran diterima untuk PO dari website: menyebut barang dan estimasi, supaya tidak dikira langsung dikirim. */
+export interface PreorderPaidNotification extends OrderPaidNotification {
+  items: NewOrderNotificationItem[];
+  /** Teks estimasi, mis. "21 hari". */
+  estimate: string;
+}
+
 /** WA saat pre-order (PO) yang sudah Lunas dicatat. Satu pesan; tidak ada pesan "stok ready" terpisah. */
 export interface PreorderCreatedNotification {
   orderNumber: string;
@@ -641,6 +648,29 @@ export function buildOrderPaidMessage(order: OrderPaidNotification): string {
     `Total Pembayaran: ${rupiah(order.total)}`,
     "",
     `Pesanan ${ka} akan segera kami proses. Kami akan mengirimkan informasi nomor resi setelah pesanan dikirim.`,
+    "",
+    "Terima kasih telah berbelanja di SAMAQU.",
+  ].join("\n");
+}
+
+/** Pesan "pembayaran pre-order sudah kami terima" (PO yang dipesan sendiri lewat website). */
+export function buildPreorderPaidMessage(order: PreorderPaidNotification): string {
+  const ka = greetingName(order.customerName);
+  return [
+    `Halo ${ka},`,
+    "",
+    `Pembayaran pre-order ${ka} sudah kami terima.`,
+    "",
+    `Nomor Pesanan: ${order.orderNumber}`,
+    "Pesanan:",
+    whatsAppItemLines(order.items),
+    `Total Pembayaran: ${rupiah(order.total)}`,
+    "",
+    `Estimasi barang siap: ${order.estimate} sejak pembayaran diterima`,
+    "",
+    "Barangnya kami siapkan dulu, lalu semua item dikirim sekaligus. Nomor resi kami kirim di sini setelah paketnya jalan.",
+    "",
+    "Mohon diperhatikan, pesanan pre-order tidak dapat dibatalkan.",
     "",
     "Terima kasih telah berbelanja di SAMAQU.",
   ].join("\n");
@@ -923,6 +953,20 @@ export async function notifyCustomerOrderPaid(order: OrderPaidNotification): Pro
       nama: greetingName(order.customerName),
       nomor: order.orderNumber,
       total: rupiah(order.total),
+    }),
+  );
+}
+
+/** WA "pembayaran pre-order diterima". Dipanggil lewat `kabariPembayaranDiterima` (order-paid-notify.ts). */
+export async function notifyCustomerPreorderPaid(order: PreorderPaidNotification): Promise<boolean> {
+  return sendToCustomer(
+    order.customerWhatsapp,
+    await buildNotifikasi("pre-order-dibayar", buildPreorderPaidMessage(order), {
+      nama: greetingName(order.customerName),
+      nomor: order.orderNumber,
+      daftar_produk: whatsAppItemLines(order.items),
+      total: rupiah(order.total),
+      estimasi: order.estimate,
     }),
   );
 }
@@ -1495,6 +1539,19 @@ export function templateBawaanNotifikasi(): Record<string, string> {
     [rupiah(589000)]: p("total"),
   });
 
+  const preorderDibayar = buildPreorderPaidMessage({
+    orderNumber: p("nomor"),
+    customerName: p("nama"),
+    customerWhatsapp: p("wa"),
+    items: SAMPEL_ITEM,
+    total: 589000,
+    estimate: p("estimasi"),
+  });
+  hasil["pre-order-dibayar"] = gantiDenganPenanda(preorderDibayar, {
+    [whatsAppItemLines(SAMPEL_ITEM)]: p("daftar_produk"),
+    [rupiah(589000)]: p("total"),
+  });
+
   const preorder = buildPreorderCreatedMessage({
     orderNumber: p("nomor"),
     customerName: p("nama"),
@@ -1747,6 +1804,14 @@ export function katalogNotifikasi(): NotifikasiInfo[] {
       aktif: true,
       kapan: "Setelah pembayaran terverifikasi (webhook Mayar atau verifikasi admin)",
       isi: buildOrderPaidMessage({ ...pembeli, total: 589000 }),
+    },
+    {
+      key: "pre-order-dibayar",
+      label: "Pembayaran pre-order diterima (website)",
+      ke: "Pembeli",
+      aktif: true,
+      kapan: "Setelah pembayaran pre-order dari website terverifikasi (webhook Mayar atau verifikasi admin). Menggantikan \"Pembayaran diterima\" khusus pre-order",
+      isi: buildPreorderPaidMessage({ ...pembeli, items: SAMPEL_ITEM, total: 589000, estimate: "21 hari" }),
     },
     {
       key: "pre-order-dicatat",
