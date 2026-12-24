@@ -1,0 +1,92 @@
+/* Menu Transaksi & Pre-Order di HP (di bawah 720px). Laptop tidak berubah.
+ * Empat kelas di depan selektor supaya menang dari `panel-transaksi.css` dan aturan warna per tema. */
+.panel-tx .f-buka { display: none; }
+
+@media (max-width: 720px) {
+  /* Ringkasan: omset jadi kartu utama, total satu baris, sisanya berdampingan. */
+  .ops-root.panel-ops.panel-tx .ks-tx .k { padding: 13px 15px; border-radius: 18px; border-color: var(--line, #eee2e7); }
+  .ops-root.panel-ops.panel-tx .ks-tx .k b { font-size: 22px; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:nth-child(2) { padding: 18px 76px 18px 18px; border: 0; border-radius: 22px; background: var(--il-1, #c2255c); color: #fff; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:nth-child(2) :is(small, b, i) { color: #fff; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:nth-child(2) b { font-size: 29px; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:nth-child(1) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:nth-child(1) b { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 26px; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:nth-child(1) i { grid-column: 1; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:not(:nth-child(2)) .k-il { display: none; }
+  .ops-root.panel-ops.panel-tx .ks-tx .k:nth-child(2) .k-il { top: 50%; right: 18px; width: 46px; height: 46px; transform: translateY(-50%); }
+
+  /* Ringkasan Pre-Order: 2 x 2. */
+  .ops-root.panel-ops.panel-tx .ks:not(.ks-tx) { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ops-root.panel-ops.panel-tx .ks:not(.ks-tx) .k { padding: 13px 15px; border-color: var(--line, #eee2e7); }
+  .ops-root.panel-ops.panel-tx .ks:not(.ks-tx) .k b { margin: 2px 0; }
+  .ops-root.panel-ops.panel-tx .ks:not(.ks-tx) .k i { display: block; line-height: 1.4; }
+
+  /* Tab status: satu baris, digeser ke samping. */
+  .ops-root.panel-ops.panel-tx .bar .tabs { flex-wrap: nowrap; gap: 8px; margin: 0 -14px; padding: 2px 14px; border: 0; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+  .ops-root.panel-ops.panel-tx .bar .tabs::-webkit-scrollbar { display: none; }
+  .ops-root.panel-ops.panel-tx .bar .tab { min-height: 42px; padding: 0 14px; border: 1.5px solid var(--line, #eee2e7); border-radius: 99px; background: #fff; font-size: 13.5px; }
+  .ops-root.panel-ops.panel-tx .bar .tab.on { border-color: var(--il-1, #c2255c); background: var(--il-1, #c2255c); box-shadow: none; }
+
+  /* Cari + tombol filter, lalu bulan + belum dipacking. Sisanya di balik tombol filter. */
+  .ops-root.panel-ops.panel-tx .bar .f { display: grid; grid-template-columns: minmax(0, 1fr) auto 48px; gap: 10px; margin-top: 12px; }
+  .ops-root.panel-ops.panel-tx .bar .f > * { grid-column: 1 / -1; }
+  .ops-root.panel-ops.panel-tx .bar .f > input { grid-column: 1 / 3; width: 100%; min-width: 0; height: 48px; padding: 0 16px; border-width: 1.5px; border-radius: 15px; font-size: 16px; }
+  .ops-root.panel-ops.panel-tx .bar .f-buka { position: relative; grid-column: 3; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1.5px solid var(--line, #eee2e7); border-radius: 15px; background: #fff; color: inherit; cursor: pointer; }
+  .ops-root.panel-ops.panel-tx .bar .f-buka[aria-expanded="true"] { border-color: var(--il-1, #c2255c); color: var(--il-1, #c2255c); }
+  .ops-root.panel-ops.panel-tx .bar .f-buka em { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--cta, #c2255c); color: var(--cta-fg, #fff); font-size: 11.5px; font-style: normal; font-weight: 800; }
+  .ops-root.panel-ops.panel-tx .bar .ptx-month { display: flex; justify-content: space-between; height: 46px; padding: 0 2px; border-width: 1.5px; border-radius: 15px; }
+  .ops-root.panel-ops.panel-tx .bar .ptx-month button { width: 40px; height: 42px; padding: 0; font-size: 20px; }
+  .ops-root.panel-ops.panel-tx .bar .ptx-month b { min-width: 0; font-size: 14px; white-space: nowrap; }
+  .ops-root.panel-ops.panel-tx .bar .f:has(.packf) .ptx-month { grid-column: 1; }
+  .ops-root.panel-ops.panel-tx .bar .packf { grid-column: 2 / 4; order: 1; height: 46px; padding: 0 12px; border-width: 1.5px; border-radius: 15px; font-size: 13px; }
+  .ops-root.panel-ops.panel-tx .bar .f > :is(.relative, select, .btn-sec) { order: 2; }
+  .ops-root.panel-ops.panel-tx .bar .f:not(.buka) > :is(.relative, select, .f-export) { display: none; }
+  .ops-root.panel-ops.panel-tx .bar .f > select { width: 100%; height: 48px; padding: 0 14px; border-width: 1.5px; border-radius: 15px; font-size: 14.5px; }
+  .ops-root.panel-ops.panel-tx .bar .f > .relative > div:first-child { border: 1.5px solid var(--line, #eee2e7); border-radius: 15px; background: #fff; padding: 1px; }
+  .ops-root.panel-ops.panel-tx .bar .f > .relative > div:first-child > button { flex: 1 0 auto; justify-content: center; }
+  .ops-root.panel-ops.panel-tx .bar .f > .relative > div:first-child > button:only-child { justify-content: flex-start; }
+  .ops-root.panel-ops.panel-tx .bar .f > .btn-sec { min-height: 46px; border-radius: 15px; }
+  .ops-root.panel-ops.panel-tx .bar .f.buka > .btn-sec:has(+ .f-export) { grid-column: 1; }
+  .ops-root.panel-ops.panel-tx .bar .f.buka > .btn-sec + .f-export { grid-column: 2 / 4; }
+
+  /* Tombol utama melayang, selalu terjangkau jempol. */
+  .ops-root.panel-ops.panel-tx .bar .f > .btn { position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 15; display: inline-flex; align-items: center; min-height: 52px; padding: 0 22px; border-radius: 99px; font-size: 14.5px; font-weight: 700; box-shadow: 0 8px 22px rgba(15, 23, 42, .28); }
+
+  /* Kartu transaksi: nama dan status di atas, produk di tengah, total dan resi di bawah. */
+  .ops-root.panel-ops.panel-tx .tw { padding: 0 0 74px; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .ops-root.panel-ops.panel-tx .tw tbody { gap: 12px; padding: 0; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cust status" "no no" "product product" "total resi"; gap: 0 12px; padding: 15px 16px; border: 1px solid var(--line, #eee2e7); border-radius: 20px; background: #fff; box-shadow: none; }
+  /* Baris PO dengan tombol di kolom status: isi kolomnya dilepas ke grid kartu, tombolnya turun ke bawah kartu. */
+  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) { grid-template-areas: "cust status" "no sisa" "product product" "total resi"; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) { display: contents; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) .bd { grid-area: status; align-self: start; justify-self: end; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) small { grid-column: 1 / -1; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) small[data-testid="po-balance"] { grid-area: sisa; align-self: start; font-size: 12.5px; text-align: right; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) .btn-sec { min-height: 44px; margin: 12px 0 0 !important; font-size: 13.5px !important; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr:has(.btn-sec) td:nth-child(6) [data-testid="po-ready"] { grid-column: 1 / -1; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr:active { background: color-mix(in srgb, var(--il-3, #fbdde8) 25%, #fff); }
+  .ops-root.panel-ops.panel-tx .tw tbody td { min-width: 0; padding: 0; border: 0; background: none; }
+  .ops-root.panel-ops.panel-tx .tw tbody td::before { display: none; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(2) b { font-size: 16px; line-height: 1.35; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(2) small { margin: 0; font-size: 13px; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(1) { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 3px; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(1) .id { font-size: 13px; font-weight: 600; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(1) small { margin: 0; font-size: 12.5px; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(3) { margin: 12px 0; padding: 12px 0; border-top: 1px solid var(--line, #eee2e7); border-bottom: 1px solid var(--line, #eee2e7); border-radius: 0; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(3) > span { font-size: 14.5px; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(3) small { font-size: 13px; }
+  .ops-root.panel-ops.panel-tx .tw tbody tr td:nth-child(4).mono { grid-area: total; align-self: center; font-size: 17px; font-weight: 800; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(4) small { font-size: 12.5px; font-weight: 500; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(5) { grid-area: resi; align-self: center; text-align: right; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(5) .resi-no { font-size: 13px; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(5) .resi-empty:has(+ small) { display: none; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(5) small { font-size: 12.5px; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(6) { grid-area: status; }
+  .ops-root.panel-ops.panel-tx .tw td:nth-child(6) .bd { font-size: 12px; padding: 5px 11px; }
+}
+
+@media (max-width: 374px) {
+  .ops-root.panel-ops.panel-tx .bar .ptx-month button { width: 28px; }
+  .ops-root.panel-ops.panel-tx .bar .ptx-month b { font-size: 13px; }
+  .ops-root.panel-ops.panel-tx .bar .packf { gap: 5px; padding: 0 9px; font-size: 12.5px; }
+}

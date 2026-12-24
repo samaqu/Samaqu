@@ -14,7 +14,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, XCircle } from "lucide-react";
+import { Check, Plus, SlidersHorizontal, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { base44 } from "@/lib/ops-api";
 import { SALE_BASIS_NOTE, SALE_STATUSES, orderRevenue, saleCount } from "@/lib/transaksi";
@@ -109,6 +109,8 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   const [searchInput, setSearchInput] = useState("");
   const search = useDeferredValue(searchInput).trim();
   const [sourceFilter, setSourceFilter] = useState("all");
+  // HP: tanggal, sumber, dan export disembunyikan di balik tombol filter.
+  const [filterBuka, setFilterBuka] = useState(false);
   // Filter TAHAP (`order-flow`: Belum Bayar / Belum di Packing / …).
   const [stageFilter, setStageFilter] = useState("semua");
 
@@ -865,13 +867,19 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                 ))}
           </div>
 
-          <div className="f">
+          <div className={`f${filterBuka ? " buka" : ""}`}>
             <input
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Cari nama / nomor HP / No. Order..."
+              placeholder="Cari nama, HP, no. pesanan"
               aria-label="Cari transaksi"
             />
+            {isPanel ? (
+              <button type="button" className="f-buka" aria-expanded={filterBuka} aria-label="Filter lainnya" onClick={() => setFilterBuka((buka) => !buka)}>
+                <SlidersHorizontal size={19} aria-hidden="true" />
+                {selectedDate || sourceFilter !== "all" ? <em>{(selectedDate ? 1 : 0) + (sourceFilter !== "all" ? 1 : 0)}</em> : null}
+              </button>
+            ) : null}
             {/* Filter cepat khusus admin: antrean pesanan yang belum dipacking.
                 Bukan tab — packing adalah sub-status dari pesanan `diproses`. */}
             {isPoPage ? null : (
@@ -937,7 +945,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             {isPoPage ? null : (
               <button
                 type="button"
-                className="btn-sec"
+                className="btn-sec f-export"
                 onClick={handleExportPdf}
                 disabled={exportingPdf}
                 title={`Unduh laporan transaksi ${MONTHS[month]} ${year} (PDF)`}

@@ -13,6 +13,7 @@
  */
 import "@/app/(internal)/ops/ops.css";
 import "@/app/(internal)/panel-admin/panel-transaksi.css";
+import "@/app/(internal)/panel-admin/transaksi-hp.css";
 import OpsTransaksi from "@/app/(internal)/ops/transaksi/page";
 
 export default function PanelTransaksiPage() {

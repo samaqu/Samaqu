@@ -851,7 +851,9 @@ export default function PanelShell({ children }: { children: ReactNode }) {
               <rect x="3" y="5" width="18" height="16" rx="2" />
               <path d="M3 10h18M8 3v4M16 3v4" />
             </svg>
-            {tanggal}
+            <span className={styles.dateFull}>{tanggal}</span>
+            {/* HP: "24 Des", supaya tidak terpotong oleh tombol lain. */}
+            <span className={styles.dateShort}>{tanggal.replace(/^\S+ (\d+) (\S{3}).*$/, "$1 $2")}</span>
           </div>
           <div className={styles.themeWrap}>
             <button
