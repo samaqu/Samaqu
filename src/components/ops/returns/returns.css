@@ -1,5 +1,6 @@
 /* Daftar menu Return. Warna ikut tema panel (--il-*, --cta, ... dari panel.module.css); di dashboard ops memakai cadangan abu. */
-.rt { --ra: var(--il-1, #0f172a); --rs: color-mix(in srgb, var(--il-3, #e2e8f0) 45%, #fff); --ri: var(--plum, #0f172a); --rm: color-mix(in srgb, var(--mut, #64748b) 82%, var(--ri)); --rl: var(--line, #e2e8f0); display: grid; gap: 16px; padding: 20px 24px; color: var(--ri); }
+.rt, .rf { --ra: var(--il-1, #0f172a); --rs: color-mix(in srgb, var(--il-3, #e2e8f0) 45%, #fff); --ri: var(--plum, #0f172a); --rm: color-mix(in srgb, var(--mut, #64748b) 82%, var(--ri)); --rl: var(--line, #e2e8f0); }
+.rt { display: grid; gap: 16px; padding: 20px 24px; color: var(--ri); }
 /* Panel admin sudah memberi jarak tepi sendiri. */
 .panel-ops .rt { padding: 4px 0; }
 .ops-root.panel-ops:has(> .rt) { background: transparent; }
@@ -71,4 +72,103 @@
   .rt td { padding: 0; border: 0; }
   .rt td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: var(--rm); }
   .rt td.lebar { grid-column: 1 / -1; }
+}
+
+/* Form ajukan retur: tiga langkah berurutan, tagihan dan tombol simpan selalu terlihat di bawah. */
+.rf { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: flex-end; color: var(--ri); }
+.rf-tirai { position: absolute; inset: 0; background: rgba(10, 18, 30, .5); }
+.rf aside { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 540px; height: 100%; background: var(--canvas, #f1f5f9); }
+.rf-kepala { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 14px 14px 22px; background: var(--ra); color: #fff; }
+.rf-kepala h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.015em; }
+.rf-kepala button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--ra) 80%, #000); color: #fff; cursor: pointer; }
+.rf-isi { flex: 1; display: grid; align-content: start; gap: 12px; min-height: 0; padding: 14px; overflow-y: auto; }
+.rf-kaki { display: grid; gap: 10px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rl); background: #fff; }
+.rf-total { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 14px; font-weight: 600; }
+.rf-total small { display: block; font-size: 12.5px; font-weight: 500; color: var(--rm); }
+.rf-total b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.rf-simpan { min-height: 52px; border: 0; border-radius: 15px; background: var(--cta, #0f172a); color: var(--cta-fg, #fff); font-size: 15.5px; font-weight: 800; cursor: pointer; }
+.rf-simpan:disabled { background: #e6e9ee; color: #4b5563; cursor: not-allowed; }
+.rf :is(button, input, textarea, summary):focus-visible { outline: 3px solid var(--il-2, #94a3b8); outline-offset: 2px; }
+
+.rf-langkah { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border: 1px solid var(--rl); border-radius: 20px; background: #fff; }
+.rf-langkah > header { display: flex; align-items: center; gap: 11px; }
+.rf-langkah > header i { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ra); color: #fff; font-size: 14px; font-style: normal; font-weight: 800; }
+.rf-langkah h3 { margin: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -.01em; }
+.rf-langkah header p { margin: 1px 0 0; font-size: 13px; color: var(--rm); }
+.rf-label, .rf-isian label > span:first-child, .rf-dua label > span { display: block; margin: 0 0 7px; font-size: 13.5px; font-weight: 700; }
+.rf-label small, .rf-isian em { font-size: 12.5px; font-style: normal; font-weight: 500; color: var(--rm); }
+.rf :is(input:not([type="checkbox"]), textarea) { width: 100%; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--rl); border-radius: 13px; background: #fff; color: var(--ri); font-size: 16px; font-weight: 600; }
+.rf textarea { padding: 11px 14px; resize: vertical; }
+.rf :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--rm) 80%, #fff); font-weight: 500; }
+.rf-cari { position: relative; }
+.rf-cari svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--rm); pointer-events: none; }
+.rf .rf-cari input { padding-left: 42px; }
+.rf-daftar { max-height: 340px; overflow-y: auto; border: 1px solid var(--rl); border-radius: 14px; }
+.rf-judul { margin: 0; padding: 11px 14px 5px; font-size: 13px; font-weight: 700; color: var(--rm); }
+.rf-kosong { display: grid; justify-items: start; gap: 10px; margin: 0; padding: 14px; font-size: 13.5px; line-height: 1.5; color: var(--rm); }
+.rf-baris { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid var(--rl); background: none; color: var(--ri); text-align: left; cursor: pointer; }
+.rf-daftar > .rf-baris:last-child, .rf-daftar > div:last-child > .rf-baris[aria-expanded="false"] { border-bottom: 0; }
+.rf-baris:hover { background: var(--rs); }
+.rf-baris > span { min-width: 0; }
+.rf-baris b, .rf-terpilih b, .rf-centang b { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.35; }
+.rf-baris small, .rf-terpilih small, .rf-centang small { display: block; font-size: 13px; line-height: 1.45; color: var(--rm); }
+.rf-baris em { flex: none; font-size: 12.5px; font-style: normal; font-weight: 600; color: #17714a; white-space: nowrap; }
+.rf-baris em.habis { color: var(--rm); }
+.rf-series { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 10px 14px 14px; border-bottom: 1px solid var(--rl); background: color-mix(in srgb, var(--rs) 45%, #fff); }
+.rf-series button { padding: 10px 12px; border: 1.5px solid var(--rl); border-radius: 12px; background: #fff; color: var(--ri); text-align: left; cursor: pointer; }
+.rf-series button:hover:not(:disabled) { border-color: var(--ra); }
+.rf-series :is(b, small) { display: block; font-size: 13.5px; }
+.rf-series small { font-size: 12.5px; color: var(--rm); }
+.rf-terpilih { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--rs); }
+.rf-tautan { flex: none; min-height: 32px; padding: 0; border: 0; background: none; color: var(--ra); font-size: 13.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-align: left; cursor: pointer; }
+.rf-tautan.bahaya { color: #a32018; }
+.rf-manual { justify-self: start; }
+.rf-kedua { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 16px; border: 1.5px solid var(--ra); border-radius: 13px; background: #fff; color: var(--ra); font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.rf-info { margin: 0; padding: 11px 14px; border-radius: 13px; background: var(--rs); font-size: 13px; line-height: 1.5; }
+.rf-info button { margin-left: 6px; }
+.rf-galat { margin: 0; padding: 11px 14px; border-radius: 13px; background: #fde8e8; color: #8f1d1d; font-size: 13.5px; font-weight: 600; }
+
+.rf-barang { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 13px 14px; border: 1.5px solid var(--rl); border-radius: 16px; }
+.rf-barang.on { border-color: var(--ra); }
+.rf-centang { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 12px; cursor: pointer; }
+.rf-centang input { width: 22px; height: 22px; accent-color: var(--ra); }
+.rf-centang em { font-size: 13.5px; font-style: normal; font-weight: 700; white-space: nowrap; }
+.rf-blok { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.rf-blok .rf-label { margin: 0; }
+.rf-blok.sebaris { display: flex; align-items: center; justify-content: space-between; }
+.rf-segmen { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--rs); }
+.rf-segmen button { flex: 1; min-height: 40px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ri); font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.rf-segmen button[aria-pressed="true"] { background: var(--ra); color: #fff; }
+.rf-ukuran { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.rf-ukuran button { min-height: 54px; padding: 6px 4px; border: 1.5px solid var(--rl); border-radius: 13px; background: #fff; color: var(--ri); cursor: pointer; }
+.rf-ukuran b { display: block; font-size: 15.5px; font-weight: 800; line-height: 1.25; }
+.rf-ukuran small { font-size: 12px; color: var(--rm); }
+.rf-ukuran button[aria-pressed="true"] { border-color: var(--ra); background: var(--ra); color: #fff; }
+.rf-ukuran button[aria-pressed="true"] small { color: #fff; }
+.rf :is(.rf-ukuran, .rf-series) button:disabled { border-style: dashed; background: #f6f7f9; color: #6b7280; cursor: not-allowed; }
+.rf-jumlah { display: flex; align-items: center; gap: 6px; }
+.rf-jumlah button { width: 44px; height: 44px; border: 1.5px solid var(--rl); border-radius: 13px; background: #fff; color: var(--ri); font-size: 20px; font-weight: 700; cursor: pointer; }
+.rf-jumlah button:disabled { opacity: .4; }
+.rf .rf-jumlah input { width: 56px; min-height: 44px; padding: 0; text-align: center; }
+.rf-chip { display: flex; flex-wrap: wrap; gap: 7px; }
+.rf-chip button { min-height: 38px; padding: 0 14px; border: 1.5px solid var(--rl); border-radius: 99px; background: #fff; color: var(--ri); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.rf-chip button[aria-pressed="true"] { border-color: var(--ra); background: var(--ra); color: #fff; }
+.rf-chip + input { margin-top: 10px; }
+.rf-selisih { padding: 12px 14px; border-radius: 13px; background: var(--rs); font-size: 14px; }
+.rf-selisih p { margin: 0; font-weight: 600; }
+.rf-selisih small { font-size: 13px; color: var(--rm); }
+.rf summary { width: fit-content; padding: 6px 0; color: var(--ra); font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.rf-isian { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.rf-isian label { display: block; }
+.rf-isian label > small { display: block; margin-top: 6px; font-size: 13px; color: var(--rm); }
+.rf-isian label > small.salah { color: #a32018; font-weight: 600; }
+.rf-isian label > small.ingat { color: #7a4a00; font-weight: 600; }
+.rf-sejajar { display: flex; gap: 8px; }
+.rf-dua { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.rf-tiga { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rf-lain[open] { display: grid; gap: 14px; }
+
+@media (max-width: 480px) {
+  .rf-tiga { grid-template-columns: 1fr 1fr; }
+  .rf-tiga label:first-child { grid-column: 1 / -1; }
 }

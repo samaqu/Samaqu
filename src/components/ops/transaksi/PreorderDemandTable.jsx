@@ -1,10 +1,15 @@
+import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { groupDemand } from "@/lib/preorder";
+import "@/components/ops/tema-panel.css";
+import "./kebutuhan-po.css";
 
-const tone = (short) => (short > 0 ? "bg-red-100 text-red-700" : "bg-emerald-50 text-emerald-700");
+/** HP: produk yang langsung tampil; sisanya lewat tombol supaya daftar pesanan tidak terdorong jauh ke bawah. */
+const TAMPIL_AWAL = 3;
 
 /** Kebutuhan barang PO: satu baris per produk, ukuran jadi kolom. HP: kartu (tanpa geser samping). */
 export default function PreorderDemandTable({ demand, onRestock }) {
+  const [semua, setSemua] = useState(false);
   const { sizes, rows } = groupDemand(demand);
   const grid = { gridTemplateColumns: `minmax(0,2.4fr) repeat(${sizes.length}, minmax(0,1fr)) minmax(0,1fr) minmax(0,1fr)` };
   const totalNeed = rows.reduce((n, r) => n + r.total, 0);
@@ -13,23 +18,19 @@ export default function PreorderDemandTable({ demand, onRestock }) {
   const label = (row) => [row.series.join(", "), row.color === "default" ? "" : row.color].filter(Boolean).join(" · ");
 
   return (
-    <div data-testid="preorder-demand" className="mb-3 overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-[#1a1d28] dark:text-white">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-        <p className="text-sm font-black">Kebutuhan barang pre-order</p>
-        <p className="text-xs font-semibold text-slate-500">
-          {totalNeed} pcs dibutuhkan · <span className={totalShort ? "text-red-600" : "text-emerald-600"}>{totalShort ? `kurang ${totalShort} pcs` : "stok cukup"}</span>
-        </p>
+    <section data-testid="preorder-demand" className="tp kb">
+      <header className="kb-kepala">
+        <div>
+          <h2>{totalShort ? `Kurang ${totalShort} pcs untuk pre-order` : "Stok cukup untuk semua pre-order"}</h2>
+          <p>{totalNeed - totalShort} dari {totalNeed} pcs yang dibutuhkan sudah ada stoknya.</p>
+          <div className="kb-batang" aria-hidden="true"><i style={{ width: `${totalNeed ? ((totalNeed - totalShort) / totalNeed) * 100 : 0}%` }} /></div>
+        </div>
         {onRestock ? (
-          <button
-            type="button"
-            data-testid="po-restock-open"
-            onClick={onRestock}
-            className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-amber-600 active:scale-95"
-          >
-            <PackagePlus size={16} strokeWidth={2.2} aria-hidden="true" /> Isi barang datang
+          <button type="button" data-testid="po-restock-open" onClick={onRestock}>
+            <PackagePlus size={18} strokeWidth={2.2} aria-hidden="true" /> Isi barang datang
           </button>
         ) : null}
-      </div>
+      </header>
 
       <div className="hidden md:block">
         <div className="grid divide-x divide-slate-200 bg-slate-50 text-center text-[11px] font-black uppercase tracking-wider text-slate-500 dark:divide-slate-800 dark:bg-slate-900" style={grid}>
@@ -66,32 +67,29 @@ export default function PreorderDemandTable({ demand, onRestock }) {
         </div>
       </div>
 
-      <div className="md:hidden">
-        {rows.map((row) => (
-          <div key={row.key} className="border-t border-slate-100 px-4 py-3 dark:border-slate-800">
-            <div className="flex items-start justify-between gap-2">
-              <span className="min-w-0">
-                <b className="block text-sm">{row.name}</b>
-                <span className="block text-[11px] text-slate-500">{label(row)}</span>
-              </span>
-              <span className="shrink-0 text-right text-sm font-black">
-                {row.total} pcs
-                <small className={`block text-[11px] ${row.short ? "text-red-600" : "text-emerald-600"}`}>{row.short ? `kurang ${row.short}` : "cukup"}</small>
-              </span>
+      <div className="kb-hp">
+        {(semua ? rows : rows.slice(0, TAMPIL_AWAL)).map((row) => (
+          <article key={row.key}>
+            <div className="kb-nama">
+              <span><b>{row.name}</b><small>{label(row)}</small></span>
+              <em className={row.short ? "kurang" : "cukup"}>{row.short ? `Kurang ${row.short}` : "Cukup"}</em>
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <ul>
               {row.cells.map((c) => (
-                <span key={c.size} className={`rounded-lg px-2.5 py-1 text-xs font-black ${tone(c.short)}`}>
-                  {c.size}: {c.need}{c.short ? ` (−${c.short})` : ""}
-                </span>
+                <li key={c.size} className={c.short ? "kurang" : ""}>
+                  <span>{c.size}</span>
+                  <b>{c.need}</b>
+                  <small>{c.short ? `kurang ${c.short}` : "ada"}</small>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </article>
         ))}
+        {rows.length > TAMPIL_AWAL ? (
+          <button type="button" aria-expanded={semua} onClick={() => setSemua((buka) => !buka)}>{semua ? "Tampilkan lebih sedikit" : `Lihat ${rows.length - TAMPIL_AWAL} produk lainnya`}</button>
+        ) : null}
       </div>
-      <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500 dark:border-slate-800">
-        Angka = jumlah dibutuhkan, kotak merah = stok kurang. Series yang berbagi stok digabung. Barang yang sudah diambil dari stok tidak dihitung.
-      </p>
-    </div>
+      <p className="kb-catatan">Angka besar = jumlah yang dibutuhkan pre-order. Series yang berbagi stok digabung.</p>
+    </section>
   );
 }

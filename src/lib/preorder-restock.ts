@@ -27,7 +27,7 @@ export type RestockRow = {
 export type RestockLine = DemandLine & { product_id?: string };
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL"];
-const sizeRank = (s: string) => SIZE_ORDER.indexOf(s) + 1 || SIZE_ORDER.length + 1;
+export const sizeRank = (s: string) => SIZE_ORDER.indexOf(s) + 1 || SIZE_ORDER.length + 1;
 
 export function restockRows(lines: RestockLine[]): RestockRow[] {
   const rows = new Map<string, RestockRow>();

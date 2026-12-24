@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
      * retur. Tolak di sini supaya datanya tidak terlanjur salah: pemanggil harus mencari ulang
      * pesanan aslinya.
      */
-    const SAMAQU_ORDER_RE = /^(?:SMQ|CYO|OPS)-[A-Z0-9]+-[A-Z0-9]+$/i;
+    const SAMAQU_ORDER_RE = /^(?:SMQ|CYO|OPS|FCH)-[A-Z0-9]+-[A-Z0-9]+$/i;
     const orderNumberIsSamaqu = SAMAQU_ORDER_RE.test(orderNumber);
     if (manual && orderNumberIsSamaqu) {
       return bad(

@@ -31,15 +31,17 @@ import {
 } from "@/lib/jnt/track-status";
 import { formatRupiah, formatTanggalJamID, formatTanggalSingkatID } from "@/components/ops/transaksi/transaksi-format";
 import { PanelDetailFooter, PanelDetailShell, PanelLacakModal } from "@/components/ops/transaksi/PanelDetailPesanan";
+import { sizeRank } from "@/lib/preorder-restock";
+import { useBodyScrollLock } from "@/lib/use-scroll-lock";
 import { bandingkanBarang, perluDiproses, statusRetur } from "@/lib/retur-tampilan";
 import "./returns.css";
 
 /**
- * Format nomor pesanan SAMAQU (SMQ-… website, CYO-… Open Order, OPS-… transaksi manual).
+ * Format nomor pesanan SAMAQU (SMQ-… website, CYO-… Open Order, OPS-… transaksi manual, FCH-… promo).
  * Nomor berformat ini PASTI ada di tabel `orders`, jadi tidak boleh diperlakukan sebagai
  * "pesanan manual/referensi bebas" — itu yang dulu membuat retur tersimpan tanpa order_id.
  */
-const ORDER_NUMBER_FORMAT = /^(?:SMQ|CYO|OPS)-[A-Z0-9]+-[A-Z0-9]+$/i;
+const ORDER_NUMBER_FORMAT = /^(?:SMQ|CYO|OPS|FCH)-[A-Z0-9]+-[A-Z0-9]+$/i;
 
 /** Warna ops: warna asli, atau turunan dari nama produk (tanpa teks "default"). */
 const titleCaseColor = (value) =>
@@ -91,9 +93,85 @@ const looksLikeIdentityBlock = (value) => {
   return text.length > 40;
 };
 
-const inputClass =
-  "w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/20 dark:focus:ring-white/20";
-const labelClass = "block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1";
+const angka = (value) => Number(String(value || "").replace(/\D/g, "")) || 0;
+const urutUkuran = (stock) => Object.keys(stock || {}).sort((a, b) => sizeRank(a) - sizeRank(b) || a.localeCompare(b));
+/** Isian pengganti yang dikosongkan saat admin berganti cara tukar atau memilih ulang. */
+const TANPA_PENGGANTI = { replacement_variant_id: "", replacement_product_id: "", replacement_color: "", replacement_size: "", replacement_price: "" };
+const ALASAN = ["Kekecilan", "Kebesaran", "Salah kirim", "Barang cacat", "Tidak cocok"];
+
+/** Pilihan berdampingan (dua atau tiga tombol). */
+function Segmen({ label, value, options, onChange }) {
+  return (
+    <div className="rf-segmen" role="group" aria-label={label}>
+      {options.map(([key, teks]) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>{teks}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Tombol ukuran + sisa stok. `butuh` = jumlah yang harus tersedia; 0 = stok habis tetap boleh dipilih (barang asal). */
+function PilihUkuran({ stock, value, butuh = 0, kecuali = "", onChange }) {
+  return (
+    <div className="rf-ukuran">
+      {urutUkuran(stock)
+        .filter((size) => size.toUpperCase() !== String(kecuali).toUpperCase())
+        .map((size) => {
+          const sisa = Number(stock[size]) || 0;
+          return (
+            <button key={size} type="button" aria-pressed={value === size} disabled={butuh > 0 && sisa < butuh} onClick={() => onChange(size)}>
+              <b>{size}</b>
+              <small>{sisa <= 0 ? "habis" : butuh > sisa ? `cuma ${sisa}` : `sisa ${sisa}`}</small>
+            </button>
+          );
+        })}
+    </div>
+  );
+}
+
+function Jumlah({ value, max, onChange }) {
+  const qty = Number(value) || 1;
+  return (
+    <div className="rf-jumlah">
+      <button type="button" aria-label="Kurangi jumlah" disabled={qty <= 1} onClick={() => onChange(qty - 1)}>−</button>
+      <input type="text" inputMode="numeric" aria-label="Jumlah" value={value} onChange={(event) => onChange(Math.max(1, Math.min(max, angka(event.target.value) || 1)))} />
+      <button type="button" aria-label="Tambah jumlah" disabled={qty >= max} onClick={() => onChange(qty + 1)}>+</button>
+    </div>
+  );
+}
+
+/** Kalimat selisih harga + isian harga khusus (jarang dipakai, jadi dilipat). */
+function SelisihHarga({ asal, pengganti, qty, hargaAsal, hargaPengganti, onAsal, onPengganti }) {
+  const dari = angka(hargaAsal) || asal;
+  const jadi = angka(hargaPengganti) || pengganti;
+  const selisih = (jadi - dari) * (Number(qty) || 1);
+  return (
+    <div className="rf-selisih">
+      <p>
+        {selisih === 0 ? "Harganya sama, tidak ada selisih." : selisih > 0 ? <>Lebih mahal, customer tambah <b>Rp {formatRupiah(selisih)}</b></> : <>Lebih murah, dikembalikan ke customer <b>Rp {formatRupiah(-selisih)}</b></>}
+      </p>
+      <small>Rp {formatRupiah(dari)} jadi Rp {formatRupiah(jadi)}{Number(qty) > 1 ? `, ${qty} barang` : ""}</small>
+      <details>
+        <summary>Harganya beda dari katalog?</summary>
+        <div className="rf-dua">
+          {onAsal ? (
+            <label><span>Harga barang lama</span><input value={hargaAsal} inputMode="numeric" placeholder={formatRupiah(asal)} onChange={(event) => onAsal(event.target.value.replace(/\D/g, ""))} /></label>
+          ) : null}
+          <label><span>Harga pengganti</span><input value={hargaPengganti} inputMode="numeric" placeholder={formatRupiah(pengganti)} onChange={(event) => onPengganti(event.target.value.replace(/\D/g, ""))} /></label>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function Langkah({ nomor, judul, ket, children }) {
+  return (
+    <section className="rf-langkah">
+      <header><i aria-hidden="true">{nomor}</i><div><h3>{judul}</h3>{ket ? <p>{ket}</p> : null}</div></header>
+      {children}
+    </section>
+  );
+}
 
 /**
  * Stepper & kartu status retur untuk panel detail.
@@ -137,7 +215,7 @@ const RETUR_NADA_WARNA = {
  * `value` berisi: replacement_variant_id (`product_id||color`), replacement_product_id,
  * replacement_color, replacement_size.
  */
-function SeriesReplacementPicker({ value, groups, onChange, qty, originalProductId, originalSize }) {
+function SeriesReplacementPicker({ value, groups, onChange, qty, originalProductId }) {
   const [search, setSearch] = useState("");
   const [catChip, setCatChip] = useState("all");
   const [openKey, setOpenKey] = useState("");
@@ -197,7 +275,6 @@ function SeriesReplacementPicker({ value, groups, onChange, qty, originalProduct
     ? groups.find((group) => group.product_id === activeVariant.product_id) || null
     : null;
   const stockMap = activeVariant?.stock_efektif || activeVariant?.stock || {};
-  const sizes = Object.keys(stockMap).sort();
 
   const chooseVariant = (variant) => {
     onChange({
@@ -211,208 +288,72 @@ function SeriesReplacementPicker({ value, groups, onChange, qty, originalProduct
   };
 
   const reset = () => {
-    onChange({
-      replacement_variant_id: "",
-      replacement_product_id: "",
-      replacement_color: "",
-      replacement_size: "",
-      replacement_price: "",
-    });
+    onChange(TANPA_PENGGANTI);
     setOpenKey("");
   };
 
-  /* ── Series sudah terpilih: ringkasan + ukuran ── */
   if (activeVariant && activeGroup) {
     return (
-      <div className="space-y-2">
-        <div className="rounded-xl border-2 border-slate-900 p-2.5 dark:border-white">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                {activeGroup.name}
-                {activeGroup.series ? ` · ${activeGroup.series}` : ""}
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {[activeGroup.kain ? `Kain ${activeGroup.kain}` : null, activeGroup.category]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={reset}
-              className="shrink-0 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              Ganti
-            </button>
+      <>
+        <div className="rf-terpilih">
+          <div>
+            <b>{activeGroup.name}</b>
+            <small>{[activeGroup.series, activeGroup.kain ? `Kain ${activeGroup.kain}` : "", displayColor(activeVariant.color, activeGroup)].filter((teks) => teks && teks !== "-").join(", ")}</small>
           </div>
-
-          <div className="mt-2">
-            <label className={labelClass}>Ukuran pengganti</label>
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-              {sizes.map((size) => {
-                const sisa = Number(stockMap[size]) || 0;
-                const active = value.replacement_size === size;
-                const insufficient = sisa < Number(qty || 1);
-                return (
-                  <button
-                    key={size}
-                    type="button"
-                    disabled={insufficient}
-                    onClick={() => onChange({ replacement_size: size, replacement_price: "" })}
-                    className={`rounded-lg border-2 px-2 py-1.5 text-center text-xs font-bold ${
-                      active
-                        ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
-                        : insufficient
-                          ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-900"
-                          : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <span className="block">{size}</span>
-                    <span className="block text-[10px] font-semibold opacity-70">
-                      {insufficient ? "habis" : sisa}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-              Asal {originalSize} → {value.replacement_size || "—"}
-              {value.replacement_size ? `: sisa ${Number(stockMap[value.replacement_size] || 0)}` : ""}
-            </p>
-          </div>
+          <button type="button" className="rf-tautan" onClick={reset}>Ganti</button>
         </div>
-      </div>
+        <p className="rf-label">Ukuran pengganti</p>
+        <PilihUkuran stock={stockMap} value={value.replacement_size} butuh={Number(qty) || 1} onChange={(size) => onChange({ replacement_size: size, replacement_price: "" })} />
+      </>
     );
   }
 
-  /* ── Daftar PRODUK (dikelompokkan) → chip series ── */
   return (
-    <div className="space-y-1.5">
-      <input
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder="Cari produk… (mis. ash grey, b-01)"
-        className={inputClass}
-      />
-
+    <>
+      <div className="rf-cari">
+        <Search size={17} aria-hidden="true" />
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari produk pengganti" aria-label="Cari produk pengganti" />
+      </div>
       {categories.length > 1 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {[{ key: "all", label: "Semua" }, ...categories.map((c) => ({ key: c, label: c }))].map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => setCatChip(chip.key)}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                catChip === chip.key
-                  ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-              }`}
-            >
-              {chip.label}
-            </button>
+        <div className="rf-chip">
+          {["all", ...categories].map((key) => (
+            <button key={key} type="button" aria-pressed={catChip === key} onClick={() => setCatChip(key)}>{key === "all" ? "Semua" : key}</button>
           ))}
         </div>
       ) : null}
-
-      <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        {filtered.length === 0 ? (
-          <p className="p-3 text-[11px] font-semibold text-slate-400">Produk tidak ditemukan.</p>
-        ) : (
-          filtered.map((group) => {
-            const expanded = openKey === group.key;
-            // Produk asal tidak ditawarkan (jalurnya "Tukar ukuran"), tapi series lain tetap.
-            const seriesList = group.variants.filter(
-              (variant) => variant.product_id !== originalProductId,
-            );
-            const sisa = seriesList.reduce((sum, variant) => sum + stockOf(variant), 0);
-            return (
-              <div key={group.key} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setOpenKey(expanded ? "" : group.key)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
-                      {group.name}
-                    </span>
-                    <span className="block truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      {[
-                        group.kain ? `Kain ${group.kain}` : null,
-                        group.category,
-                        `${seriesList.length} series`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                  <span
-                    className={`shrink-0 text-[11px] font-bold ${
-                      sisa <= 0 ? "text-slate-400" : "text-emerald-600 dark:text-emerald-400"
-                    }`}
-                  >
-                    {sisa <= 0 ? "habis" : `sisa ${sisa}`}
-                  </span>
-                </button>
-
-                {expanded ? (
-                  <div className="px-3 pb-2">
-                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Series
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                      {seriesList.map((variant) => {
-                        const stok = stockOf(variant);
-                        const habis = stok <= 0;
-                        const harga =
-                          Object.values(variant.prices || {}).find((p) => Number(p) > 0) ||
-                          Number(variant.price) ||
-                          0;
-                        return (
-                          <button
-                            key={`${variant.product_id}-${variant.color}`}
-                            type="button"
-                            disabled={habis}
-                            onClick={() => chooseVariant(variant)}
-                            className={`rounded-xl border-2 px-2.5 py-1.5 text-left transition-colors ${
-                              habis
-                                ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60 dark:border-slate-700 dark:bg-slate-900"
-                                : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                            }`}
-                          >
-                            <span
-                              className={`block truncate text-xs font-bold ${
-                                habis ? "text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-white"
-                              }`}
-                            >
-                              {variant.series_name || "Tanpa series"}
-                            </span>
-                            <span className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                              Rp {formatRupiah(harga)}
-                            </span>
-                            <span
-                              className={`block text-[10.5px] font-bold ${
-                                habis ? "text-slate-400 dark:text-slate-500" : "text-emerald-600 dark:text-emerald-400"
-                              }`}
-                            >
-                              {habis ? "habis" : `sisa ${stok}`}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })
-        )}
+      <div className="rf-daftar">
+        {filtered.length === 0 ? <p className="rf-kosong">Produk tidak ditemukan.</p> : null}
+        {filtered.map((group) => {
+          const expanded = openKey === group.key;
+          // Produk asal tidak ditawarkan (jalurnya "Ukuran lain"), tapi series lain tetap.
+          const seriesList = group.variants.filter((variant) => variant.product_id !== originalProductId);
+          const sisa = seriesList.reduce((sum, variant) => sum + stockOf(variant), 0);
+          return (
+            <div key={group.key}>
+              <button type="button" className="rf-baris" aria-expanded={expanded} onClick={() => setOpenKey(expanded ? "" : group.key)}>
+                <span><b>{group.name}</b><small>{[group.kain ? `Kain ${group.kain}` : "", `${seriesList.length} series`].filter(Boolean).join(", ")}</small></span>
+                <em className={sisa > 0 ? "" : "habis"}>{sisa > 0 ? `sisa ${sisa}` : "habis"}</em>
+              </button>
+              {expanded ? (
+                <div className="rf-series">
+                  {seriesList.map((variant) => {
+                    const stok = stockOf(variant);
+                    const harga = Object.values(variant.prices || {}).find((p) => Number(p) > 0) || Number(variant.price) || 0;
+                    return (
+                      <button key={`${variant.product_id}-${variant.color}`} type="button" disabled={stok <= 0} onClick={() => chooseVariant(variant)}>
+                        <b>{variant.series_name || "Tanpa series"}</b>
+                        <small>Rp {formatRupiah(harga)}</small>
+                        <small>{stok > 0 ? `sisa ${stok}` : "habis"}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
-      <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-        Pilih produk dulu (cari produk → series → ukuran)
-      </p>
-    </div>
+    </>
   );
 }
 
@@ -440,13 +381,6 @@ export default function ReturnsView({ variant = "ops" }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState(null);
-
-  const accent = isPanel
-    ? "bg-[#c2255c] hover:bg-[#9d174d] text-white"
-    : "bg-slate-900 hover:bg-slate-800 text-white";
-  const accentSoft = isPanel
-    ? "border-[#f3c7d6] text-[#c2255c] hover:bg-[#fdf3f7] dark:border-rose-900/50 dark:text-rose-300 dark:hover:bg-rose-900/20"
-    : "border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800";
 
   const { data: returns = [], isLoading } = useQuery({
     queryKey: ["returns"],
@@ -670,9 +604,6 @@ export default function ReturnsView({ variant = "ops" }) {
       {createOpen ? (
         <CreateReturnDrawer
           type={tab}
-          isPanel={isPanel}
-          accent={accent}
-          accentSoft={accentSoft}
           variants={variants}
           onClose={() => setCreateOpen(false)}
           onCreated={(created) => {
@@ -687,8 +618,6 @@ export default function ReturnsView({ variant = "ops" }) {
         <ReturnDetailDrawer
           record={detail}
           isPanel={isPanel}
-          accent={accent}
-          accentSoft={accentSoft}
           onClose={() => setDetail(null)}
           onChanged={(updated) => {
             setDetail(updated);
@@ -706,7 +635,7 @@ export default function ReturnsView({ variant = "ops" }) {
 
 /* ───────────────────────── Create drawer ───────────────────────── */
 
-function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClose, onCreated }) {
+function CreateReturnDrawer({ type, variants, onClose, onCreated }) {
   const isExchange = type === "tukar_size";
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState(null);
@@ -750,8 +679,6 @@ function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClo
 
   const variantOf = (variantId) => (variants || []).find((variant) => variant.id === variantId) || null;
 
-  const sizesOf = (variant) => Object.keys(variant?.stock_efektif || variant?.stock || {}).sort();
-
   /**
    * Picker produk pengganti (tukar series). Memakai sumber data yang SAMA dengan picker
    * produk asal (`variants` dari /api/ops/product-variants), jadi tidak ada query kedua.
@@ -770,12 +697,6 @@ function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClo
 
   /** Apakah hasil tukar ini mengganti produk (bukan hanya ukuran pada produk yang sama). */
   const isSeriesSwap = (value) => Boolean(value?.replacement_product_id);
-
-  /**
-   * Mode tukar: "size" (perilaku lama) atau "series" (produk/series diganti).
-   * Default "size" supaya tampilan & alur yang sudah biasa dipakai tidak berubah.
-   */
-  const [swapMode, setSwapMode] = useState("size");
 
   /**
    * Ongkir J&T untuk pengganti. `status` menjelaskan kondisi hitungan supaya admin tidak
@@ -859,6 +780,8 @@ function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClo
     replacement_product_id: "",
     replacement_color: "",
     price: "",
+    // Cara tukar per barang: "size" (ukuran lain) atau "series" (produk/series lain).
+    cara: "size",
   });
 
   const updateManualItem = (key, patch) => {
@@ -952,6 +875,7 @@ function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClo
         replacement_product_id: "",
         replacement_color: "",
         condition: "sellable",
+        cara: "size",
       };
     }
     setSelected(next);
@@ -1090,7 +1014,7 @@ function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClo
       ? { city: order.shipping_city, kecamatan: order.shipping_kecamatan }
       : { city: manualCity, kecamatan: manualKecamatan };
     if (!destination.city || !destination.kecamatan) {
-      setOngkirState({ status: "error", message: "Kota & kecamatan belum lengkap — isi alamat dulu.", grams: 0 });
+      setOngkirState({ status: "error", message: "Kota dan kecamatannya belum lengkap.", grams: 0 });
       return;
     }
 
@@ -1152,7 +1076,7 @@ function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClo
       setShippingOut(String(Math.round(Number(cheapest.cost) || 0)));
       setOngkirState({
         status: "ok",
-        message: `${cheapest.service || cheapest.description || "J&T"} · Rp ${formatRupiah(Number(cheapest.cost) || 0)} (dari J&T, bisa diubah manual)`,
+        message: `Tarif J&T ${cheapest.service || cheapest.description || ""}`.trim() + (json?.weight_grams ? `, berat ${json.weight_grams} gram` : ""),
         grams: Number(json?.weight_grams) || 0,
       });
     } catch (err) {
@@ -1242,1128 +1166,359 @@ function CreateReturnDrawer({ type, isPanel, accent, accentSoft, variants, onClo
     }
   };
 
+  const kembaliCari = () => {
+    setManual(false);
+    setOrder(null);
+    setSelected({});
+    setQuery("");
+    setNotFound("");
+    setError("");
+    setPickerOpen(true);
+  };
+
+  /** Hal pertama yang masih kurang, supaya tombol simpan yang mati selalu ada penjelasannya. */
+  const kurang = (() => {
+    if (canSubmit) return "";
+    if (!manual && !order) return "Pilih pesanannya dulu";
+    if (manual && !manualCustomer.trim()) return "Isi nama customer";
+    if (!manual && selectedItems.length === 0) return isExchange ? "Pilih barang yang mau ditukar" : "Pilih barang yang dikembalikan";
+    const daftar = manual ? manualItems : selectedItems.map((item) => selected[item.id]);
+    if (manual && daftar.some((item) => !item.variant_id || !item.size)) return "Pilih barang dan ukurannya";
+    if (daftar.some((item) => item.cara === "series" && !item.replacement_variant_id)) return "Pilih produk penggantinya";
+    if (daftar.some((item) => !item.replacement_size)) return "Pilih ukuran pengganti";
+    return "Stok pengganti tidak cukup";
+  })();
+
+  /** Pilihan pengganti untuk satu barang: ukuran lain dari produk yang sama, atau produk/series lain. */
+  const pilihPengganti = ({ value, productId, stock, size, qty, ubah }) => (
+    <div className="rf-blok">
+      <p className="rf-label">Ditukar dengan</p>
+      <Segmen
+        label="Cara tukar"
+        value={value.cara}
+        options={[["size", "Ukuran lain"], ["series", "Series/produk lain"]]}
+        onChange={(cara) => cara !== value.cara && ubah({ ...TANPA_PENGGANTI, cara })}
+      />
+      {value.cara === "series" ? (
+        <SeriesReplacementPicker value={value} groups={productGroups} qty={qty} originalProductId={productId} onChange={ubah} />
+      ) : (
+        <PilihUkuran stock={stock} kecuali={size} value={value.replacement_size} butuh={Number(qty) || 1} onChange={(baru) => ubah({ replacement_size: baru, replacement_price: "" })} />
+      )}
+    </div>
+  );
+
+  const pilihKondisi = (value, ubah) => (
+    <div className="rf-blok">
+      <p className="rf-label">Kondisi barang lama</p>
+      <Segmen label="Kondisi barang lama" value={value} options={[["sellable", "Masih layak jual"], ["damaged", "Rusak"]]} onChange={ubah} />
+    </div>
+  );
+
+  const alamat = order ? [order.shipping_address, order.shipping_kecamatan, order.shipping_city].filter(Boolean).join(", ") : "";
+  const refund = angka(refundAmount);
+
   return (
     <DrawerShell
-      title={`Ajukan ${TYPE_LABEL[type]}`}
-      subtitle="Cari pesanan, pilih produk, lalu simpan."
+      title={isExchange ? "Ajukan tukar barang" : "Ajukan return dan refund"}
       onClose={onClose}
-      isPanel={isPanel}
+      footer={
+        <>
+          {order || manual ? (
+            <div className="rf-total">
+              {isExchange ? (
+                <>
+                  <span>
+                    {totalTagihan > 0 ? "Ditagih ke customer" : totalTagihan < 0 ? "Dikembalikan ke customer" : "Tagihan customer"}
+                    {totalTagihan !== 0 ? (
+                      <small>
+                        {[
+                          differenceTotal ? `selisih harga ${differenceTotal < 0 ? "-" : ""}Rp ${formatRupiah(Math.abs(differenceTotal))}` : "",
+                          shippingOutValue ? `ongkir Rp ${formatRupiah(shippingOutValue)}` : "",
+                        ].filter(Boolean).join(", ")}
+                      </small>
+                    ) : null}
+                  </span>
+                  <b>{totalTagihan === 0 ? "Tidak ada" : `Rp ${formatRupiah(Math.abs(totalTagihan))}`}</b>
+                </>
+              ) : (
+                <>
+                  <span>Uang dikembalikan</span>
+                  <b>{refund ? `Rp ${formatRupiah(refund)}` : "Belum diisi"}</b>
+                </>
+              )}
+            </div>
+          ) : null}
+          {error && (order || manual) ? <p className="rf-galat" role="alert">{error}</p> : null}
+          <button type="button" className="rf-simpan" onClick={submit} disabled={!canSubmit || saving}>
+            {saving ? "Menyimpan…" : kurang || (isExchange ? "Ajukan tukar barang" : "Ajukan return")}
+          </button>
+        </>
+      }
     >
-      <div className="space-y-4">
-        <section className="rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
-          <label className={labelClass}>No. Pesanan</label>
-
-          {manual ? (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center rounded-full border border-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                  Pesanan manual
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setManual(false);
-                    setOrder(null);
-                    setQuery("");
-                    setNotFound("");
-                    setPickerOpen(true);
-                  }}
-                  className={`text-[11px] font-bold ${isPanel ? "text-[#c2255c]" : "text-slate-700 underline dark:text-slate-200"}`}
-                >
-                  Cari pesanan
-                </button>
-              </div>
+      <Langkah nomor={1} judul="Pesanan" ket={order || manual ? "" : "Cari pesanan customer yang mau retur."}>
+        {order ? (
+          <div className="rf-terpilih">
+            <div>
+              <b>{order.customer_name}</b>
+              <small>{[order.order_number, order.customer_whatsapp].filter(Boolean).join(", ")}</small>
+              {alamat ? <small>{alamat}</small> : null}
+            </div>
+            <button type="button" className="rf-tautan" onClick={kembaliCari}>Ganti</button>
+          </div>
+        ) : manual ? (
+          <div className="rf-isian">
+            <div className="rf-info">
+              <span>Penjualan di luar sistem, datanya diisi sendiri.</span>
+              <button type="button" className="rf-tautan" onClick={kembaliCari}>Cari pesanan saja</button>
+            </div>
+            <label><span>Nama customer</span><input value={manualCustomer} onChange={(event) => setManualCustomer(event.target.value)} /></label>
+            <label><span>Nomor WhatsApp</span><input value={manualWhatsapp} inputMode="tel" onChange={(event) => setManualWhatsapp(event.target.value)} /></label>
+            <label>
+              <span>Nomor pesanan <em>boleh kosong</em></span>
+              <input value={query} maxLength={40} placeholder="Misal nomor dari Shopee" onChange={(event) => setQuery(event.target.value)} />
+              {looksLikeIdentityBlock(query) ? <small className="ingat">Isi nomor pesanannya saja. Nama dan alamat ada kolomnya sendiri.</small> : null}
+            </label>
+            <label><span>Alamat <em>dibutuhkan untuk membuat resi pengganti</em></span><input value={manualAddress} onChange={(event) => setManualAddress(event.target.value)} /></label>
+            <div className="rf-tiga">
+              <label><span>Kecamatan</span><input value={manualKecamatan} onChange={(event) => setManualKecamatan(event.target.value)} /></label>
+              <label><span>Kota</span><input value={manualCity} onChange={(event) => setManualCity(event.target.value)} /></label>
+              <label><span>Kode pos</span><input value={manualPostal} inputMode="numeric" onChange={(event) => setManualPostal(event.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="rf-cari">
+              <Search size={17} aria-hidden="true" />
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                maxLength={40}
-                placeholder="No. pesanan / referensi (maks. 40 karakter)"
-                className={`${inputClass} mt-2`}
-              />
-              <p className={`mt-1 text-[11px] font-semibold ${looksLikeIdentityBlock(query) ? "text-amber-700 dark:text-amber-400" : "text-slate-500 dark:text-slate-400"}`}>
-                {looksLikeIdentityBlock(query)
-                  ? "Isi nomor pesanan saja (mis. SMQ-20261028-1234). Nama & alamat punya kolomnya sendiri di bawah."
-                  : "Boleh nomor marketplace/IG sebagai referensi. Kosong = otomatis RTS-YYYYMMDD-NNNN."}
-              </p>
-            </>
-          ) : order ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700">
-              <div className="min-w-0">
-                <p className="truncate font-mono text-xs font-bold text-slate-800 dark:text-slate-100">{order.order_number}</p>
-                <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {order.customer_name} · {order.customer_whatsapp || "-"}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setOrder(null);
-                  setSelected({});
-                  setQuery("");
+                onChange={(event) => {
+                  setQuery(event.target.value);
                   setPickerOpen(true);
+                  setNotFound("");
                 }}
-                className={`shrink-0 text-[11px] font-bold ${isPanel ? "text-[#c2255c]" : "text-slate-700 underline dark:text-slate-200"}`}
-              >
-                Ganti
-              </button>
+                onPaste={(event) => {
+                  // Tempel blok identitas (nama + alamat + WA) sangat mudah terjadi; ambil nomor pesanannya saja.
+                  const found = (event.clipboardData?.getData("text") || "").match(/\b(?:SMQ|CYO|OPS|FCH)-\d{8}-\d+\b/i);
+                  if (found) {
+                    event.preventDefault();
+                    setQuery(found[0].toUpperCase());
+                    setPickerOpen(true);
+                    setNotFound("");
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    loadOrder();
+                  }
+                }}
+                placeholder="Nama, nomor HP, atau nomor pesanan"
+                aria-label="Cari pesanan"
+              />
             </div>
-          ) : (
-            <>
-              <div className="relative">
-                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setPickerOpen(true);
-                    setNotFound("");
-                  }}
-                  onPaste={(event) => {
-                    // Tempel blok identitas (nama + alamat + WA) sangat mudah terjadi; bantu
-                    // ambil nomor pesanannya saja kalau polanya dikenali.
-                    const text = event.clipboardData?.getData("text") || "";
-                    const found = text.match(/\b(?:SMQ|CYO)-\d{8}-\d+\b/i);
-                    if (found) {
-                      event.preventDefault();
-                      setQuery(found[0].toUpperCase());
-                      setPickerOpen(true);
-                      setNotFound("");
-                    }
-                  }}
-                  onFocus={() => setPickerOpen(true)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      loadOrder();
-                    }
-                    if (event.key === "Escape") setPickerOpen(false);
-                  }}
-                  placeholder="Cari no. pesanan / nama / no. HP"
-                  className={`${inputClass} pl-9`}
-                />
-                {looksLikeIdentityBlock(query) ? (
-                  <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                    Itu bukan nomor pesanan. Isi dengan nomor pesanan saja (mis. SMQ-20261028-1234) — nama dan alamat terisi otomatis.
-                  </p>
+            {looksLikeIdentityBlock(query) ? <p className="rf-galat">Tulis nama, nomor HP, atau nomor pesanannya saja.</p> : null}
+            {error ? <p className="rf-galat" role="alert">{error}</p> : null}
+            {notFound ? <p className="rf-galat" role="alert">Pesanan {notFound} tidak ditemukan. Cek lagi nomornya.</p> : null}
+
+            {pickerOpen || notFound ? (
+              <div className="rf-daftar">
+                <p className="rf-judul">{query.trim() ? "Hasil pencarian" : "Pesanan terbaru"}</p>
+                {ordersBusy || orderBusy ? <p className="rf-kosong">Memuat pesanan…</p> : null}
+                {!ordersBusy && !orderBusy && filteredOrders.length === 0 ? (
+                  <div className="rf-kosong">
+                    Tidak ada di 60 pesanan terakhir.
+                    {canLookupTyped ? <button type="button" className="rf-kedua" onClick={() => lookupOrder(query)}>Cari di semua pesanan</button> : " Untuk pesanan lama, ketik nomor pesanannya lengkap."}
+                  </div>
                 ) : null}
-                {orderBusy ? (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">Mencari…</span>
-                ) : null}
-              </div>
-
-              {pickerOpen ? (
-                <div className="mt-2 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                  <div className="flex items-center justify-between px-3 py-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      {query.trim() ? "Hasil pencarian" : "Pesanan terbaru"}
-                    </p>
-                    <button type="button" onClick={() => setPickerOpen(false)} className="text-[10px] font-bold text-slate-400 hover:text-slate-600">
-                      Tutup
-                    </button>
-                  </div>
-
-                  {ordersBusy ? <p className="px-3 pb-2 text-xs font-semibold text-slate-500">Memuat pesanan…</p> : null}
-
-                  {!ordersBusy && filteredOrders.length === 0 ? (
-                    <div className="border-t border-slate-100 px-3 py-3 dark:border-slate-800">
-                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tidak ada di daftar 60 pesanan terakhir.</p>
-                      {canLookupTyped ? (
-                        <button
-                          type="button"
-                          onClick={() => lookupOrder(query)}
-                          className={`mt-2 rounded-lg px-3 py-1.5 text-xs font-bold ${accent}`}
-                        >
-                          Cari langsung ke database
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {filteredOrders.map((row) => (
-                    <button
-                      key={row.order_number}
-                      type="button"
-                      onClick={() => selectOrder(row)}
-                      className="flex w-full items-start justify-between gap-2 border-t border-slate-100 px-3 py-2.5 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-mono text-xs font-bold text-slate-800 dark:text-slate-100">{row.order_number}</span>
-                        <span className="block truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          {row.customer_name} · {row.customer_whatsapp || "-"}
-                        </span>
+                {filteredOrders.map((row) => {
+                  const barang = row.order_items || [];
+                  return (
+                    <button key={row.order_number} type="button" className="rf-baris" onClick={() => selectOrder(row)}>
+                      <span>
+                        <b>{row.customer_name}</b>
+                        <small>{[row.order_number, row.customer_whatsapp].filter(Boolean).join(", ")}</small>
+                        {barang[0] ? <small>{barang[0].product_name}{barang[0].size ? ` ukuran ${barang[0].size}` : ""}{barang.length > 1 ? `, +${barang.length - 1} lainnya` : ""}</small> : null}
                       </span>
-                      <span className="shrink-0 text-[10px] font-semibold text-slate-400">{formatTanggalSingkatID(row.created_at)}</span>
+                      <em className="habis">{tanggalRingkas(row.created_at)}</em>
                     </button>
-                  ))}
-
-                  {!canLookupTyped ? (
-                    <button
-                      type="button"
-                      onClick={() => startManual(query.trim())}
-                      className={`flex w-full items-center gap-1.5 border-t border-slate-100 px-3 py-2.5 text-left text-xs font-bold dark:border-slate-800 ${
-                        isPanel ? "text-[#c2255c]" : "text-slate-700 dark:text-slate-200"
-                      }`}
-                    >
-                      <Plus size={13} /> Pesanan belum tercatat — input manual
-                    </button>
-                  ) : (
-                    <p className="border-t border-slate-100 px-3 py-2 text-[11px] font-semibold text-amber-700 dark:border-slate-800 dark:text-amber-400">
-                      Nomor pesanan SAMAQU wajib dicari ke database — retur tanpa pesanan asal hanya untuk penjualan di luar sistem.
-                    </p>
-                  )}
-                </div>
-              ) : null}
-
-              {notFound ? (
-                <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 dark:border-amber-900 dark:bg-amber-900/20">
-                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-                    Pesanan <span className="font-mono">{notFound}</span> tidak ditemukan.
-                  </p>
-                  <button type="button" onClick={() => startManual(notFound)} className="mt-2 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700">
-                    Input manual
-                  </button>
-                </div>
-              ) : null}
-            </>
-          )}
-
-          {error ? <p className="mt-2 text-xs font-bold text-red-600 dark:text-red-400">{error}</p> : null}
-        </section>
-
-        {manual ? (
-          <>
-            <section className="space-y-2 rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Pelanggan (pesanan manual)
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setManual(false);
-                    setOrder(null);
-                    setQuery("");
-                    setNotFound("");
-                    setPickerOpen(true);
-                  }}
-                  className={`text-[11px] font-bold ${isPanel ? "text-[#c2255c]" : "text-slate-700 underline dark:text-slate-200"}`}
-                >
-                  Cari pesanan
-                </button>
+                  );
+                })}
               </div>
-              <input value={manualCustomer} onChange={(event) => setManualCustomer(event.target.value)} placeholder="Nama penerima *" className={inputClass} />
-              <input value={manualWhatsapp} onChange={(event) => setManualWhatsapp(event.target.value)} placeholder="No. WhatsApp" className={inputClass} />
-              <input value={manualAddress} onChange={(event) => setManualAddress(event.target.value)} placeholder="Alamat lengkap (opsional)" className={inputClass} />
-              <div className="grid grid-cols-3 gap-2">
-                <input value={manualCity} onChange={(event) => setManualCity(event.target.value)} placeholder="Kota" className={inputClass} />
-                <input value={manualKecamatan} onChange={(event) => setManualKecamatan(event.target.value)} placeholder="Kecamatan" className={inputClass} />
-                <input
-                  value={manualPostal}
-                  onChange={(event) => setManualPostal(event.target.value.replace(/\D/g, "").slice(0, 5))}
-                  inputMode="numeric"
-                  placeholder="Kode pos"
-                  className={inputClass}
-                />
-              </div>
-              {isExchange && (!manualAddress.trim() || !manualCity.trim() || !manualKecamatan.trim() || !manualPostal.trim()) ? (
-                <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                  Alamat lengkap dianjurkan agar resi pengganti bisa dibuat nanti.
-                </p>
-              ) : null}
-            </section>
-
-            <section className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pilih produk</p>
-                <button
-                  type="button"
-                  onClick={addManualItem}
-                  className={`inline-flex items-center gap-1 text-[11px] font-bold ${isPanel ? "text-[#c2255c]" : "text-slate-700 dark:text-slate-200"}`}
-                >
-                  <Plus size={13} /> Tambah produk
-                </button>
-              </div>
-              {manualItems.map((item) => {
-                const group = item.product_id
-                  ? productGroups.find((option) => option.product_id === item.product_id)
-                  : null;
-                const variant = variantOf(item.variant_id);
-                const sizes = variant ? sizesOf(variant) : [];
-                const stock = variant?.stock_efektif || variant?.stock || {};
-                const needle = String(item.product_search || "").trim().toLowerCase();
-                const visibleGroups = productGroups
-                  .filter(
-                    (option) =>
-                      !needle ||
-                      [option.name, option.kain, option.category, option.series, ...option.colors.map((color) => color.color)]
-                        .filter(Boolean)
-                        .some((value) => String(value).toLowerCase().includes(needle)),
-                  )
-                  .slice(0, 6);
-                return (
-                  <div key={item.key} className="space-y-2 rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                        Produk
-                      </span>
-                      {manualItems.length > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => removeManualItem(item.key)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30"
-                          aria-label="Hapus produk"
-                        >
-                          <X size={15} />
-                        </button>
-                      ) : null}
-                    </div>
-
-                    {/* 1 · Cari produk — pola sama dengan form transaksi */}
-                    {!group ? (
-                      <div className="space-y-1.5">
-                        <input
-                          value={item.product_search || ""}
-                          onChange={(event) => updateManualItem(item.key, { product_search: event.target.value })}
-                          placeholder="Cari produk… (mis. super, grey, b-01)"
-                          aria-label="Cari produk"
-                          className={inputClass}
-                        />
-                        <div className="max-h-[214px] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                          {productGroups.length === 0 ? (
-                            <p className="px-3 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                              Memuat daftar produk…
-                            </p>
-                          ) : visibleGroups.length === 0 ? (
-                            <p className="px-3 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                              Produk tidak ditemukan. Coba kata lain (mis. “super”, “grey”, “b-01”).
-                            </p>
-                          ) : (
-                            visibleGroups.map((option) => (
-                              <button
-                                key={option.product_id}
-                                type="button"
-                                onClick={() => chooseProduct(item.key, option)}
-                                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                              >
-                                <span className="min-w-0">
-                                  <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
-                                    {option.name}
-                                  </span>
-                                  <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                    {[
-                                      option.kain ? `Kain ${option.kain}` : "",
-                                      option.category,
-                                      option.series,
-                                      option.colors.length > 1 ? `${option.colors.length} warna` : "",
-                                    ]
-                                      .filter(Boolean)
-                                      .join(" · ")}
-                                  </span>
-                                </span>
-                                <span
-                                  className={`shrink-0 text-[11px] font-bold ${
-                                    option.stockTotal > 0
-                                      ? "text-emerald-600 dark:text-emerald-400"
-                                      : "text-slate-400 dark:text-slate-500"
-                                  }`}
-                                >
-                                  {option.stockTotal > 0 ? `sisa ${option.stockTotal}` : "habis"}
-                                </span>
-                              </button>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900">
-                          <span className="min-w-0 truncate text-sm font-bold text-slate-900 dark:text-white">
-                            {group.name}
-                            {group.kain ? (
-                              <span className="font-semibold text-slate-500 dark:text-slate-400"> · Kain {group.kain}</span>
-                            ) : null}
-                            {group.series ? (
-                              <span className="font-semibold text-slate-500 dark:text-slate-400"> · {group.series}</span>
-                            ) : null}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateManualItem(item.key, {
-                                product_id: "",
-                                product_search: "",
-                                variant_id: "",
-                                size: "",
-                                replacement_size: "",
-                              })
-                            }
-                            className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-500 hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-                          >
-                            Ganti
-                          </button>
-                        </div>
-
-                        {/* 2 · Warna */}
-                        {group.colors.length > 1 ? (
-                          <div className="space-y-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                              Warna
-                            </p>
-                            <div className="grid grid-cols-3 gap-2">
-                              {group.colors.map((colorVariant) => {
-                                const active = item.variant_id === colorVariant.id;
-                                return (
-                                  <button
-                                    key={colorVariant.id}
-                                    type="button"
-                                    onClick={() => chooseColor(item.key, colorVariant.id)}
-                                    className={`rounded-xl border-2 px-2 py-2 text-sm font-bold transition-colors ${
-                                      active
-                                        ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
-                                        : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                                    }`}
-                                  >
-                                    {displayColor(colorVariant.color, group)}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ) : null}
-
-                        {variant ? (
-                          <>
-                            {/* 3 · Ukuran asal — stok 0 tetap bisa dipilih (barang sudah terjual) */}
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                  Ukuran asal
-                                </p>
-                                <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
-                                  stok 0 tetap bisa dipilih
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                                {sizes.map((size) => {
-                                  const active = item.size === size;
-                                  const soldOut = (Number(stock[size]) || 0) <= 0;
-                                  return (
-                                    <button
-                                      key={size}
-                                      type="button"
-                                      onClick={() =>
-                                        updateManualItem(item.key, {
-                                          size,
-                                          price: "",
-                                          replacement_size: "",
-                                          replacement_price: "",
-                                        })
-                                      }
-                                      className={`rounded-xl border-2 px-2 py-2 text-center transition-colors ${
-                                        active
-                                          ? "border-slate-900 bg-slate-900 dark:border-white dark:bg-white"
-                                          : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                                      }`}
-                                    >
-                                      <span
-                                        className={`block text-sm font-bold ${
-                                          active ? "text-white dark:text-slate-900" : "text-slate-900 dark:text-white"
-                                        }`}
-                                      >
-                                        {size}
-                                      </span>
-                                      <span
-                                        className={`block text-[10px] font-bold ${
-                                          active
-                                            ? "text-white/80 dark:text-slate-700"
-                                            : soldOut
-                                              ? "text-slate-400 dark:text-slate-500"
-                                              : "text-slate-500 dark:text-slate-400"
-                                        }`}
-                                      >
-                                        {soldOut ? "habis" : `sisa ${Number(stock[size]) || 0}`}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-
-                            {/* 4 · Qty + kondisi */}
-                            <div className="grid grid-cols-2 gap-2">
-                              <div>
-                                <label className={labelClass}>Qty</label>
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      updateManualItem(item.key, { qty: Math.max(1, Number(item.qty) - 1) })
-                                    }
-                                    disabled={Number(item.qty) <= 1}
-                                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border-2 border-slate-200 text-lg font-black text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                                    aria-label="Kurangi jumlah"
-                                  >
-                                    −
-                                  </button>
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    value={item.qty}
-                                    onChange={(event) =>
-                                      updateManualItem(item.key, {
-                                        qty: Math.max(1, Math.min(999, Number(String(event.target.value).replace(/\D/g, "")) || 1)),
-                                      })
-                                    }
-                                    aria-label="Jumlah"
-                                    className={`${inputClass} w-16 text-center`}
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      updateManualItem(item.key, { qty: Math.min(999, Number(item.qty) + 1) })
-                                    }
-                                    disabled={Number(item.qty) >= 999}
-                                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border-2 border-slate-200 text-lg font-black text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                                    aria-label="Tambah jumlah"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </div>
-                              <div>
-                                <label className={labelClass}>Kondisi</label>
-                                <select
-                                  value={item.condition}
-                                  onChange={(event) => updateManualItem(item.key, { condition: event.target.value })}
-                                  className={inputClass}
-                                >
-                                  <option value="sellable">Layak jual</option>
-                                  <option value="damaged">Rusak / tidak layak</option>
-                                </select>
-                              </div>
-                            </div>
-
-                            {/* 5 · Ukuran pengganti */}
-                            {isExchange ? (
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                    Pengganti
-                                  </p>
-                                  {!item.size ? (
-                                    <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
-                                      pilih ukuran asal dulu
-                                    </span>
-                                  ) : null}
-                                </div>
-
-                                <div className="mb-1 inline-flex rounded-xl border border-slate-200 p-0.5 dark:border-slate-700">
-                                  {[
-                                    { key: "size", label: "Tukar ukuran" },
-                                    { key: "series", label: "Ganti series" },
-                                  ].map((option) => (
-                                    <button
-                                      key={option.key}
-                                      type="button"
-                                      onClick={() => {
-                                        setSwapMode(option.key);
-                                        if (option.key === "size") {
-                                          updateManualItem(item.key, {
-                                            replacement_variant_id: "",
-                                            replacement_product_id: "",
-                                            replacement_color: "",
-                                            replacement_size: "",
-                                            replacement_price: "",
-                                          });
-                                        }
-                                      }}
-                                      className={`rounded-lg px-3 py-1 text-[11px] font-bold transition-colors ${
-                                        swapMode === option.key
-                                          ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                                          : "text-slate-500 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                                      }`}
-                                    >
-                                      {option.label}
-                                    </button>
-                                  ))}
-                                </div>
-
-                                {swapMode === "series" ? (
-                                  <SeriesReplacementPicker
-                                    value={item}
-                                    groups={productGroups}
-                                    qty={item.qty}
-                                    originalProductId={item.product_id}
-                                    originalSize={item.size}
-                                    onChange={(patch) => updateManualItem(item.key, patch)}
-                                  />
-                                ) : item.size ? (
-                                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                                    {sizes
-                                      .filter((size) => size !== item.size)
-                                      .map((size) => {
-                                        const active = item.replacement_size === size;
-                                        const sisa = Number(stock[size]) || 0;
-                                        const insufficient = sisa < Number(item.qty);
-                                        return (
-                                          <button
-                                            key={size}
-                                            type="button"
-                                            disabled={insufficient}
-                                            onClick={() =>
-                                              updateManualItem(item.key, {
-                                                replacement_size: size,
-                                                replacement_price: "",
-                                              })
-                                            }
-                                            className={`rounded-xl border-2 px-2 py-2 text-center transition-colors ${
-                                              active
-                                                ? "border-slate-900 bg-slate-900 dark:border-white dark:bg-white"
-                                                : insufficient
-                                                  ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60 dark:border-slate-700 dark:bg-slate-900"
-                                                  : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                                            }`}
-                                          >
-                                            <span
-                                              className={`block text-sm font-bold ${
-                                                active
-                                                  ? "text-white dark:text-slate-900"
-                                                  : insufficient
-                                                    ? "text-slate-400 dark:text-slate-500"
-                                                    : "text-slate-900 dark:text-white"
-                                              }`}
-                                            >
-                                              {size}
-                                            </span>
-                                            <span
-                                              className={`block text-[10px] font-bold ${
-                                                active
-                                                  ? "text-white/80 dark:text-slate-700"
-                                                  : insufficient
-                                                    ? "text-slate-400 dark:text-slate-500"
-                                                    : "text-slate-500 dark:text-slate-400"
-                                              }`}
-                                            >
-                                              {insufficient ? "stok kurang" : `sisa ${sisa}`}
-                                            </span>
-                                          </button>
-                                        );
-                                      })}
-                                  </div>
-                                ) : null}
-                              </div>
-                            ) : null}
-
-                            {isExchange && item.size && item.replacement_size ? (() => {
-                              const catalogOriginal = Number(variant.prices?.[item.size]) || Number(variant.price) || 0;
-                              // Produk pengganti -> harga dari produk pengganti; ukuran -> produk asal.
-                              const catalogReplacement = isSeriesSwap(item)
-                                ? replacementPriceOf(item.replacement_variant_id, item.replacement_size)
-                                : Number(variant.prices?.[item.replacement_size]) || Number(variant.price) || 0;
-                              const manualOriginal = Number(String(item.price || "").replace(/\D/g, "")) || 0;
-                              const manualReplacement =
-                                Number(String(item.replacement_price || "").replace(/\D/g, "")) || 0;
-                              const original = manualOriginal > 0 ? manualOriginal : catalogOriginal;
-                              const replacement = manualReplacement > 0 ? manualReplacement : catalogReplacement;
-                              const diff = (replacement - original) * (Number(item.qty) || 1);
-                              return (
-                                <div className="space-y-2">
-                                  <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                      <label className={labelClass}>Harga asal</label>
-                                      <input
-                                        value={item.price}
-                                        onChange={(event) =>
-                                          updateManualItem(item.key, {
-                                            price: String(event.target.value).replace(/\D/g, ""),
-                                          })
-                                        }
-                                        inputMode="numeric"
-                                        placeholder={`Katalog: Rp ${formatRupiah(catalogOriginal)}`}
-                                        className={inputClass}
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className={labelClass}>Harga pengganti</label>
-                                      <input
-                                        value={item.replacement_price}
-                                        onChange={(event) =>
-                                          updateManualItem(item.key, {
-                                            replacement_price: String(event.target.value).replace(/\D/g, ""),
-                                          })
-                                        }
-                                        inputMode="numeric"
-                                        placeholder={`Katalog: Rp ${formatRupiah(catalogReplacement)}`}
-                                        className={inputClass}
-                                      />
-                                    </div>
-                                  </div>
-                                  <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                                    Kosongkan untuk harga katalog. Isi manual kalau harga CYP/custom berbeda.
-                                  </p>
-                                  <p
-                                    className={`text-[11px] font-bold ${
-                                      diff > 0
-                                        ? "text-amber-600 dark:text-amber-400"
-                                        : diff < 0
-                                          ? "text-blue-600 dark:text-blue-400"
-                                          : "text-slate-500 dark:text-slate-400"
-                                    }`}
-                                  >
-                                    Harga {item.size} Rp {formatRupiah(original)} → {item.replacement_size} Rp{" "}
-                                    {formatRupiah(replacement)}
-                                    {" · "}
-                                    {diff === 0
-                                      ? "harga sama"
-                                      : diff > 0
-                                        ? `customer bayar +Rp ${formatRupiah(diff)}`
-                                        : `refund -Rp ${formatRupiah(Math.abs(diff))}`}
-                                  </p>
-                                </div>
-                              );
-                            })() : null}
-
-                            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              Harga katalog: Rp {formatRupiah(variant.price || 0)}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            Pilih warna dulu untuk melihat ukuran.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </section>
+            ) : null}
+            {!canLookupTyped ? (
+              <button type="button" className="rf-tautan rf-manual" onClick={() => startManual(query.trim())}>Belinya di luar sistem? Isi data sendiri</button>
+            ) : null}
           </>
-        ) : order ? (
-          <>
-            <section className="rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pelanggan</p>
-              <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">{order.customer_name}</p>
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{order.customer_whatsapp || "-"}</p>
-              <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {order.shipping_address}
-                {order.shipping_city ? `, ${order.shipping_city}` : ""}
-              </p>
-            </section>
+        )}
+      </Langkah>
 
-            <section className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pilih produk</p>
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Centang produk yang mau ditukar. Setelah dicentang, isi qty, kondisi, dan ukuran pengganti.
-              </p>
-              {(order.order_items || []).map((item) => {
-                const value = selected[item.id];
-                if (!value) return null;
-                const stock = stockMapOf(item.product_id, item.color);
-                const sizes = Object.entries(stock)
-                  .filter(([size]) => size.toUpperCase() !== String(item.size || "").toUpperCase())
-                  .sort(([a], [b]) => String(a).localeCompare(String(b)));
-                return (
-                  <div key={item.id} className={`rounded-2xl border p-3.5 ${value.checked ? "border-slate-900 dark:border-white" : "border-slate-200 dark:border-slate-800"}`}>
-                    <label className="flex cursor-pointer items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={value.checked}
-                        onChange={(event) => updateItem(item.id, { checked: event.target.checked })}
-                        className="mt-1 h-4 w-4 shrink-0 accent-slate-900 dark:accent-white"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-slate-900 dark:text-white">{item.product_name}</p>
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          {[item.kain, item.series, item.color && item.color !== "default" ? item.color : null, item.size]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">
-                        Rp {formatRupiah(item.price)}
-                      </span>
-                    </label>
-
-                    {!value.checked ? (
-                      <p className="mt-2 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-                        Centang produk ini untuk mengisi qty dan ukuran pengganti.
-                      </p>
-                    ) : null}
-
-                    {value.checked ? (
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <div>
-                          <label className={labelClass}>Qty (maks {item.quantity})</label>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={value.qty}
-                            onChange={(event) => {
-                              const qty = Math.max(1, Math.min(item.quantity, Number(String(event.target.value).replace(/\D/g, "")) || 1));
-                              updateItem(item.id, { qty });
-                            }}
-                            className={inputClass}
-                          />
-                        </div>
-                        <div>
-                          <label className={labelClass}>Kondisi</label>
-                          <select
-                            value={value.condition}
-                            onChange={(event) => updateItem(item.id, { condition: event.target.value })}
-                            className={inputClass}
-                          >
-                            <option value="sellable">Layak jual</option>
-                            <option value="damaged">Rusak / tidak layak</option>
-                          </select>
-                        </div>
-                        {isExchange ? (
-                          <div className="col-span-2">
-                            <div className="mb-2 inline-flex rounded-xl border border-slate-200 p-0.5 dark:border-slate-700">
-                              {[
-                                { key: "size", label: "Tukar ukuran" },
-                                { key: "series", label: "Ganti series" },
-                              ].map((option) => (
-                                <button
-                                  key={option.key}
-                                  type="button"
-                                  onClick={() => {
-                                    setSwapMode(option.key);
-                                    if (option.key === "size") {
-                                      updateItem(item.id, {
-                                        replacement_variant_id: "",
-                                        replacement_product_id: "",
-                                        replacement_color: "",
-                                        replacement_size: "",
-                                        replacement_price: "",
-                                      });
-                                    }
-                                  }}
-                                  className={`rounded-lg px-3 py-1 text-[11px] font-bold transition-colors ${
-                                    swapMode === option.key
-                                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                                      : "text-slate-500 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                                  }`}
-                                >
-                                  {option.label}
-                                </button>
-                              ))}
-                            </div>
-
-                            {swapMode === "series" ? (
-                              <>
-                                <SeriesReplacementPicker
-                                  value={value}
-                                  groups={productGroups}
-                                  qty={value.qty}
-                                  originalProductId={item.product_id}
-                                  originalSize={item.size}
-                                  onChange={(patch) => updateItem(item.id, patch)}
-                                />
-                                {isSeriesSwap(value) && value.replacement_size ? (() => {
-                                  const original = Number(item.price) || 0;
-                                  const catalogReplacement = replacementPriceOf(
-                                    value.replacement_variant_id,
-                                    value.replacement_size,
-                                  );
-                                  const manualReplacement =
-                                    Number(String(value.replacement_price || "").replace(/\D/g, "")) || 0;
-                                  const replacement = manualReplacement > 0 ? manualReplacement : catalogReplacement;
-                                  const diff = (replacement - original) * (Number(value.qty) || 1);
-                                  return (
-                                    <div className="mt-2 space-y-1">
-                                      <label className={labelClass}>Harga pengganti</label>
-                                      <input
-                                        value={value.replacement_price}
-                                        onChange={(event) =>
-                                          updateItem(item.id, {
-                                            replacement_price: String(event.target.value).replace(/\D/g, ""),
-                                          })
-                                        }
-                                        inputMode="numeric"
-                                        placeholder={`Katalog: Rp ${formatRupiah(catalogReplacement)}`}
-                                        className={inputClass}
-                                      />
-                                      <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                                        Kosongkan untuk harga katalog. Isi manual kalau harganya berbeda.
-                                      </p>
-                                      <p
-                                        className={`text-[11px] font-bold ${
-                                          diff > 0
-                                            ? "text-amber-600 dark:text-amber-400"
-                                            : diff < 0
-                                              ? "text-blue-600 dark:text-blue-400"
-                                              : "text-slate-500 dark:text-slate-400"
-                                        }`}
-                                      >
-                                        Rp {formatRupiah(original)} → Rp {formatRupiah(replacement)}
-                                        {" · "}
-                                        {diff === 0
-                                          ? "harga sama"
-                                          : diff > 0
-                                            ? `customer bayar +Rp ${formatRupiah(diff)}`
-                                            : `refund -Rp ${formatRupiah(Math.abs(diff))}`}
-                                      </p>
-                                    </div>
-                                  );
-                                })() : null}
-                              </>
-                            ) : (
-                              <>
-                                <label className={labelClass}>Ukuran pengganti</label>
-                                <select
-                                  value={value.replacement_size}
-                                  onChange={(event) =>
-                                    updateItem(item.id, {
-                                      replacement_size: event.target.value,
-                                      replacement_price: "",
-                                    })
-                                  }
-                                  className={inputClass}
-                                >
-                                  <option value="">Pilih ukuran…</option>
-                                  {sizes.map(([size, valueStock]) => (
-                                    <option key={size} value={size} disabled={Number(valueStock) < Number(value.qty)}>
-                                      {size} — sisa {Number(valueStock) || 0}
-                                    </option>
-                                  ))}
-                                </select>
-                                <p className="mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                  Stok asal {item.size}: {Number(stock[item.size] || 0)}
-                                  {value.replacement_size
-                                    ? ` → ${value.replacement_size}: ${Number(stock[value.replacement_size] || 0)}`
-                                    : ""}
-                                </p>
-                                {value.replacement_size ? (() => {
-                                  const original = Number(item.price) || 0;
-                                  const catalogReplacement = priceOf(item.product_id, item.color, value.replacement_size);
-                                  const manualReplacement =
-                                    Number(String(value.replacement_price || "").replace(/\D/g, "")) || 0;
-                                  const replacement = manualReplacement > 0 ? manualReplacement : catalogReplacement;
-                                  const diff = (replacement - original) * (Number(value.qty) || 1);
-                                  return (
-                                    <div className="mt-2 space-y-1">
-                                      <label className={labelClass}>Harga pengganti</label>
-                                      <input
-                                        value={value.replacement_price}
-                                        onChange={(event) =>
-                                          updateItem(item.id, {
-                                            replacement_price: String(event.target.value).replace(/\D/g, ""),
-                                          })
-                                        }
-                                        inputMode="numeric"
-                                        placeholder={`Katalog: Rp ${formatRupiah(catalogReplacement)}`}
-                                        className={inputClass}
-                                      />
-                                      <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                                        Kosongkan untuk harga katalog. Isi manual kalau harga CYP/custom berbeda.
-                                      </p>
-                                      <p
-                                        className={`text-[11px] font-bold ${
-                                          diff > 0
-                                            ? "text-amber-600 dark:text-amber-400"
-                                            : diff < 0
-                                              ? "text-blue-600 dark:text-blue-400"
-                                              : "text-slate-500 dark:text-slate-400"
-                                        }`}
-                                      >
-                                        Harga {item.size} Rp {formatRupiah(original)} → {value.replacement_size} Rp{" "}
-                                        {formatRupiah(replacement)}
-                                        {" · "}
-                                        {diff === 0
-                                          ? "harga sama"
-                                          : diff > 0
-                                            ? `customer bayar +Rp ${formatRupiah(diff)}`
-                                            : `refund -Rp ${formatRupiah(Math.abs(diff))}`}
-                                      </p>
-                                    </div>
-                                  );
-                                })() : null}
-                              </>
-                            )}
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </section>
-          </>
-        ) : null}
-
-        {order || manual ? (
-          <>
-            <section className="rounded-2xl border border-slate-200 p-3.5 dark:border-slate-800">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className={labelClass}>Ongkir balik</label>
-                  <input value={shippingIn} onChange={(event) => setShippingIn(event.target.value)} inputMode="numeric" placeholder="0" className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>Ongkir pengganti</label>
-                  <input value={shippingOut} onChange={(event) => setShippingOut(event.target.value)} inputMode="numeric" placeholder="0" className={inputClass} />
-                  {isExchange ? (
-                    <div className="mt-1 flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={ongkirState.status === "loading"}
-                        onClick={hitungOngkir}
-                        className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        {ongkirState.status === "loading" ? "Menghitung…" : "Hitung ongkir J&T"}
-                      </button>
-                      {ongkirState.grams ? (
-                        <span className="text-[10px] font-semibold text-slate-400">{ongkirState.grams} g</span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {ongkirState.message ? (
-                    <p
-                      className={`mt-1 text-[10.5px] font-semibold ${
-                        ongkirState.status === "error"
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-slate-500 dark:text-slate-400"
-                      }`}
-                    >
-                      {ongkirState.message}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="col-span-2">
-                  <label className={labelClass}>Ongkir dibayar customer?</label>
-                  <select value={shippingPaid} onChange={(event) => setShippingPaid(event.target.value)} className={inputClass}>
-                    <option value="unpaid">Belum dibayar</option>
-                    <option value="paid">Sudah dibayar</option>
-                  </select>
-                </div>
-                {type === "return" ? (
+      {order ? (
+        <Langkah nomor={2} judul={isExchange ? "Barang yang ditukar" : "Barang yang dikembalikan"} ket={(order.order_items || []).length > 1 ? "Pilih satu atau lebih." : ""}>
+          {(order.order_items || []).map((item) => {
+            const value = selected[item.id];
+            if (!value) return null;
+            const ubah = (patch) => updateItem(item.id, patch);
+            return (
+              <div key={item.id} className={`rf-barang${value.checked ? " on" : ""}`}>
+                <label className="rf-centang">
+                  <input type="checkbox" checked={value.checked} onChange={(event) => ubah({ checked: event.target.checked })} />
+                  <span>
+                    <b>{item.product_name}</b>
+                    <small>{[item.series, item.color && item.color !== "default" ? item.color : "", item.size ? `ukuran ${item.size}` : ""].filter(Boolean).join(", ")}</small>
+                  </span>
+                  <em>Rp {formatRupiah(item.price)}</em>
+                </label>
+                {value.checked ? (
                   <>
-                    <div>
-                      <label className={labelClass}>Refund</label>
-                      <input value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} inputMode="numeric" placeholder="0" className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Metode refund</label>
-                      <input value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)} placeholder="Transfer / Mayar" className={inputClass} />
-                    </div>
+                    {item.quantity > 1 ? (
+                      <div className="rf-blok sebaris">
+                        <p className="rf-label">Jumlah <small>dari {item.quantity}</small></p>
+                        <Jumlah value={value.qty} max={item.quantity} onChange={(qty) => ubah({ qty })} />
+                      </div>
+                    ) : null}
+                    {isExchange ? pilihPengganti({ value, productId: item.product_id, stock: stockMapOf(item.product_id, item.color), size: item.size, qty: value.qty, ubah }) : null}
+                    {isExchange && value.replacement_size ? (
+                      <SelisihHarga
+                        asal={Number(item.price) || 0}
+                        pengganti={catalogReplacementFor(value, item.product_id, item.color, value.replacement_size)}
+                        qty={value.qty}
+                        hargaPengganti={value.replacement_price}
+                        onPengganti={(replacement_price) => ubah({ replacement_price })}
+                      />
+                    ) : null}
+                    {pilihKondisi(value.condition, (condition) => ubah({ condition }))}
                   </>
                 ) : null}
               </div>
-            </section>
+            );
+          })}
+        </Langkah>
+      ) : null}
 
-            <section className="space-y-2">
-              <div>
-                <label className={labelClass}>Alasan</label>
-                <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="mis. ukuran kekecilan" className={inputClass} />
+      {manual ? (
+        <Langkah nomor={2} judul={isExchange ? "Barang yang ditukar" : "Barang yang dikembalikan"}>
+          {manualItems.map((item) => {
+            const group = item.product_id ? productGroups.find((option) => option.product_id === item.product_id) : null;
+            const variant = variantOf(item.variant_id);
+            const stock = variant?.stock_efektif || variant?.stock || {};
+            const ubah = (patch) => updateManualItem(item.key, patch);
+            const needle = String(item.product_search || "").trim().toLowerCase();
+            const visibleGroups = productGroups
+              .filter((option) => !needle || [option.name, option.kain, option.category, option.series, ...option.colors.map((color) => color.color)].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle)))
+              .slice(0, 6);
+            return (
+              <div key={item.key} className="rf-barang on">
+                {group ? (
+                  <div className="rf-terpilih">
+                    <div><b>{group.name}</b><small>{[group.series, group.kain ? `Kain ${group.kain}` : ""].filter(Boolean).join(", ")}</small></div>
+                    <button type="button" className="rf-tautan" onClick={() => ubah({ ...TANPA_PENGGANTI, product_id: "", product_search: "", variant_id: "", size: "" })}>Ganti</button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="rf-cari">
+                      <Search size={17} aria-hidden="true" />
+                      <input value={item.product_search || ""} onChange={(event) => ubah({ product_search: event.target.value })} placeholder="Cari barang yang dibeli customer" aria-label="Cari barang" />
+                    </div>
+                    <div className="rf-daftar">
+                      {visibleGroups.length === 0 ? <p className="rf-kosong">{productGroups.length === 0 ? "Memuat daftar produk…" : "Produk tidak ditemukan. Coba kata lain."}</p> : null}
+                      {visibleGroups.map((option) => (
+                        <button key={option.product_id} type="button" className="rf-baris" onClick={() => chooseProduct(item.key, option)}>
+                          <span><b>{option.name}</b><small>{[option.series, option.kain ? `Kain ${option.kain}` : ""].filter(Boolean).join(", ")}</small></span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {group && group.colors.length > 1 ? (
+                  <div className="rf-blok">
+                    <p className="rf-label">Warna</p>
+                    <div className="rf-chip">
+                      {group.colors.map((pilihan) => (
+                        <button key={pilihan.id} type="button" aria-pressed={item.variant_id === pilihan.id} onClick={() => chooseColor(item.key, pilihan.id)}>{displayColor(pilihan.color, group)}</button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {variant ? (
+                  <>
+                    <div className="rf-blok">
+                      <p className="rf-label">Ukuran yang dibeli</p>
+                      {/* Stok habis tetap bisa dipilih: barangnya memang sudah terjual. */}
+                      <PilihUkuran stock={stock} value={item.size} onChange={(size) => ubah({ size, price: "", replacement_size: "", replacement_price: "" })} />
+                    </div>
+                    <div className="rf-blok sebaris">
+                      <p className="rf-label">Jumlah</p>
+                      <Jumlah value={item.qty} max={999} onChange={(qty) => ubah({ qty })} />
+                    </div>
+                  </>
+                ) : null}
+                {isExchange && variant && item.size ? pilihPengganti({ value: item, productId: item.product_id, stock, size: item.size, qty: item.qty, ubah }) : null}
+                {isExchange && variant && item.size && item.replacement_size ? (
+                  <SelisihHarga
+                    asal={Number(variant.prices?.[item.size]) || Number(variant.price) || 0}
+                    pengganti={isSeriesSwap(item) ? replacementPriceOf(item.replacement_variant_id, item.replacement_size) : Number(variant.prices?.[item.replacement_size]) || Number(variant.price) || 0}
+                    qty={item.qty}
+                    hargaAsal={item.price}
+                    hargaPengganti={item.replacement_price}
+                    onAsal={(price) => ubah({ price })}
+                    onPengganti={(replacement_price) => ubah({ replacement_price })}
+                  />
+                ) : null}
+                {variant ? pilihKondisi(item.condition, (condition) => ubah({ condition })) : null}
+                {manualItems.length > 1 ? <button type="button" className="rf-tautan bahaya" onClick={() => removeManualItem(item.key)}>Hapus barang ini</button> : null}
               </div>
-              <div>
-                <label className={labelClass}>Catatan</label>
-                <textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} className={inputClass} />
+            );
+          })}
+          <button type="button" className="rf-kedua" onClick={addManualItem}><Plus size={16} aria-hidden="true" /> Tambah barang lain</button>
+        </Langkah>
+      ) : null}
+
+      {order || manual ? (
+        <Langkah nomor={3} judul={isExchange ? "Ongkir dan alasan" : "Refund dan alasan"}>
+          <div className="rf-isian">
+            {isExchange ? (
+              <label>
+                <span>Ongkir kirim pengganti <em>ditagih ke customer</em></span>
+                <span className="rf-sejajar">
+                  <input value={shippingOut} inputMode="numeric" placeholder="0" onChange={(event) => setShippingOut(event.target.value)} />
+                  <button type="button" className="rf-kedua" disabled={ongkirState.status === "loading"} onClick={hitungOngkir}>{ongkirState.status === "loading" ? "Menghitung…" : "Hitung otomatis"}</button>
+                </span>
+                {ongkirState.message ? <small className={ongkirState.status === "error" ? "salah" : ""}>{ongkirState.message}</small> : null}
+              </label>
+            ) : (
+              <div className="rf-dua">
+                <label><span>Uang dikembalikan</span><input value={refundAmount} inputMode="numeric" placeholder="0" onChange={(event) => setRefundAmount(event.target.value)} /></label>
+                <label><span>Lewat</span><input value={refundMethod} placeholder="Misal transfer BCA" onChange={(event) => setRefundMethod(event.target.value)} /></label>
               </div>
-            </section>
-
-            <div className={`rounded-2xl border p-3.5 ${isPanel ? "border-[#f3c7d6] bg-[#fdf3f7]" : "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900"}`}>
-              <p className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                <AlertCircle size={14} /> Stok baru berubah setelah barang lama diterima.
-              </p>
-              {isExchange && selectedItems.length > 0 ? (
-                <div className="mt-2 space-y-1">
-                  {selectedItems.map((item) => {
-                    const value = selected[item.id];
-                    const stock = stockMapOf(item.product_id, item.color);
-                    if (!value?.replacement_size) return null;
-                    return (
-                      <p key={item.id} className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        {item.size} +{value.qty} (jadi {Number(stock[item.size] || 0) + Number(value.qty)}) ·{" "}
-                        {value.replacement_size} −{value.qty} (jadi {Number(stock[value.replacement_size] || 0) - Number(value.qty)})
-                      </p>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {isExchange && manual ? (
-                <div className="mt-2 space-y-1">
-                  {manualItems.map((item) => {
-                    const variant = variantOf(item.variant_id);
-                    if (!variant || !item.size || !item.replacement_size) return null;
-                    const stock = variant.stock_efektif || variant.stock || {};
-                    return (
-                      <p key={item.key} className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        {item.size} +{item.qty} (jadi {Number(stock[item.size] || 0) + Number(item.qty)}) ·{" "}
-                        {item.replacement_size} −{item.qty} (jadi {Number(stock[item.replacement_size] || 0) - Number(item.qty)})
-                      </p>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {isExchange && differenceTotal !== 0 ? (
-                <p
-                  className={`mt-2 border-t pt-2 text-xs font-black ${
-                    isPanel
-                      ? "border-[#f3c7d6] text-[#c2255c]"
-                      : differenceTotal > 0
-                        ? "border-slate-200 text-amber-700 dark:border-slate-700 dark:text-amber-300"
-                        : "border-slate-200 text-blue-700 dark:border-slate-700 dark:text-blue-300"
-                  }`}
-                >
-                  Selisih harga:{" "}
-                  {differenceTotal > 0
-                    ? `+Rp ${formatRupiah(differenceTotal)} (customer bayar)`
-                    : `-Rp ${formatRupiah(Math.abs(differenceTotal))} (refund ke customer)`}
-                </p>
-              ) : null}
-
-              {/*
-                Ringkasan tagihan ke customer: selisih produk + ongkir pengganti.
-                Ongkir balik sengaja TIDAK dihitung (customer bayar sendiri di konter).
-              */}
-              {isExchange && totalTagihan !== 0 ? (
-                <div className="mt-2 space-y-1 border-t border-slate-200 pt-2 dark:border-slate-700">
-                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Selisih produk: {differenceTotal >= 0 ? "" : "-"}Rp {formatRupiah(Math.abs(differenceTotal))}
-                    {" · "}Ongkir pengganti: Rp {formatRupiah(shippingOutValue)}
-                  </p>
-                  <p
-                    className={`text-sm font-black ${
-                      isPanel
-                        ? "text-[#c2255c]"
-                        : totalTagihan > 0
-                          ? "text-amber-700 dark:text-amber-300"
-                          : "text-blue-700 dark:text-blue-300"
-                    }`}
-                  >
-                    {totalTagihan > 0
-                      ? `Kekurangan ditagih ke customer: Rp ${formatRupiah(totalTagihan)}`
-                      : `Perlu refund ke customer: Rp ${formatRupiah(Math.abs(totalTagihan))}`}
-                  </p>
-                </div>
-              ) : null}
+            )}
+            <div>
+              <span className="rf-label">Ongkir sudah dibayar customer?</span>
+              <Segmen label="Ongkir sudah dibayar customer?" value={shippingPaid} options={[["unpaid", "Belum"], ["paid", "Sudah"]]} onChange={setShippingPaid} />
             </div>
-          </>
-        ) : null}
-      </div>
-
-      <div className="sticky bottom-0 -mx-5 mt-auto flex items-center gap-2 border-t border-slate-200 bg-white px-5 pb-1 pt-4 dark:border-slate-800 dark:bg-[#1a1d28]">
-        <button type="button" onClick={onClose} className="rounded-xl border-2 border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-          Batal
-        </button>
-        <button
-          type="button"
-          onClick={submit}
-          disabled={!canSubmit || saving}
-          className={`ml-auto rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50 ${accent}`}
-        >
-          {saving ? "Menyimpan…" : "Ajukan Retur"}
-        </button>
-      </div>
+            <div>
+              <span className="rf-label">Alasan</span>
+              <div className="rf-chip">
+                {ALASAN.map((teks) => <button key={teks} type="button" aria-pressed={reason === teks} onClick={() => setReason(reason === teks ? "" : teks)}>{teks}</button>)}
+              </div>
+              <input value={ALASAN.includes(reason) ? "" : reason} placeholder="Atau tulis alasan lain" aria-label="Alasan" onChange={(event) => setReason(event.target.value)} />
+            </div>
+            <details className="rf-lain">
+              <summary>Tambah catatan atau ongkir kirim balik</summary>
+              <label><span>Ongkir customer kirim balik <em>tidak ikut ditagih</em></span><input value={shippingIn} inputMode="numeric" placeholder="0" onChange={(event) => setShippingIn(event.target.value)} /></label>
+              {!isExchange ? <label><span>Ongkir kirim ke customer</span><input value={shippingOut} inputMode="numeric" placeholder="0" onChange={(event) => setShippingOut(event.target.value)} /></label> : null}
+              <label><span>Catatan</span><textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+            </details>
+          </div>
+          <p className="rf-info">Stok baru berubah setelah barang lama diterima di gudang.</p>
+        </Langkah>
+      ) : null}
     </DrawerShell>
   );
 }
 
 /* ───────────────────────── Detail drawer ───────────────────────── */
 
-function ReturnDetailDrawer({ record, isPanel, accent, accentSoft, onClose, onChanged, onDeleted }) {
+function ReturnDetailDrawer({ record, isPanel, onClose, onChanged, onDeleted }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
@@ -2379,9 +1534,8 @@ function ReturnDetailDrawer({ record, isPanel, accent, accentSoft, onClose, onCh
   const [city, setCity] = useState(record.shipping_city || "");
   const [kec, setKec] = useState(record.shipping_kecamatan || "");
   const [postal, setPostal] = useState(record.shipping_postal_code || "");
-  /** Hasil lacak J&T; null = belum ditekan. */
+  /** Hasil lacak J&T; null = masih dimuat. */
   const [trackInfo, setTrackInfo] = useState(null);
-  /** Panel riwayat dibuka setelah tombol Lacak ditekan (pola sama dengan detail transaksi). */
   const [trackOpened, setTrackOpened] = useState(false);
   /** Pop-up "Lacak Pengiriman" — komponen bersama `PanelLacakModal`, sama dengan transaksi. */
   const [trackModal, setTrackModal] = useState(false);
@@ -2475,10 +1629,8 @@ function ReturnDetailDrawer({ record, isPanel, accent, accentSoft, onClose, onCh
    * Lacak resi pengganti langsung ke J&T (baca-saja). Sama seperti tombol Lacak di drawer
    * transaksi: tidak menulis apa pun ke database.
    */
-  const trackReturn = async () => {
-    setBusy("track");
+  const muatLacak = async () => {
     setTrackOpened(true);
-    setTrackModal(true);
     try {
       // Lewat shim `base44` supaya header Authorization ikut terkirim (kalau tidak: 401).
       const result = await base44.entities.Return.action(record.return_number, "track");
@@ -2489,10 +1641,21 @@ function ReturnDetailDrawer({ record, isPanel, accent, accentSoft, onClose, onCh
       }
     } catch (err) {
       setTrackInfo({ error: err instanceof Error ? err.message : "Gagal melacak resi." });
-    } finally {
-      setBusy("");
     }
   };
+
+  const trackReturn = async () => {
+    setBusy("track");
+    setTrackModal(true);
+    await muatLacak();
+    setBusy("");
+  };
+
+  // Status terbaru langsung dimuat saat detail dibuka, tanpa menunggu tombol Lacak.
+  useEffect(() => {
+    if (record.shipping_out_awb) void muatLacak();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record.return_number, record.shipping_out_awb]);
 
   /**
    * Aksi retur yang tidak mengubah record lewat PATCH biasa (kirim WA tagihan).
@@ -2650,10 +1813,10 @@ function ReturnDetailDrawer({ record, isPanel, accent, accentSoft, onClose, onCh
                 {RETUR_LANGKAH.map((label, index) => (
                   <div
                     key={label}
-                    className={`dp-langkah-item${index < returLevel ? " lewat" : ""}${index === returLevel ? " aktif" : ""}`}
+                    className={`dp-langkah-item${index < returLevel || record.status === "selesai" ? " lewat" : ""}${index === returLevel && record.status !== "selesai" ? " aktif" : ""}`}
                   >
                     <span className="dp-langkah-dot">
-                      {index < returLevel ? (
+                      {index < returLevel || record.status === "selesai" ? (
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M4 12.5l5 5L20 6.5" />
                         </svg>
@@ -2711,7 +1874,8 @@ function ReturnDetailDrawer({ record, isPanel, accent, accentSoft, onClose, onCh
               </span>
               <span className="dp-baris-label">Status Terbaru</span>
               <span className={`dp-baris-nilai${trackSummary?.status ? "" : " kosong"}`}>
-                {trackSummary?.status || (trackOpened ? "Belum ada riwayat" : "Belum dilacak")}
+                {trackSummary?.status ||
+                  (!record.shipping_out_awb ? "Menunggu resi dibuat" : !trackInfo ? "Mengecek ke J&T…" : trackInfo.error ? "Gagal dicek, tekan Lacak untuk coba lagi" : "Belum ada riwayat")}
                 {trackSummary?.updatedAt ? (
                   <span className="dp-baris-sub">{formatTrackingTime(trackSummary.updatedAt)}</span>
                 ) : null}
@@ -3106,21 +2270,23 @@ function ReturnDetailDrawer({ record, isPanel, accent, accentSoft, onClose, onCh
   );
 }
 
-function DrawerShell({ title, subtitle, onClose, isPanel, children }) {
+function DrawerShell({ title, onClose, footer, children }) {
+  useBodyScrollLock(true);
+  useEffect(() => {
+    const tutup = (event) => event.key === "Escape" && onClose();
+    window.addEventListener("keydown", tutup);
+    return () => window.removeEventListener("keydown", tutup);
+  }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[80] flex justify-end">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className="relative flex h-full w-full flex-col bg-white shadow-2xl dark:bg-[#1a1d28] sm:max-w-[560px]">
-        <header className="flex items-start gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-extrabold text-slate-900 dark:text-white">{title}</h2>
-            <p className="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{subtitle}</p>
-          </div>
-          <button type="button" onClick={onClose} className="ml-auto rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Tutup">
-            <X size={18} />
-          </button>
+    <div className="rf" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="rf-tirai" onClick={onClose} />
+      <aside>
+        <header className="rf-kepala">
+          <h2>{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Tutup"><X size={19} /></button>
         </header>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="rf-isi">{children}</div>
+        <footer className="rf-kaki">{footer}</footer>
       </aside>
     </div>
   );

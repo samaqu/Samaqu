@@ -1,0 +1,33 @@
+/* Kebutuhan barang di menu Pre-Order. Warna dari `.tp` (tema-panel.css). */
+.kb { margin-bottom: 14px; overflow: hidden; border: 1px solid var(--rl); border-radius: 20px; background: var(--kartu); }
+.kb-kepala { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px; }
+.kb-kepala > div { flex: 1; max-width: 460px; }
+.kb-kepala h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.015em; line-height: 1.3; }
+.kb-kepala p { margin: 3px 0 10px; font-size: 13.5px; color: var(--rm); }
+.kb-batang { height: 8px; overflow: hidden; border-radius: 99px; background: var(--rs); }
+.kb-batang i { display: block; height: 100%; border-radius: inherit; background: var(--ra); }
+.kb-kepala button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--rc); color: var(--rcf); font-size: 14px; font-weight: 700; cursor: pointer; }
+.kb-catatan { margin: 0; padding: 12px 18px; border-top: 1px solid var(--rl); font-size: 12.5px; line-height: 1.5; color: var(--rm); }
+.kb-hp { display: none; }
+
+@media (max-width: 767.98px) {
+  .kb-kepala { display: grid; padding: 16px; }
+  .kb-kepala button { min-height: 48px; }
+  .kb-hp { display: block; }
+  .kb-hp article { padding: 14px 16px 16px; border-top: 1px solid var(--rl); }
+  .kb-nama { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .kb-nama b { display: block; font-size: 15px; line-height: 1.35; }
+  .kb-nama small { font-size: 13px; color: var(--rm); }
+  .kb-nama em { flex: none; padding: 4px 10px; border-radius: 99px; font-size: 12.5px; font-style: normal; font-weight: 700; }
+  .kb-nama .kurang { background: #fde8e8; color: #a32018; }
+  .kb-nama .cukup { background: #e2f5ea; color: #17714a; }
+  .kb-hp ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .kb-hp li { padding: 8px 4px; border-radius: 12px; background: var(--rs2); text-align: center; }
+  .kb-hp li span { display: block; font-size: 12.5px; font-weight: 700; color: var(--rm); }
+  .kb-hp li b { display: block; font-size: 20px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .kb-hp li small { font-size: 12px; font-weight: 600; color: #17714a; }
+  .kb-hp li.kurang { background: #fdeeee; }
+  .kb-hp li.kurang :is(span, b) { color: #7d1a14; }
+  .kb-hp li.kurang small { color: #a32018; }
+  .kb-hp > button { width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--rl); background: none; color: var(--ra); font-size: 14px; font-weight: 700; cursor: pointer; }
+}
