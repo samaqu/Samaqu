@@ -13,14 +13,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowRightLeft,
-  Check,
-  Clipboard,
   Clock,
   Plus,
-  Printer,
   RotateCcw,
   Search,
-  Trash2,
   Truck,
   Wallet,
   X,
@@ -35,6 +31,8 @@ import {
 } from "@/lib/jnt/track-status";
 import { formatRupiah, formatTanggalJamID, formatTanggalSingkatID } from "@/components/ops/transaksi/transaksi-format";
 import { PanelDetailFooter, PanelDetailShell, PanelLacakModal } from "@/components/ops/transaksi/PanelDetailPesanan";
+import { bandingkanBarang, perluDiproses, statusRetur } from "@/lib/retur-tampilan";
+import "./returns.css";
 
 /**
  * Format nomor pesanan SAMAQU (SMQ-… website, CYO-… Open Order, OPS-… transaksi manual).
@@ -78,7 +76,7 @@ function tanggalRingkas(value) {
   }).format(d);
 }
 
-const TYPE_LABEL = { tukar_size: "Tukar Size", return: "Return" };
+const TYPE_LABEL = { tukar_size: "Tukar Barang", return: "Return & Refund" };
 
 /**
  * Nomor pesanan itu pendek dan tidak berspasi (SMQ-…, CYO-…, atau nomor marketplace).
@@ -91,16 +89,6 @@ const looksLikeIdentityBlock = (value) => {
   if (!text) return false;
   if (/[:\n]/.test(text)) return true;
   return text.length > 40;
-};
-
-const STATUS = {
-  diajukan: { label: "Diajukan", badge: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-900" },
-  disetujui: { label: "Disetujui", badge: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-900" },
-  barang_diterima: { label: "Barang Diterima", badge: "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/20 dark:text-indigo-300 dark:border-indigo-900" },
-  pengganti_dikirim: { label: "Pengganti Dikirim", badge: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-900" },
-  selesai: { label: "Selesai", badge: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-900" },
-  ditolak: { label: "Ditolak", badge: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
-  dibatalkan: { label: "Dibatalkan", badge: "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-300 dark:border-red-900" },
 };
 
 const inputClass =
@@ -428,51 +416,20 @@ function SeriesReplacementPicker({ value, groups, onChange, qty, originalProduct
   );
 }
 
-function SummaryCard({ icon: Icon, label, value, caption, soft }) {
+const STATUS_NADA = { diajukan: "tunggu", disetujui: "tunggu", barang_diterima: "jalan", pengganti_dikirim: "jalan", selesai: "beres", ditolak: "batal", dibatalkan: "batal" };
+
+/** Satu barang di daftar: nama, series, ukuran. `baru` = barang pengganti. */
+function BarangSel({ barang, qty, baru = false }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#1a1d28]">
-      <div className="flex items-start gap-2.5">
-        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${soft}`}>
-          <Icon size={16} />
-        </span>
-        {/* Judul boleh membungkus 2 baris: dipotong "…" (PERLU TINDAK…, SELISIH TUKAR…) lebih
-            buruk daripada tinggi kartu sedikit bertambah. Garis dasar tetap sejajar karena
-            tinggi minimum area judul dipatok 2 baris. */}
-        <span
-          className="min-w-0 flex-1 text-[11px] font-bold uppercase leading-[1.25] tracking-wider text-slate-500 dark:text-slate-400"
-          style={{
-            display: "-webkit-box",
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: "vertical",
-            overflow: "hidden",
-            minHeight: "27px",
-          }}
-          title={label}
-        >
-          {label}
-        </span>
-      </div>
-      <p className="mt-3 text-2xl font-black leading-none text-slate-900 tabular-nums dark:text-white">{value}</p>
-      <p className="mt-1 text-[11px] font-semibold leading-snug text-slate-500 dark:text-slate-400">{caption}</p>
+    <div className="rt-barang">
+      <strong>{barang.nama}</strong>
+      {barang.rincian ? <small>{barang.rincian}</small> : null}
+      <span className={`rt-uk${baru ? " baru" : ""}`}>
+        {barang.ukuran}
+        {qty > 1 ? ` × ${qty}` : ""}
+      </span>
     </div>
   );
-}
-
-function Badge({ status }) {
-  const meta = STATUS[status] || STATUS.diajukan;
-  return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badge}`}>
-      {meta.label}
-    </span>
-  );
-}
-
-function itemSummary(items, type) {
-  if (!items?.length) return "-";
-  const first = items[0];
-  const from = `${first.product_name} · ${first.size}`;
-  const suffix = type === "tukar_size" && first.replacement_size ? ` → ${first.replacement_size}` : "";
-  return `${from}${suffix}${items.length > 1 ? ` +${items.length - 1}` : ""}`;
 }
 
 export default function ReturnsView({ variant = "ops" }) {
@@ -490,7 +447,6 @@ export default function ReturnsView({ variant = "ops" }) {
   const accentSoft = isPanel
     ? "border-[#f3c7d6] text-[#c2255c] hover:bg-[#fdf3f7] dark:border-rose-900/50 dark:text-rose-300 dark:hover:bg-rose-900/20"
     : "border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800";
-  const tabActive = isPanel ? "bg-[#c2255c] text-white" : "bg-slate-900 text-white";
 
   const { data: returns = [], isLoading } = useQuery({
     queryKey: ["returns"],
@@ -510,40 +466,44 @@ export default function ReturnsView({ variant = "ops" }) {
     [returns],
   );
 
-  const summary = useMemo(() => {
-    const openStatus = (row) => ["diajukan", "disetujui"].includes(row.status);
-    return {
-      tukar_size: returns.filter((row) => row.type === "tukar_size").length,
-      tukar_open: returns.filter((row) => row.type === "tukar_size" && openStatus(row)).length,
-      return: returns.filter((row) => row.type === "return").length,
-      return_open: returns.filter((row) => row.type === "return" && openStatus(row)).length,
-      action: returns.filter(openStatus).length,
-      done: returns.filter((row) => row.status === "selesai").length,
-    };
-  }, [returns]);
-
-  const differenceSummary = useMemo(() => {
-    const rows = returns.filter((row) => Number(row.price_difference_total || 0) !== 0);
-    const open = rows.filter((row) => row.price_difference_status !== "settled");
-    return {
-      openCount: open.length,
-      openTotal: open.reduce((sum, row) => sum + Number(row.price_difference_total || 0), 0),
-    };
-  }, [returns]);
+  // Retur yang belum tuntas atau selisih harganya belum diselesaikan.
+  const selisihBelum = (row) => Number(row.price_difference_total || 0) !== 0 && row.price_difference_status !== "settled";
+  const perlu = useMemo(() => returns.filter(perluDiproses), [returns]);
+  const selisih = useMemo(() => returns.filter((row) => !perluDiproses(row) && row.status === "selesai" && selisihBelum(row)), [returns]);
+  const totalRefund = useMemo(
+    () => returns.reduce((sum, row) => sum + (row.type === "return" && row.refund_settled_at ? Number(row.refund_amount) || 0 : 0), 0),
+    [returns],
+  );
+  const seriesById = useMemo(() => new Map(variants.map((variant) => [String(variant.product_id), variant.series_name || ""])), [variants]);
+  const seriesOf = (id) => seriesById.get(id) || "";
+  const statusTab = useMemo(() => [...new Set(returns.filter((row) => row.type === tab).map(statusRetur))], [returns, tab]);
 
   const rows = useMemo(() => {
     const query = q.trim().toLowerCase();
     return returns
       .filter((row) => row.type === tab)
-      .filter((row) => statusFilter === "all" || row.status === statusFilter)
+      .filter((row) => statusFilter === "all" || (statusFilter === "perlu" ? perluDiproses(row) || selisihBelum(row) : statusRetur(row) === statusFilter))
       .filter((row) =>
         query
           ? [row.return_number, row.order_number, row.customer_name, row.customer_whatsapp]
               .filter(Boolean)
               .some((value) => String(value).toLowerCase().includes(query))
           : true,
-      );
+      )
+      // Yang masih perlu dikerjakan di atas; urutan tanggal dari server tetap (sort stabil).
+      .sort((a, b) => Number(perluDiproses(b)) - Number(perluDiproses(a)));
   }, [returns, tab, statusFilter, q]);
+
+  const pilihTab = (kunci) => {
+    setTab(kunci);
+    setStatusFilter("all");
+  };
+  const lihatPerlu = () => {
+    const antrean = perlu.length > 0 ? perlu : selisih;
+    if (!antrean.some((row) => row.type === tab)) setTab(antrean[0].type);
+    setQ("");
+    setStatusFilter("perlu");
+  };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["returns"] });
 
@@ -558,221 +518,154 @@ export default function ReturnsView({ variant = "ops" }) {
   }, [createOpen, detail]);
 
   return (
-    <div className="space-y-5 p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <>
+    <div className="rt">
+      <header className="rt-kepala">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Return</h1>
-          <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400">
-            Tukar size & retur barang — stok masuk/keluar tercatat otomatis.
-          </p>
+          <h1>Return</h1>
+          <p>Tukar barang dan pengembalian uang customer. Stok menyesuaikan otomatis.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${accent}`}
-        >
-          <Plus size={16} /> Ajukan Retur
+        <button type="button" className="rt-btn" onClick={() => setCreateOpen(true)}>
+          <Plus size={17} aria-hidden="true" /> Ajukan {TYPE_LABEL[tab]}
         </button>
-      </div>
+      </header>
 
-      {/* Kartu informasi: ringkasan retur tanpa harus membaca tabel. */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <SummaryCard
-          icon={ArrowRightLeft}
-          label="Tukar Size"
-          value={summary.tukar_size}
-          caption={`${summary.tukar_open} perlu diproses`}
-          soft="bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-300"
-        />
-        <SummaryCard
-          icon={RotateCcw}
-          label="Return & Refund"
-          value={summary.return}
-          caption={`${summary.return_open} perlu diproses`}
-          soft="bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300"
-        />
-        <SummaryCard
-          icon={Clock}
-          label="Perlu Tindakan"
-          value={summary.action}
-          caption="Diajukan + disetujui"
-          soft={
-            isPanel
-              ? "bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300"
-              : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          }
-        />
-        <SummaryCard
-          icon={Check}
-          label="Selesai"
-          value={summary.done}
-          caption="Total retur selesai"
-          soft="bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300"
-        />
-        <SummaryCard
-          icon={Wallet}
-          label="Selisih Tukar Size"
-          value={
-            differenceSummary.openCount === 0
-              ? "Rp 0"
-              : `${differenceSummary.openTotal > 0 ? "+" : "−"}Rp ${formatRupiah(Math.abs(differenceSummary.openTotal))}`
-          }
-          caption={
-            differenceSummary.openCount === 0
-              ? "Tidak ada yang belum selesai"
-              : `${differenceSummary.openTotal > 0 ? "Customer bayar" : "Refund"} · ${differenceSummary.openCount} belum selesai`
-          }
-          soft="bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300"
-        />
-      </section>
-
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#1a1d28]">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-            {[
-              { key: "tukar_size", label: "Tukar Size", icon: ArrowRightLeft },
-              { key: "return", label: "Return & Refund", icon: RotateCcw },
-            ].map((option) => {
-              const Icon = option.icon;
-              const active = tab === option.key;
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  onClick={() => setTab(option.key)}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition-colors ${
-                    active ? tabActive : "text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-700"
-                  }`}
-                >
-                  <Icon size={15} />
-                  {option.label}
-                  <span className={`rounded-full px-1.5 text-[10px] font-black ${active ? "bg-white/20" : "bg-slate-200 dark:bg-slate-700"}`}>
-                    {counts[option.key]}
-                  </span>
-                </button>
-              );
-            })}
+      {/* Hanya muncul kalau memang ada yang harus dikerjakan. */}
+      {perlu.length + selisih.length > 0 ? (
+        <section className="rt-perlu" aria-label="Perlu diproses">
+          <div>
+            <b>{perlu.length > 0 ? `${perlu.length} retur perlu diproses` : `${selisih.length} selisih harga belum diselesaikan`}</b>
+            <span>
+              {perlu.length > 0
+                ? [...new Set(perlu.map(statusRetur))].map((label) => `${label}: ${perlu.filter((row) => statusRetur(row) === label).length}`).join(", ")
+                : "Barangnya sudah selesai ditukar, tinggal uang selisihnya."}
+            </span>
           </div>
+          {statusFilter !== "perlu" ? <button type="button" onClick={lihatPerlu}>Lihat</button> : null}
+        </section>
+      ) : null}
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                value={q}
-                onChange={(event) => setQ(event.target.value)}
-                placeholder="Cari no. retur / pesanan / pelanggan"
-                className={`${inputClass} w-64 pl-9`}
-                aria-label="Cari retur"
-              />
+      <section className="rt-kartu">
+        <div className="rt-bar">
+          <div className="rt-tab" role="group" aria-label="Jenis retur">
+            {[
+              ["tukar_size", ArrowRightLeft],
+              ["return", RotateCcw],
+            ].map(([kunci, Ikon]) => (
+              <button key={kunci} type="button" aria-pressed={tab === kunci} onClick={() => pilihTab(kunci)}>
+                <Ikon size={15} aria-hidden="true" /> {TYPE_LABEL[kunci]} <em>{counts[kunci]}</em>
+              </button>
+            ))}
+          </div>
+          <div className="rt-saring">
+            <div className="rt-cari">
+              <Search size={15} aria-hidden="true" />
+              <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Cari nama atau nomor" aria-label="Cari nama customer, nomor HP, nomor retur, atau nomor pesanan" />
             </div>
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className={`${inputClass} w-40`}
-              aria-label="Filter status"
-            >
-              <option value="all">Semua status</option>
-              {Object.entries(STATUS).map(([key, meta]) => (
-                <option key={key} value={key}>{meta.label}</option>
-              ))}
-            </select>
+            {statusTab.length > 1 || statusFilter !== "all" ? (
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter status">
+                <option value="all">Semua status</option>
+                <option value="perlu">Perlu diproses</option>
+                {statusTab.map((label) => (
+                  <option key={label} value={label}>{label}</option>
+                ))}
+              </select>
+            ) : null}
           </div>
         </div>
 
-        <div className="mt-4 w-full">
-          <table className="w-full table-fixed border-collapse text-sm">
+        {tab === "return" && totalRefund > 0 ? (
+          <p className="rt-total">
+            Total uang yang sudah dikembalikan: <b>Rp {formatRupiah(totalRefund)}</b>
+          </p>
+        ) : null}
+
+        {isLoading ? (
+          <p className="rt-kosong">Memuat retur…</p>
+        ) : rows.length === 0 ? (
+          <p className="rt-kosong">{q || statusFilter !== "all" ? "Tidak ada retur yang cocok. Ubah pencarian atau filternya." : `Belum ada ${TYPE_LABEL[tab].toLowerCase()}.`}</p>
+        ) : (
+          <table>
+            <colgroup>
+              {(tab === "tukar_size" ? [17, 18, 18, 18, 13, 16] : [19, 19, 20, 24, 18]).map((lebar, i) => (
+                <col key={i} style={{ width: `${lebar}%` }} />
+              ))}
+            </colgroup>
             <thead>
-              <tr className="border-b border-slate-100 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                <th className="w-[23%] px-2 py-2.5 align-middle">No. Retur</th>
-                <th className="w-[28%] px-2 py-2.5 align-middle">Pelanggan</th>
-                <th className="hidden w-[26%] px-2 py-2.5 align-middle md:table-cell">Produk</th>
-                <th className="w-[20%] px-2 py-2.5 align-middle md:w-[15%]">Status</th>
-                <th className="hidden w-[12%] px-2 py-2.5 align-middle xl:table-cell">Resi</th>
-                <th className="w-[2%] pr-2 py-2.5 align-middle" />
+              <tr>
+                <th>Customer</th>
+                <th>No. Retur</th>
+                {tab === "tukar_size" ? (
+                  <>
+                    <th>Barang lama</th>
+                    <th>Barang pengganti</th>
+                    <th>Selisih harga</th>
+                  </>
+                ) : (
+                  <>
+                    <th>Barang</th>
+                    <th>Uang dikembalikan</th>
+                  </>
+                )}
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="px-3 py-10 text-center text-sm font-semibold text-slate-500">
-                    Memuat retur…
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-3 py-10 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
-                    Belum ada retur di tab ini.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    onClick={() => setDetail(row)}
-                    className="cursor-pointer border-b border-slate-100 align-top transition-colors last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
-                  >
-                    <td className="px-2 py-3.5 align-top">
-                      <span className={`block truncate font-bold tabular-nums ${isPanel ? "text-[#c2255c]" : "text-slate-900 dark:text-white"}`} title={row.return_number}>
-                        {row.return_number}
-                      </span>
-                      {String(row.return_number).startsWith("RFD-") ? (
-                        <span className="mb-0.5 block w-fit rounded-md bg-red-100 px-1.5 py-0.5 text-[10px] font-extrabold text-red-700">
-                          REFUND · Rp {Number(row.refund_amount || 0).toLocaleString("id-ID")}
-                        </span>
-                      ) : null}
-                      <span className="block text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-                        {tanggalRingkas(row.created_at)}
-                      </span>
-                      {Number(row.price_difference_total || 0) !== 0 ? (
-                        <span
-                          className={`mt-1 inline-flex max-w-full items-center truncate rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                            row.price_difference_status === "settled"
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300"
-                              : "bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
-                          }`}
-                        >
-                          {Number(row.price_difference_total) > 0
-                            ? `+Rp ${formatRupiah(row.price_difference_total)}`
-                            : `-Rp ${formatRupiah(Math.abs(Number(row.price_difference_total)))}`}
-                          {row.price_difference_status === "settled" ? " · selesai" : " · belum"}
-                        </span>
-                      ) : null}
+              {rows.map((row) => {
+                const barang = (row.items || []).map((item) => ({ item, ...bandingkanBarang(item, seriesOf) }));
+                const beda = Number(row.price_difference_total || 0);
+                return (
+                  <tr key={row.id} onClick={() => setDetail(row)}>
+                    <td>
+                      <strong>{row.customer_name || "Tanpa nama"}</strong>
+                      <small>{row.customer_whatsapp || "-"}</small>
                     </td>
-                    <td className="px-2 py-3.5 align-top">
-                      <span className="block truncate font-bold text-slate-900 dark:text-white" title={row.customer_name}>
-                        {row.customer_name}
-                      </span>
-                      <span className="block truncate text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-                        {row.customer_whatsapp || "-"}
-                      </span>
-                      {/* Kolom Pesanan/Produk/Resi disembunyikan di layar sempit — ringkasannya
-                          tetap terbaca di sini supaya tidak ada informasi yang hilang. */}
-                      <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400 lg:hidden" title={itemSummary(row.items, row.type)}>
-                        {itemSummary(row.items, row.type)}
-                      </span>
+                    <td>
+                      <button type="button" className="rt-buka">{row.return_number}</button>
+                      <small>{tanggalRingkas(row.created_at)}</small>
+                      {row.type === "tukar_size" && barang.length > 0 ? <small><b>{[...new Set(barang.map((b) => b.ganti))].join(", ")}</b></small> : null}
                     </td>
-                    <td className="hidden px-2 py-3.5 align-top md:table-cell">
-                      <span className="block truncate font-semibold text-slate-800 dark:text-slate-100" title={itemSummary(row.items, row.type)}>
-                        {itemSummary(row.items, row.type)}
-                      </span>
-                      <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        {row.items?.reduce((sum, item) => sum + (Number(item.qty) || 0), 0) || 0} pcs
-                      </span>
+                    <td data-label={row.type === "tukar_size" ? "Barang lama" : "Barang"} className={row.type === "tukar_size" ? undefined : "lebar"}>
+                      {barang.length === 0 ? "-" : barang.map((b, i) => <BarangSel key={i} barang={b.dari} qty={Number(b.item.qty) || 1} />)}
                     </td>
-                    <td className="px-2 py-3.5 align-top"><Badge status={row.status} /></td>
-                    <td className="hidden px-2 py-3.5 align-top xl:table-cell">
-                      <span className="block truncate font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200" title={row.shipping_out_awb || row.shipping_in_awb || "-"}>
-                        {row.shipping_out_awb || row.shipping_in_awb || "-"}
-                      </span>
+                    {row.type === "tukar_size" ? (
+                      <>
+                        <td data-label="Barang pengganti">
+                          {barang.length === 0 ? "-" : barang.map((b, i) => <BarangSel key={i} barang={b.jadi} qty={Number(b.item.qty) || 1} baru />)}
+                        </td>
+                        <td data-label="Selisih harga">
+                          {beda === 0 ? (
+                            <small>Tidak ada</small>
+                          ) : (
+                            <>
+                              <strong>Rp {formatRupiah(Math.abs(beda))}</strong>
+                              <small>{beda > 0 ? "Dibayar customer" : "Dikembalikan ke customer"}</small>
+                              <small className={row.price_difference_status === "settled" ? undefined : "belum"}>{row.price_difference_status === "settled" ? "Sudah lunas" : "Belum diselesaikan"}</small>
+                            </>
+                          )}
+                        </td>
+                      </>
+                    ) : (
+                      <td data-label="Uang dikembalikan">
+                        <strong>Rp {formatRupiah(row.refund_amount || 0)}</strong>
+                        <small className={!row.refund_settled_at && perluDiproses(row) ? "belum" : undefined}>
+                          {row.refund_settled_at ? "Sudah dikembalikan" : perluDiproses(row) ? "Belum dikembalikan" : "Tidak ada pengembalian"}
+                        </small>
+                        {row.reason ? <small>{row.reason}</small> : null}
+                      </td>
+                    )}
+                    <td data-label="Status">
+                      <span className={`rt-status ${STATUS_NADA[row.status] || "tunggu"}`}>{statusRetur(row)}</span>
+                      {row.shipping_out_awb ? <small className="utuh">Resi {row.shipping_out_awb}</small> : null}
                     </td>
-                    <td className="px-1 py-3.5 text-right align-top text-slate-400">›</td>
                   </tr>
-                ))
-              )}
+                );
+              })}
             </tbody>
           </table>
-        </div>
-      </div>
+        )}
+      </section>
+    </div>
 
       {createOpen ? (
         <CreateReturnDrawer
@@ -807,7 +700,7 @@ export default function ReturnsView({ variant = "ops" }) {
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 
