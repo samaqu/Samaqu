@@ -862,7 +862,7 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   flex: none;
 }
 .themeSwatchSun { background: linear-gradient(135deg, #ffd54f, #c98a00); }
-.themeSwatchTropical { background: linear-gradient(135deg, #5aa9d6, #a8e6cf); }
+.themeSwatchTropical { background: #ff7f6b; box-shadow: inset 9px 0 0 #14708a; }
 .themeScrim {
   position: fixed;
   inset: 0;
@@ -1248,37 +1248,35 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 }
 
 /* ---------- tema Tropical Beach ---------- */
-/* Palet: Baby Blue #BDE0FE, Ocean Blue #5AA9D6, Aqua Mint #A8E6CF,
-   Seashell Cream #FFF8F0, Sandy Beige #F3D9B1, Coral Peach #FFB5A7,
-   Deep Ocean #34566B. Semua rule di-scope `.tropical` supaya Berry &
-   Bunga Matahari tidak berubah. */
+/* Palet: Deep Lagoon #14708A (sidebar, tab aktif), Coral #FF7F6B (tombol utama), Aqua #C3EBF3 (banner, menu aktif),
+   Seashell Cream #FFF8F0 (latar), Deep Ocean #123F4F (teks). Warna rata, tanpa gradasi (24 Des 2026). Tulisan di atas
+   Coral memakai Deep Ocean supaya terbaca. Semua rule di-scope `.tropical` supaya tema lain tidak berubah. */
 .tropical {
-  --pink: #5aa9d6;
-  --pink-d: #3d8fbf;
-  --plum: #34566b;
-  --side: #eaf7fc;
-  --side-on: #c5e8f6;
-  --mut: #6f8c99;
-  --line: #d9ebf2;
-  --card-line: #d9ebf2;
+  --pink: #14708a;
+  --pink-d: #0f5a70;
+  --plum: #123f4f;
+  --side: #14708a;
+  --side-on: #c3ebf3;
+  --mut: #527180;
+  --line: #d6e6ea;
+  --card-line: #e3ebe9;
   --canvas: #fff8f0;
-  --pink-bg: #eaf7fc;
-  --panel-accent: #168aad;
+  --pink-bg: #e2f5f8;
+  --panel-accent: #14708a;
   --panel-hand: #ffb5a7;
   --panel-down-bg: #ffe3dd;
   --panel-down-fg: #c25e4a;
   --panel-up-bg: #ddf6ec;
   --panel-up-fg: #2f7f63;
-  --panel-soon-bg: #bde0fe;
-  --panel-soon-fg: #168aad;
+  --panel-soon-bg: #c3ebf3;
+  --panel-soon-fg: #0f5a70;
   --panel-danger: #d96b5a;
   /* Warna ikon statistik per kategori. Theme lain memakai fallback currentColor. */
-  --panel-metric-revenue: #168aad;
-  --panel-metric-orders: #48cae4;
-  --panel-metric-shipping: #5aa9d6;
+  --panel-metric-revenue: #d4513c;
+  --panel-metric-orders: #14708a;
+  --panel-metric-shipping: #14708a;
   --panel-metric-stock: #c25e4a;
   --panel-metric-stock-idle: #6f8c99;
-  --tropical-hero: url("https://res.cloudinary.com/dqjh7utdb/image/upload/v1792395462/ikxyu9b7bd5mbkumjzdn.png");
   --tropical-sand: #f3d9b1;
   --tropical-coral: #ffb5a7;
   --tropical-mint: #a8e6cf;
@@ -1287,125 +1285,70 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 }
 
 /* Shell */
-.tropical .side {
-  /* Base tetap #EAF7FC; glow tipis bikin sidebar tidak terasa flat. */
-  background:
-    radial-gradient(120% 55% at 100% 100%, rgba(255, 248, 240, 0.65) 0%, rgba(255, 248, 240, 0) 62%),
-    radial-gradient(90% 45% at 0% 100%, rgba(72, 202, 228, 0.14) 0%, rgba(72, 202, 228, 0) 70%),
-    linear-gradient(180deg, #eaf7fc 0%, #e4f4fb 60%, #ddf1fa 100%);
-  color: #456779;
-  border-right: 1px solid #d9ebf2;
-}
+.tropical .side { background: #14708a; color: #eaf7fa; }
+.tropical .logo { background: #ff7f6b; color: #123f4f; }
 .tropical .brand b,
-.tropical .footText b { color: #34566b; }
-.tropical .brand small { color: #6f8c99; }
-.tropical .foot {
-  color: #6f8c99;
-  /* Jarak dari menu terakhir supaya footer tidak terasa sesak. */
-  padding-top: 18px;
-}
-.tropical .footAv {
-  border: 2px solid rgba(72, 202, 228, 0.35);
-  box-shadow: 0 0 0 3px rgba(189, 224, 254, 0.35);
-}
-.tropical .sec { color: #5f8da0; }
+.tropical .footText b { color: #fff; }
+.tropical .brand small,
+.tropical .foot,
+.tropical .sec { color: #d3edf3; }
+.tropical .foot { padding-top: 18px; }
 .tropical .navItem,
-.tropical .nav a { color: #456779; }
+.tropical .nav a { color: #f1fafc; }
 .tropical .navItem svg,
-.tropical .nav a svg { color: #456779; }
+.tropical .nav a svg { color: #c3ebf3; }
 .tropical .navItem:hover,
-.tropical .nav a:hover { background: rgba(189, 224, 254, 0.38); color: #34566b; }
+.tropical .nav a:hover { background: #0f5a70; color: #fff; }
 .tropical .navItem:hover svg,
-.tropical .nav a:hover svg { color: #168aad; }
-.tropical .nav a.on {
-  /* Baby blue aktif + aksen turquoise tipis di kiri. */
-  background: linear-gradient(100deg, #bde0fe 0%, #d3f0ff 100%);
-  border-color: #bde0fe;
-  color: #34566b;
-  font-weight: 600;
-  box-shadow:
-    inset 3px 0 0 #48cae4,
-    0 4px 12px -9px rgba(22, 138, 173, 0.45);
-}
-.tropical .nav a.on svg { color: #168aad; }
-.tropical .navItemSoon { color: #6f8c99; }
-.tropical .navItemSoon svg { color: #6f8c99; }
-.tropical .navItemSoon:hover { background: transparent; color: #6f8c99; }
-.tropical .navItemSoon:hover svg { color: #6f8c99; }
-.tropical .soon { background: #f2fcff; color: #168aad; border-color: #bde0fe; }
-.tropical .logo {
-  background: linear-gradient(135deg, #bde0fe, #a8e6cf);
-  color: #34566b;
-  box-shadow: 0 0 0 3px rgba(72, 202, 228, 0.15);
-}
+.tropical .nav a:hover svg { color: #fff; }
+.tropical .nav a.on { background: #c3ebf3; border-color: #c3ebf3; color: #123f4f; font-weight: 700; box-shadow: none; }
+.tropical .nav a.on svg { color: #d4513c; }
+.tropical .navItemSoon,
+.tropical .navItemSoon:hover { background: transparent; color: #d3edf3; }
+.tropical .soon { background: #c3ebf3; color: #0f5a70; border-color: #c3ebf3; }
 .tropical .date,
 .tropical .bell,
 .tropical .themeBtn,
-.tropical .themeMenu { background: #fffdf9; border-color: #d9ebf2; }
-.tropical .date svg { color: #168aad; }
-.tropical .bell::after { background: #ffb5a7; }
-.tropical .av { background: #eaf7fc; border-color: #d9ebf2; color: #34566b; }
-.tropical .user b { color: #34566b; }
-.tropical .user small { color: #6f8c99; }
+.tropical .themeMenu { background: #fff; border-color: #e3ebe9; }
+.tropical .date svg { color: #14708a; }
+.tropical .bell::after { background: #ff7f6b; }
+.tropical .av { background: #c3ebf3; border-color: #c3ebf3; color: #123f4f; }
 .tropical .themeBtn:hover,
 .tropical .themeOption:hover,
-.tropical .themeOptionOn { background: #eaf7fc; }
-.tropical .themeOptionText small { color: #6f8c99; }
-.tropical .themeCheck { color: #168aad; }
+.tropical .themeOptionOn { background: #eaf7fa; }
+.tropical .themeCheck { color: #14708a; }
+.tropical .collapseBtn:hover { background: #14708a; border-color: #14708a; color: #fff; }
 
-/* Beranda */
+/* Beranda: langit rata + ilustrasi pantai (langitnya sewarna banner, jadi menyatu tanpa tepi). */
 .tropical .hero {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 12px;
-  min-height: 230px;
-  padding: 24px 32px;
-  /* Sisi kanan dikosongkan supaya pantai di background tetap terlihat. */
-  padding-right: clamp(180px, 38%, 420px);
-  background-color: var(--tropical-baby);
-  background-image:
-    linear-gradient(90deg, rgba(52, 86, 107, 0.88) 0%, rgba(52, 86, 107, 0.74) 34%, rgba(52, 86, 107, 0.3) 58%, rgba(52, 86, 107, 0) 78%),
-    var(--tropical-hero);
-  background-position: center right;
-  background-size: cover;
-  background-repeat: no-repeat;
+  gap: 14px;
+  min-height: 220px;
+  padding: 28px 32px;
+  background: #c3ebf3 url("/images/panel/hero-tropical.svg") right bottom / auto 100% no-repeat;
 }
 .tropical .heroArt { display: none; }
 .tropical .heroText { padding: 0; }
-.tropical .heroTitle {
-  color: #fff8f0;
-  text-shadow: 0 2px 10px rgba(20, 50, 65, 0.35);
-}
-.tropical .heroName {
-  color: #a8e6cf;
-}
-.tropical .heroSub {
-  color: #eaf7fc;
-  padding-left: 10px;
-  border-left: 2px solid #48cae4;
-  text-shadow: 0 2px 10px rgba(20, 50, 65, 0.35);
-}
-.tropical .heroTitle svg { color: var(--tropical-coral); }
-.tropical .heroTitle svg path { stroke: var(--tropical-coral); }
+.tropical .heroTitle { color: #123f4f; flex-wrap: wrap; white-space: normal; }
+.tropical .heroName { color: #0f5a70; }
+.tropical .heroSub { color: #1d4a5a; max-width: 46ch; }
+.tropical .heroTitle svg { color: #d4513c; }
+.tropical .heroTitle svg path { stroke: #d4513c; }
 .tropical .quote {
   display: block;
-  position: static;
   width: auto;
-  max-width: 360px;
+  max-width: 400px;
   padding: 10px 16px 10px 40px;
-  border: 1px solid rgba(72, 202, 228, 0.45);
   border-radius: 14px;
-  background: rgba(234, 247, 252, 0.82);
-  color: #34566b;
+  background: #fff;
+  color: #123f4f;
   font-size: 13px;
-  line-height: 1.45;
-  box-shadow: 0 8px 22px -16px rgba(22, 138, 173, 0.55);
-  backdrop-filter: blur(5px);
 }
-.tropical .quote::before { left: 14px; top: 0; font-size: 36px; color: #48cae4; }
-.tropical svg.heart { fill: var(--tropical-coral); color: var(--tropical-coral); }
+.tropical .quote::before { left: 14px; top: 0; font-size: 36px; color: #ff7f6b; }
+.tropical svg.heart { fill: #ff7f6b; color: #ff7f6b; }
 .tropical .card { background: #ffffff; border-color: var(--card-line); }
 .tropical .stValue {
   color: var(--plum);
@@ -1416,7 +1359,7 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .tropical .all:hover {
   background: #f2fcff;
   border-color: var(--tropical-turquoise);
-  color: #168aad;
+  color: #14708a;
 }
 /* Dua kartu bawah sama tinggi; isi list/empty mengisi sisa ruang. */
 .tropical .grid2 { align-items: stretch; }
@@ -1451,14 +1394,14 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   font-weight: 600;
   opacity: 0.9;
 }
-.tropical .btn { background: var(--pink-d); }
-.tropical .btn:hover { background: #2f7f9f; }
+.tropical .btn { background: #ff7f6b; color: #123f4f; }
+.tropical .btn:hover { background: #ff9584; }
 .tropical .alert { background: #fff1ec; border-color: #ffcdbf; color: #8a4a3a; }
 .tropical .gateCard { border-color: var(--card-line); }
 .tropical .gateInput { border-color: var(--line); background: #fffdf9; color: var(--plum); }
 .tropical .gateInput:focus { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(90, 169, 214, 0.18); }
 .tropical .gateBtn { background: var(--pink-d); }
-.tropical .gateBtn:hover { background: #2f7f9f; }
+.tropical .gateBtn:hover { background: #0f5a70; }
 .tropical .gateError { color: #c25e4a; }
 
 /* Asisten AI */
@@ -1471,8 +1414,8 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .tropical .aiBullet::before,
 .tropical .aiNotice,
 .tropical .aiError { color: #2f6e8a; }
-.tropical .aiSend { background: var(--pink); }
-.tropical .aiSend:hover { background: #3d8fbf; }
+.tropical .aiSend { background: #ff7f6b; color: #123f4f; }
+.tropical .aiSend:hover { background: #ff9584; }
 .tropical .aiStop { border-color: var(--tropical-baby); color: #2f6e8a; }
 .tropical .aiStop:hover { background: #f2faff; }
 .tropical .aiLog { scrollbar-color: rgba(90, 169, 214, 0.3) transparent; }
@@ -1493,7 +1436,7 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .tropical .emptyBox svg [fill="#f4a3be"] { fill: #a8e6cf; }
 .tropical .emptyBox svg [fill="#f3a7c0"] { fill: #f3d9b1; }
 .tropical .emptyBox svg [fill="#fbd3e1"] { fill: #ffb5a7; }
-.tropical .emptyBox svg [stroke="#f4a3be"] { stroke: #5aa9d6; }
+.tropical .emptyBox svg [stroke="#f4a3be"] { stroke: #14708a; }
 
 /* Halaman ops yang dititipkan ke panel */
 .tropical :global(.ops-root) {
@@ -1501,7 +1444,7 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   --foreground: 200 35% 20%;
   --muted-foreground: 200 20% 45%;
   background: #fff8f0;
-  color: #34566b;
+  color: #123f4f;
 }
 .tropical :global(.ops-root.panel-ops) {
   --color-blue-50: #f2faff;
@@ -1509,22 +1452,22 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   --color-blue-200: #c7e9f9;
   --color-blue-300: #9dd3f5;
   --color-blue-400: #7bc1ea;
-  --color-blue-500: #5aa9d6;
-  --color-blue-600: #4a96c2;
-  --color-blue-700: #3d7fa6;
-  --color-blue-800: #2f6685;
-  --color-blue-900: #234b5c;
+  --color-blue-500: #1b85a2;
+  --color-blue-600: #14708a;
+  --color-blue-700: #0f5a70;
+  --color-blue-800: #0d4a5d;
+  --color-blue-900: #0b3b4a;
   --color-blue-950: #173540;
 }
-.tropical :global(.ops-root.panel-ops .bg-slate-900) { background-color: #5aa9d6; }
-.tropical :global(.ops-root.panel-ops .hover\:bg-slate-800:hover) { background-color: #4a96c2; }
+.tropical :global(.ops-root.panel-ops .bg-slate-900) { background-color: #14708a; }
+.tropical :global(.ops-root.panel-ops .hover\:bg-slate-800:hover) { background-color: #0f5a70; }
 .tropical :global(.ops-root.panel-ops .bg-slate-900\/60) { background-color: rgba(90, 169, 214, 0.6); }
 .tropical :global(.ops-root.panel-ops .hover\:bg-slate-900\/50:hover) { background-color: rgba(74, 150, 194, 0.5); }
 .tropical :global(.ops-root.panel-ops .bg-slate-50) { background-color: #fff8f0; }
 .tropical :global(.ops-root.panel-ops .bg-slate-100) { background-color: #f2faff; }
 .tropical :global(.ops-root.panel-ops .border-slate-200) { border-color: #d9edf5; }
-.tropical :global(.ops-root.panel-ops .text-slate-900) { color: #34566b; }
-.tropical :global(.ops-root.panel-ops .text-slate-600) { color: #5f7c89; }
+.tropical :global(.ops-root.panel-ops .text-slate-900) { color: #123f4f; }
+.tropical :global(.ops-root.panel-ops .text-slate-600) { color: #527180; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\]) {
   background-image: none;
   background-color: #fffdf9;
@@ -1532,28 +1475,28 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   box-shadow: 0 1px 2px rgba(52, 86, 107, 0.04);
 }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/5) { display: none; }
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] h1) { color: #34566b; }
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .text-blue-100) { color: #5f7c89; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] h1) { color: #123f4f; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .text-blue-100) { color: #527180; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] h2),
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] h3),
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white) { color: #34566b; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white) { color: #123f4f; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white\/80),
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white\/85) { color: #5f7c89; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white\/85) { color: #527180; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15) {
   background-color: #e3f4fc;
   border-color: #bde0fe;
 }
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15.text-white) { color: #3d7fa6; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15.text-white) { color: #0f5a70; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .border-white\/20) { border-color: #bde0fe; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10) {
   background-color: #e3f4fc;
   border-color: #bde0fe;
 }
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 svg) { color: #3d7fa6; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 svg) { color: #0f5a70; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-xl) {
   background-color: #f2faff;
   border-color: #bde0fe;
-  color: #3d7fa6;
+  color: #0f5a70;
 }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-xl:hover) { background-color: #e3f4fc; }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14)) {
@@ -1561,38 +1504,38 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   border-color: #d9edf5;
 }
 .tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14):hover) { background-color: #fffdf9; }
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white) { color: #5f7c89; }
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) p.text-white) { color: #34566b; }
-.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white\/85) { color: #5f7c89; }
-.tropical :global(.ops-root.panel-ops .bg-\[\#1e3a5f\]) { background-color: #5aa9d6; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white) { color: #527180; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) p.text-white) { color: #123f4f; }
+.tropical :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white\/85) { color: #527180; }
+.tropical :global(.ops-root.panel-ops .bg-\[\#1e3a5f\]) { background-color: #14708a; }
 .tropical :global(.ops-root.panel-ops .border-\[\#2d4a6f\]) { border-color: rgba(255, 255, 255, 0.25); }
-.tropical :global(.ops-root.panel-ops .hover\:bg-\[\#2d4a6f\]:hover) { background-color: #4a96c2; }
-.tropical :global(.ops-root.panel-ops .bg-green-500) { background-color: #5aa9d6; }
-.tropical :global(.ops-root.panel-ops .hover\:bg-green-600:hover) { background-color: #4a96c2; }
-.tropical :global(.ops-root.panel-ops .bg-\[\#18181b\]) { background-color: #5aa9d6; }
+.tropical :global(.ops-root.panel-ops .hover\:bg-\[\#2d4a6f\]:hover) { background-color: #0f5a70; }
+.tropical :global(.ops-root.panel-ops .bg-green-500) { background-color: #14708a; }
+.tropical :global(.ops-root.panel-ops .hover\:bg-green-600:hover) { background-color: #0f5a70; }
+.tropical :global(.ops-root.panel-ops .bg-\[\#18181b\]) { background-color: #14708a; }
 .tropical :global(.ops-root.panel-ops .focus-visible\:ring-\[\#18181b\]\/40:focus-visible) { --tw-ring-color: rgba(90, 169, 214, 0.4); }
-.tropical :global(.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\])) { color: #5f7c89; }
+.tropical :global(.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\])) { color: #527180; }
 .tropical :global(.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\]):hover) { background: #e3f4fc; }
-.tropical :global(.ops-root.panel-ops .bg-\[\#c2255c\]) { background-color: #5aa9d6; }
-.tropical :global(.ops-root.panel-ops .hover\:bg-\[\#9d174d\]:hover) { background-color: #4a96c2; }
-.tropical :global(.ops-root.panel-ops .hover\:bg-\[\#c2255c\]:hover) { background-color: #4a96c2; }
-.tropical :global(.ops-root.panel-ops .text-\[\#c2255c\]) { color: #3d7fa6; }
-.tropical :global(.ops-root.panel-ops .border-\[\#c2255c\]) { border-color: #5aa9d6; }
+.tropical :global(.ops-root.panel-ops .bg-\[\#c2255c\]) { background-color: #14708a; }
+.tropical :global(.ops-root.panel-ops .hover\:bg-\[\#9d174d\]:hover) { background-color: #0f5a70; }
+.tropical :global(.ops-root.panel-ops .hover\:bg-\[\#c2255c\]:hover) { background-color: #0f5a70; }
+.tropical :global(.ops-root.panel-ops .text-\[\#c2255c\]) { color: #0f5a70; }
+.tropical :global(.ops-root.panel-ops .border-\[\#c2255c\]) { border-color: #14708a; }
 .tropical :global(.ops-root.panel-ops .border-\[\#f3c7d6\]) { border-color: #bde0fe; }
 .tropical :global(.ops-root.panel-ops .bg-\[\#fdf3f7\]) { background-color: #f2faff; }
 .tropical :global(.ops-root.panel-ops .hover\:bg-\[\#fdf3f7\]:hover) { background-color: #f2faff; }
 .tropical :global(.ops-root.panel-ops .bg-pink-100) { background-color: #e3f4fc; }
 .tropical :global(.ops-root.panel-ops .text-pink-600),
-.tropical :global(.ops-root.panel-ops .text-pink-700) { color: #3d7fa6; }
+.tropical :global(.ops-root.panel-ops .text-pink-700) { color: #0f5a70; }
 .tropical :global(.ops-root.panel-ops .border-pink-200) { border-color: #bde0fe; }
-.tropical :global(.ops-root.panel-ops .bg-pink-500) { background-color: #5aa9d6; }
+.tropical :global(.ops-root.panel-ops .bg-pink-500) { background-color: #14708a; }
 .tropical :global(.ops-root.panel-ops .bg-rose-50),
 .tropical :global(.ops-root.panel-ops .bg-rose-100) { background-color: #e3f4fc; }
 .tropical :global(.ops-root.panel-ops .text-rose-600),
-.tropical :global(.ops-root.panel-ops .text-rose-700) { color: #3d7fa6; }
+.tropical :global(.ops-root.panel-ops .text-rose-700) { color: #0f5a70; }
 
 /* Transaksi panel (panel-transaksi.css) */
-.tropical :global(.ops-root.panel-tx) { background: #fff8f0; color: #34566b; }
+.tropical :global(.ops-root.panel-tx) { background: #fff8f0; color: #123f4f; }
 .tropical :global(.ops-root.panel-tx .card) { border-color: #d9edf5; }
 .tropical :global(.ops-root.panel-tx .k small),
 .tropical :global(.ops-root.panel-tx .k i),
@@ -1603,47 +1546,51 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .tropical :global(.ops-root.panel-tx .it small),
 .tropical :global(.ops-root.panel-tx .sh svg),
 .tropical :global(.ops-root.panel-tx .trk li),
-.tropical :global(.ops-root.panel-tx .trk small) { color: #5f7c89; }
+.tropical :global(.ops-root.panel-tx .trk small) { color: #527180; }
 .tropical :global(.ops-root.panel-tx .tabs) { background: #fff; border-color: #d9edf5; }
 .tropical :global(.ops-root.panel-tx .tab) { color: #4a6b7a; }
-.tropical :global(.ops-root.panel-tx .tab:hover) { background: #f2faff; color: #34566b; }
+.tropical :global(.ops-root.panel-tx .tab:hover) { background: #f2faff; color: #123f4f; }
 .tropical :global(.ops-root.panel-tx .tab em) { background: #e3f4fc; color: #4a6b7a; }
 .tropical :global(.ops-root.panel-tx .tab.on) {
-  background: #5aa9d6;
+  background: #14708a;
   color: #fff;
-  box-shadow: 0 6px 14px -8px rgba(61, 127, 166, 0.9);
+  box-shadow: none;
 }
 .tropical :global(.ops-root.panel-tx .tab.on em) { background: rgba(255, 255, 255, 0.26); color: #fff; }
 .tropical :global(.ops-root.panel-tx .f input),
-.tropical :global(.ops-root.panel-tx .f select) { border-color: #d9edf5; background: #fff; color: #34566b; }
+.tropical :global(.ops-root.panel-tx .f select) { border-color: #d9edf5; background: #fff; color: #123f4f; }
 .tropical :global(.ops-root.panel-tx .packf) { border-color: #d9edf5; background: #fff; color: #4a6b7a; }
-.tropical :global(.ops-root.panel-tx .packf:hover) { background: #f2faff; color: #34566b; }
+.tropical :global(.ops-root.panel-tx .packf:hover) { background: #f2faff; color: #123f4f; }
 .tropical :global(.ops-root.panel-tx .packf em) { background: #e3f4fc; color: #4a6b7a; }
-.tropical :global(.ops-root.panel-tx .packf.on) { background: #5aa9d6; border-color: #5aa9d6; color: #fff; }
-.tropical :global(.ops-root.panel-tx .btn) { background: #5aa9d6; }
-.tropical :global(.ops-root.panel-tx .btn:hover) { background: #4a96c2; }
+.tropical :global(.ops-root.panel-tx .packf.on) { background: #14708a; border-color: #14708a; color: #fff; }
+.tropical :global(.ops-root.panel-tx .btn),
+.tropical :global(.ops-root [data-testid="po-restock-open"]) { background: #ff7f6b; color: #123f4f; font-weight: 700; box-shadow: none; }
+.tropical :global(.ops-root.panel-tx .btn:hover),
+.tropical :global(.ops-root [data-testid="po-restock-open"]:hover) { background: #ff9584; }
+.tropical :global(.ops-root.panel-tx .btn-sec) { background: #fff; color: #0f5a70; border-color: #b7dbe4; }
+.tropical :global(.ops-root.panel-tx .btn-sec:hover) { background: #14708a; border-color: #14708a; color: #fff; }
 .tropical :global(.ops-root.panel-tx .ptx-month) { border-color: #d9edf5; background: #fff; }
-.tropical :global(.ops-root.panel-tx .ptx-month button) { color: #5f7c89; }
-.tropical :global(.ops-root.panel-tx .ptx-month button:hover) { color: #34566b; }
-.tropical :global(.ops-root.panel-tx th) { background: #fffdf9; border-color: #d9edf5; color: #5f7c89; }
+.tropical :global(.ops-root.panel-tx .ptx-month button) { color: #527180; }
+.tropical :global(.ops-root.panel-tx .ptx-month button:hover) { color: #123f4f; }
+.tropical :global(.ops-root.panel-tx th) { background: #fffdf9; border-color: #d9edf5; color: #527180; }
 .tropical :global(.ops-root.panel-tx td) { border-color: #f2faff; }
 .tropical :global(.ops-root.panel-tx tbody tr:hover) { background: #f7fcff; }
 .tropical :global(.ops-root.panel-tx .id),
 .tropical :global(.ops-root.panel-tx .chev),
 .tropical :global(.ops-root.panel-tx .cp),
-.tropical :global(.ops-root.panel-tx .sh a) { color: #5aa9d6; }
-.tropical :global(.ops-root.panel-tx .s-packing) { background: #e3f4fc; color: #3d7fa6; }
+.tropical :global(.ops-root.panel-tx .sh a) { color: #14708a; }
+.tropical :global(.ops-root.panel-tx .s-packing) { background: #e3f4fc; color: #0f5a70; }
 .tropical :global(.ops-root.panel-tx .s-batal) { background: #ffe3dd; color: #d96b5a; }
 .tropical :global(.ops-root.panel-tx .ov) { background: rgba(52, 86, 107, 0.38); }
 .tropical :global(.ops-root.panel-tx .dr) { background: #fff; }
-.tropical :global(.ops-root.panel-tx .x) { border-color: #d9edf5; background: #fff; color: #5f7c89; }
+.tropical :global(.ops-root.panel-tx .x) { border-color: #d9edf5; background: #fff; color: #527180; }
 .tropical :global(.ops-root.panel-tx .ban p),
 .tropical :global(.ops-root.panel-tx .adr) { color: #4a6b7a; }
-.tropical :global(.ops-root.panel-tx .adr b) { color: #34566b; }
-.tropical :global(.ops-root.panel-tx .adr span) { color: #5f7c89; }
-.tropical :global(.ops-root.panel-tx .b-packing) { background: #e3f4fc; color: #3d7fa6; }
-.tropical :global(.ops-root.panel-tx .b1) { background: #5aa9d6; }
-.tropical :global(.ops-root.panel-tx .b2) { color: #5aa9d6; border-color: #bde0fe; }
+.tropical :global(.ops-root.panel-tx .adr b) { color: #123f4f; }
+.tropical :global(.ops-root.panel-tx .adr span) { color: #527180; }
+.tropical :global(.ops-root.panel-tx .b-packing) { background: #e3f4fc; color: #0f5a70; }
+.tropical :global(.ops-root.panel-tx .b1) { background: #14708a; }
+.tropical :global(.ops-root.panel-tx .b2) { color: #14708a; border-color: #bde0fe; }
 .tropical :global(.ops-root.panel-tx .note) { background: #fff1ec; border-color: #ffcdbf; color: #8a4a3a; }
 .tropical :global(.ops-root.panel-tx .trk li.d) { color: #2f7f63; }
 .tropical :global(.ops-root.panel-tx .trk li.d:before) { background: #2f7f63; box-shadow: 0 0 0 4px #ddf6ec; }
@@ -1656,17 +1603,13 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .tropical :global(.ops-root.panel-tx .resi-void),
 .tropical :global(.ops-root.panel-tx .resi-empty) { color: #8fb8c9; }
 
+@media (max-width: 1200px) {
+  .tropical .hero { background-size: auto 70%; }
+}
 @media (max-width: 900px) {
-  .tropical .hero {
-    min-height: 0;
-    padding: 22px;
-    gap: 10px;
-    background-image:
-      linear-gradient(180deg, rgba(52, 86, 107, 0.88), rgba(52, 86, 107, 0.62)),
-      var(--tropical-hero);
-    background-position: 72% center;
-  }
-  .tropical .quote { max-width: 100%; font-size: 12.5px; }
+  /* HP: teks di atas, ilustrasi di bawahnya. */
+  .tropical .hero { min-height: 0; padding: 22px 22px 150px; background-size: auto 140px; }
+  .tropical .quote { max-width: 100%; }
 }
 /* ---------- sidebar lipat (desktop) ---------- */
 /* Lebar sidebar dianimasikan; isi kanan (flex: 1) ikut melebar tanpa lompat. */
@@ -1817,9 +1760,9 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .sunflower .navGroupActive { color: #3a2a0c; }
 .sunflower .navGroupActive svg { color: #3a2a0c; }
 .sunflower .navSub { border-left-color: rgba(138, 109, 42, 0.3); }
-.tropical .navGroupActive { color: #34566b; }
-.tropical .navGroupActive svg { color: #168aad; }
-.tropical .navSub { border-left-color: rgba(72, 138, 173, 0.32); }
+.tropical .navGroupActive,
+.tropical .navGroupActive svg { color: #fff; }
+.tropical .navSub { border-left-color: #5aa3b6; }
 
 @media (min-width: 901px) {
   /* Sidebar terlipat (mode ikon): submenu dan panah disembunyikan. */

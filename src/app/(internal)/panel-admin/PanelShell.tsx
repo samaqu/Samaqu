@@ -40,7 +40,7 @@ const SIDEBAR_KEY = "samaqu:panel-sidebar";
 const THEMES: { id: PanelTheme; label: string; hint: string }[] = [
   { id: "berry", label: "Berry", hint: "Tema default SAMAQU" },
   { id: "sunflower", label: "Bunga Matahari", hint: "Krem hangat + aksen emas" },
-  { id: "tropical", label: "Tropical Beach", hint: "Biru laut + krem pantai" },
+  { id: "tropical", label: "Tropical Beach", hint: "Laguna, koral, krem pantai" },
   { id: "aegean", label: "Aegean", hint: "Khusus Surya: biru, linen, merah" },
 ];
 /** Kelas CSS module per tema. Berry = tema dasar (tanpa kelas tambahan). */
