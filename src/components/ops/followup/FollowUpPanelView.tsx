@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { IconCalendarClock, IconCheckCircle } from "@/components/ops/icons";
+import CopyNomor from "@/components/ops/followup/CopyNomor";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
 import TimHariIni from "@/components/ops/followup/TimHariIni";
 import { useToast } from "@/components/ops/ui/use-toast";
@@ -517,7 +518,7 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
     <div className="grid shrink-0 overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3" }}>
       <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "#e3ebf1", background: "#f6f9fc" }}>
         <div className="flex flex-wrap items-center gap-1.5"><StatusChip lead={lead} />{tersimpan.trim() ? <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">Ada draf</span> : null}</div>
-        <p className="break-all text-lg font-black leading-tight" style={{ color: "#16293a" }}>{lead.kontak}</p>
+        <CopyNomor nomor={lead.kontak} />
         <p className="text-sm font-semibold" style={{ color: "#3d5566" }}>{lead.produk || "Produk belum dicatat"}</p>
         <p className="text-xs font-semibold" style={{ color: "#5b7080" }}>{info}</p>
         <p className="flex items-center gap-1.5 text-xs" style={{ color: "#5b7080" }}>

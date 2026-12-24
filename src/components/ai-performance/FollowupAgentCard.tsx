@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock, Copy, Loader2, MessageCircle, Save, Send, Sparkles, Users } from "lucide-react";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
+import CopyNomor from "@/components/ops/followup/CopyNomor";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
 import TimHariIni from "@/components/ops/followup/TimHariIni";
 import { useToast } from "@/components/ops/ui/use-toast";
@@ -167,7 +168,7 @@ function Row({ item, onChanged }: { item: Item; onChanged: () => void }) {
     <div className="grid shrink-0 overflow-hidden rounded-2xl border bg-white md:grid-cols-[250px_1fr]" style={{ borderColor: "#c9d8e3" }}>
       <div className="flex flex-col gap-2 p-4 md:border-r" style={{ borderColor: "#e3ebf1", background: "#f6f9fc" }}>
         <span className="w-fit rounded-full px-3 py-1 text-xs font-black" style={{ background: st.bg, color: st.fg }}>{st.text}</span>
-        <p className="break-all text-lg font-black leading-tight" style={{ color: "#16293a" }}>{item.kontak}</p>
+        <CopyNomor nomor={item.kontak} />
         <p className="text-sm font-semibold" style={{ color: "#3d5566" }}>{item.produk || "Produk belum tercatat"}</p>
         <p className="flex items-center gap-1.5 text-sm" style={{ color: "#3d5566" }}>
           <Clock size={14} /> {item.nextFollowupAt ? fmtWibDateTime(item.nextFollowupAt) : "Belum ada jadwal"}
