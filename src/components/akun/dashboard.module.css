@@ -28,7 +28,7 @@
 .fotoKosong { display: grid; place-items: center; width: 100%; height: 100%; background: #ededed; }
 .isi { display: flex; flex-direction: column; align-items: stretch; padding: 16px 18px 18px; }
 .label { align-self: flex-start; padding: 5px 12px; border-radius: 99px; background: #111; color: #fff; font-size: 12px; font-weight: 700; }
-.judulBesar { margin-top: 10px; font-size: 21px; line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; }
+.judulBesar { margin-top: 10px; font-size: 21px; line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .sub { font-size: 14px; color: #5f5f5f; }
 .hargaBesar { margin-top: 6px; font-size: 18px; font-weight: 800; }
 
@@ -47,7 +47,7 @@
 .posisi strong { display: block; font-size: 14.5px; font-weight: 700; }
 .posisi small { font-size: 13px; color: #525252; }
 
-.tombol { display: flex; gap: 8px; margin-top: 16px; }
+.tombol { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .btn,
 .btn2 { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; white-space: nowrap; border-radius: 14px; font-size: 14.5px; font-weight: 700; text-align: center; cursor: pointer; transition: background 0.15s, color 0.15s, transform 0.1s; }
 .btn { flex: 1.5; border: 0; background: #111; color: #fff; }
@@ -118,13 +118,23 @@
   .geser { grid-auto-columns: 200px; gap: 16px; margin: 0; padding: 0; }
   .pintas { display: none; }
 }
-@media (min-width: 1100px) {
-  .atas.dua { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+/* Isi = lebar layar dikurangi sidebar 256px. Kolom samping baru sejajar mulai 1280px; sebelum itu turun ke bawah kartu
+   utama supaya teks dan tombol kartu utama tidak pernah terjepit. */
+@media (min-width: 900px) {
+  .samping { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); align-content: stretch; }
+  .utama { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .utama .foto { height: auto; min-height: 350px; }
+  .isi { justify-content: center; min-width: 0; padding: 24px 28px; }
+  .judulBesar { font-size: 25px; }
+}
+@media (min-width: 1280px) {
+  .atas.dua { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
   .atas .bayar { grid-column: 1 / -1; }
-  .utama { grid-template-columns: 300px 1fr; }
-  .utama .foto { height: auto; min-height: 360px; }
-  .isi { justify-content: center; padding: 26px 30px; }
-  .judulBesar { font-size: 27px; }
+  .samping { grid-template-columns: minmax(0, 1fr); align-content: start; }
+}
+@media (min-width: 1500px) {
+  .judulBesar { font-size: 29px; }
+  .utama .foto { min-height: 390px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dash * { animation: none !important; transition: none !important; }
