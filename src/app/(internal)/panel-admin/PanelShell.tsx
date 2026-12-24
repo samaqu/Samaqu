@@ -39,7 +39,7 @@ const THEME_KEY = "samaqu:panel-theme";
 const SIDEBAR_KEY = "samaqu:panel-sidebar";
 const THEMES: { id: PanelTheme; label: string; hint: string }[] = [
   { id: "berry", label: "Berry", hint: "Tema default SAMAQU" },
-  { id: "sunflower", label: "Bunga Matahari", hint: "Krem hangat + aksen emas" },
+  { id: "sunflower", label: "Bunga Matahari", hint: "Hijau daun + kuning kelopak" },
   { id: "tropical", label: "Tropical Beach", hint: "Laguna, koral, krem pantai" },
   { id: "aegean", label: "Aegean", hint: "Khusus Surya: biru, linen, merah" },
 ];

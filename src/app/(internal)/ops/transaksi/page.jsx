@@ -38,6 +38,8 @@ import ResellerEditItemModal from "@/components/ops/transaksi/ResellerEditItemMo
 import { isResellerOrderNumber } from "@/lib/reseller/order-number";
 import StageIcon from "@/components/ops/transaksi/StageIcon";
 import AnimatedNumber from "@/components/AnimatedNumber";
+import CountUp from "@/components/admin/CountUp";
+import IlustrasiKartu from "@/components/ops/transaksi/IlustrasiKartu";
 import { MONTHS, SOURCE_STYLES, formatRupiah, formatTanggalSingkatID, itemVariantText, pad } from "@/components/ops/transaksi/transaksi-format";
 import { useToast } from "@/components/ops/ui/use-toast";
 import "@/app/(internal)/panel-admin/panel-transaksi.css";
@@ -84,6 +86,9 @@ const refundTanpaKirim = (order) =>
 /** Alasan pesanan tidak ikut resi massal; "" = ikut, null = bukan antrean packing. */
 const alasanCek = (order) => (refundTanpaKirim(order) ? null : alasanTidakMassal(order));
 const jamCek = (iso) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+
+/** Angka kartu ringkasan: selalu menghitung naik dari 0 (`CountUp`), juga saat datanya sudah ada di cache. */
+const angkaBulat = (n) => Math.round(n).toLocaleString("id-ID");
 
 export default function Transaksi({ variant = "ops", mode = "reguler" }) {
   // `variant="panel"` merender tampilan ala mockup (panel admin). Default "ops" = tak berubah.
@@ -760,10 +765,11 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             {(poSummary?.demand || []).length > 0 ? <PreorderDemandTable demand={poSummary.demand} onRestock={() => setRestockOpen(true)} /> : null}
           </>
         ) : (
-        <section className="ks">
+        <section className={isPanel ? "ks ks-tx" : "ks"}>
           <div className="card k">
+            {isPanel ? <IlustrasiKartu jenis="transaksi" /> : null}
             <small>Total transaksi</small>
-            <b><AnimatedNumber value={isLoading ? 0 : panelKpis.total} /></b>
+            <b><CountUp value={isLoading ? 0 : panelKpis.total} format={angkaBulat} duration={1200} /></b>
             {/* Keterangan kartu (permintaan pemilik 2026-10-24): angka besar = transaksi diakui
                 (`saleCount`), jadi keterangannya menyebut status yang TIDAK dihitung —
                 `SALE_BASIS_NOTE` ("Di luar batal & belum bayar"), kalimat yang sama di dashboard
@@ -772,8 +778,9 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             <i>{SALE_BASIS_NOTE}</i>
           </div>
           <div className="card k">
+            {isPanel ? <IlustrasiKartu jenis="omset" /> : null}
             <small>{selectedDate ? "Omset tanggal ini" : "Omset bulan ini"}</small>
-            <b><AnimatedNumber value={isLoading ? 0 : panelKpis.revenue} format={(n) => `Rp ${formatRupiah(n)}`} /></b>
+            <b><CountUp value={isLoading ? 0 : panelKpis.revenue} format={(n) => `Rp ${formatRupiah(Math.round(n))}`} duration={1200} /></b>
             {/* Aturan hitung omset (sama dengan AI Performance): produk saja, tanpa ongkir, tanpa batal. */}
             <div className="k-chips">
               <span className="k-chip ok"><Check size={11} />Harga produk saja</span>
@@ -782,13 +789,15 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             </div>
           </div>
           <div className="card k">
+            {isPanel ? <IlustrasiKartu jenis="bayar" /> : null}
             <small>Belum bayar</small>
-            <b style={{ color: "#c76f00" }}><AnimatedNumber value={isLoading ? 0 : panelKpis.unpaid} /></b>
+            <b style={{ color: "#c76f00" }}><CountUp value={isLoading ? 0 : panelKpis.unpaid} format={angkaBulat} duration={1200} /></b>
             <i>Perlu follow-up</i>
           </div>
           <div className="card k">
+            {isPanel ? <IlustrasiKartu jenis="proses" /> : null}
             <small>Perlu diproses</small>
-            <b style={{ color: "#2e64c9" }}><AnimatedNumber value={isLoading ? 0 : panelKpis.toProcess} /></b>
+            <b style={{ color: "#2e64c9" }}><CountUp value={isLoading ? 0 : panelKpis.toProcess} format={angkaBulat} duration={1200} /></b>
             <i>Packing + siap kirim</i>
           </div>
         </section>

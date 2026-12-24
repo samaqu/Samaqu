@@ -44,6 +44,24 @@
 .panel-tx .k .k-chip.info { color: #7a4a8a; background: rgba(122, 74, 138, 0.1); }
 .panel-tx .k .k-chip.no { color: #b24a4a; background: rgba(178, 74, 74, 0.1); }
 
+/* Menu Transaksi: angka besar + ilustrasi di sudut kanan bawah. Kartu omset dilebarkan supaya angka dan
+ * keterangannya tidak menyentuh gambar. Warna gambar ikut tema lewat --il-1..4 (bawaan = Berry). */
+.panel-tx .ks-tx { grid-template-columns: 1fr 1.4fr 1fr 1fr; }
+.panel-tx .ks-tx .k { min-height: 138px; padding-right: 98px; }
+.panel-tx .ks-tx .k b { font-size: 28px; line-height: 1.15; white-space: nowrap; }
+.panel-tx .ks-tx .k i { display: block; margin-top: 4px; }
+.panel-tx .k-il { position: absolute; right: 14px; bottom: 10px; width: 76px; height: auto; }
+.panel-tx .k-il .a { fill: var(--il-1, #c2255c); }
+.panel-tx .k-il .b { fill: var(--il-2, #f0a33a); }
+.panel-tx .k-il .s { fill: var(--il-3, #f8d3df); }
+.panel-tx .k-il .d { fill: var(--il-4, #6d1238); }
+.panel-tx .k-il .w { fill: #fff; }
+.panel-tx .k-il .lw,
+.panel-tx .k-il .ld,
+.panel-tx .k-il .lb { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.panel-tx .k-il .ld { stroke: var(--il-4, #6d1238); }
+.panel-tx .k-il .lb { stroke: var(--il-4, #6d1238); }
+
 /* ── Bar: tab status + filter ── */
 /* Tab berbentuk pill berwarna seperti menu Produk (ikon + label + jumlah, aktif solid berry).
  * Sebelumnya cuma garis bawah — sekarang disamakan supaya bahasa visualnya konsisten. */
@@ -243,12 +261,17 @@
 .panel-tx .trk .full { display: block; }
 
 /* ── Responsif ── */
+@media (max-width: 1250px) {
+  .panel-tx .ks-tx { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 1050px) {
   .panel-tx .ks { grid-template-columns: 1fr 1fr; }
   .panel-tx .f { margin-left: 0; width: 100%; }
 }
 @media (max-width: 700px) {
   .panel-tx .ks { grid-template-columns: 1fr; }
+  .panel-tx .ks-tx .k { min-height: 116px; }
+  .panel-tx .k-il { width: 70px; }
 }
 
 /* Footer drawer bisa berisi 4 tombol (Hapus/Ubah/Cetak Resi/Batalkan) — di layar sempit

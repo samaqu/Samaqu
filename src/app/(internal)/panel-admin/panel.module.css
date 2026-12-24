@@ -861,8 +861,8 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
   flex: none;
 }
-.themeSwatchSun { background: linear-gradient(135deg, #ffd54f, #c98a00); }
-.themeSwatchTropical { background: #ff7f6b; box-shadow: inset 9px 0 0 #14708a; }
+.themeSwatchSun { background: #ffc531; box-shadow: inset 9px 0 0 #2f5d3a; }
+.themeSwatchTropical { background: #cf3f2b; box-shadow: inset 9px 0 0 #14708a; }
 .themeScrim {
   position: fixed;
   inset: 0;
@@ -909,151 +909,135 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 }
 
 /* ---------- tema Bunga Matahari ---------- */
+/* Palet: Hijau Daun #2F5D3A (sidebar, tab aktif, tautan), Kuning Kelopak #FFC531 (menu aktif, tombol utama),
+   Langit Pagi #FFE7AE (banner), Krem #FFFBEA (latar), Cokelat Biji #2B1F0E (teks). Warna rata, tanpa gradasi (24 Des 2026). */
 .sunflower {
-  --pink: #c98a00;
-  --pink-d: #b57a00;
+  --pink: #2f5d3a;
+  --pink-d: #24492d;
   --plum: #2b1f0e;
-  --side: #fff8d6;
-  --side-on: #ffc93c;
-  --mut: #8a7a5a;
+  --side: #2f5d3a;
+  --side-on: #ffc531;
+  --mut: #6f6248;
   --line: #f1e6c4;
   --card-line: #f3ebcf;
   --canvas: #fffbea;
   --pink-bg: #fff1c2;
-  --panel-accent: #c98a00;
-  --panel-hand: #e8a317;
+  --panel-accent: #2f5d3a;
+  --panel-hand: #d9572f;
   --panel-down-bg: #fff3c4;
-  --panel-down-fg: #a86f00;
+  --panel-down-fg: #8a5200;
   --panel-up-bg: #e3f7ea;
   --panel-up-fg: #2f9e5b;
   --panel-soon-bg: #fff1c2;
-  --panel-soon-fg: #c98a00;
-  --panel-danger: #c98a00;
-  --sunflower-hero: url("https://samaqu-media.samaqu.workers.dev/panel-admin/sunflower-hero-1794231423687.jpg");
+  --panel-soon-fg: #2f5d3a;
+  --panel-danger: #2f5d3a;
+  --il-1: #2f5d3a;
+  --il-2: #ffc022;
+  --il-3: #ffe7ae;
+  --il-4: #5c3a10;
   --font: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
-.sunflower .side {
-  background: linear-gradient(180deg, #fff8d6, #ffefb0);
-  color: #5a4214;
-  border-right: 1px solid #f3e2a6;
-}
+.sunflower .side { background: #2f5d3a; color: #eef5e6; }
+.sunflower .logo { background: #ffc531; color: #2b1f0e; }
 .sunflower .brand b,
-.sunflower .footText b { color: #3a2a0c; }
+.sunflower .footText b { color: #fff; }
 .sunflower .brand small,
-.sunflower .foot { color: #8a6d2a; }
-.sunflower .sec { color: #b08a2e; }
+.sunflower .foot,
+.sunflower .sec { color: #d3e3c8; }
 .sunflower .navItem,
-.sunflower .nav a { color: #5a4214; }
+.sunflower .nav a { color: #f3f8ec; }
 .sunflower .navItem svg,
-.sunflower .nav a svg { color: #8a6d2a; }
+.sunflower .nav a svg { color: #ffd76a; }
 .sunflower .navItem:hover,
-.sunflower .nav a:hover { background: #fff3c4; color: #3a2a0c; }
-.sunflower .navItem:hover svg,
-.sunflower .nav a:hover svg { color: #3a2a0c; }
-.sunflower .nav a.on {
-  background: #ffc93c;
-  border-color: #f2c14e;
-  color: #3a2a0c;
-  box-shadow: 0 4px 12px rgba(242, 169, 0, 0.3);
-}
-.sunflower .nav a.on svg { color: #3a2a0c; }
-.sunflower .navItemSoon:hover { background: transparent; color: #5a4214; }
-.sunflower .navItemSoon:hover svg { color: #8a6d2a; }
-.sunflower .soon { background: #fff; color: #c98a00; border-color: #f3d98a; }
-.sunflower .logo { background: #ffc93c; color: #3a2a0c; box-shadow: 0 0 0 3px rgba(255, 213, 79, 0.35); }
+.sunflower .nav a:hover { background: #24492d; color: #fff; }
+.sunflower .nav a.on { background: #ffc531; border-color: #ffc531; color: #2b1f0e; font-weight: 700; box-shadow: none; }
+.sunflower .nav a.on svg { color: #6b3d1b; }
+.sunflower .navItemSoon,
+.sunflower .navItemSoon:hover { background: transparent; color: #d3e3c8; }
+.sunflower .soon { background: #ffe7ae; color: #5c3a10; border-color: #ffe7ae; }
 .sunflower .date,
-.sunflower .bell { background: #fff; border-color: var(--line); }
-.sunflower .date svg { color: #f2a900; }
-.sunflower .bell::after { background: #e0702a; }
-.sunflower .av { background: #fff1c2; border-color: #ffe08a; color: #f2a900; }
-.sunflower .user small { color: var(--mut); }
+.sunflower .bell,
 .sunflower .themeBtn,
 .sunflower .themeMenu { background: #fff; border-color: var(--line); }
+.sunflower .date svg { color: #2f5d3a; }
+.sunflower .bell::after { background: #d9572f; }
+.sunflower .av { background: #ffe7ae; border-color: #ffe7ae; color: #2b1f0e; }
+.sunflower .user small,
+.sunflower .themeOptionText small { color: var(--mut); }
 .sunflower .themeBtn:hover,
 .sunflower .themeOption:hover,
-.sunflower .themeOptionOn { background: #fff8e1; }
-.sunflower .themeOptionText small { color: var(--mut); }
-.sunflower .themeCheck { color: #c98a00; }
+.sunflower .themeOptionOn { background: #fff6dc; }
+.sunflower .themeCheck { color: #2f5d3a; }
+.sunflower .collapseBtn:hover { background: #2f5d3a; border-color: #2f5d3a; color: #fff; }
+
+/* Beranda: langit pagi rata + ladang bunga matahari (langitnya sewarna banner, jadi menyatu tanpa tepi). */
 .sunflower .hero {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 12px;
-  min-height: 210px;
-  padding: 24px 32px;
-  /* Sisi kanan sengaja dikosongkan supaya bunga di background tetap terlihat. */
-  padding-right: clamp(180px, 38%, 420px);
-  background-color: #fff4cc;
-  background-image:
-    linear-gradient(90deg, rgba(255, 251, 234, 0.22), rgba(255, 251, 234, 0) 58%),
-    var(--sunflower-hero);
-  background-position: center right;
-  background-size: cover;
-  background-repeat: no-repeat;
+  gap: 14px;
+  min-height: 220px;
+  padding: 28px 32px;
+  background: #ffe7ae url("/images/panel/hero-sunflower.svg") right bottom / auto 100% no-repeat;
 }
 .sunflower .heroArt { display: none; }
 .sunflower .heroText { padding: 0; }
-.sunflower .heroSub { color: #6b5326; }
-.sunflower .heroTitle svg { color: #e8890c; }
-.sunflower .heroTitle svg path { stroke: #e8a317; }
+.sunflower .heroTitle { color: #2b1f0e; flex-wrap: wrap; white-space: normal; }
+.sunflower .heroName { color: #2f5d3a; }
+.sunflower .heroSub { color: #523c18; max-width: 46ch; }
+.sunflower .heroTitle svg { color: #d9572f; }
+.sunflower .heroTitle svg path { stroke: #d9572f; }
 .sunflower .quote {
   display: block;
-  position: static;
   width: auto;
-  max-width: 360px;
+  max-width: 400px;
   padding: 10px 16px 10px 40px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 0;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.74);
-  color: #4a3612;
+  background: #fff;
+  color: #2b1f0e;
   font-size: 13px;
   line-height: 1.45;
-  backdrop-filter: blur(5px);
 }
-.sunflower .quote::before {
-  left: 14px;
-  top: 0;
-  font-size: 36px;
-  color: #e8a317;
-}
-.sunflower svg.heart { fill: #e8a317; color: #e8a317; }
+.sunflower .quote::before { left: 14px; top: 0; font-size: 36px; color: #f29a0b; }
+.sunflower svg.heart { fill: #d9572f; color: #d9572f; }
 .sunflower .card { background: #fff; border-color: var(--card-line); }
 .sunflower .stValue { color: var(--plum); }
-.sunflower .all { border-color: #f5d77a; color: #c98a00; background: #fff; }
-.sunflower .btn { background: #c98a00; }
-.sunflower .btn:hover { background: #b57a00; }
+.sunflower .all { border-color: #f5d77a; color: #2f5d3a; background: #fff; }
+.sunflower .btn { background: #ffc531; color: #2b1f0e; }
+.sunflower .btn:hover { background: #ffb400; }
 .sunflower .alert { background: #fff8ec; border-color: #fbe3bf; color: #7a5520; }
 .sunflower .gateCard { border-color: var(--card-line); }
 .sunflower .gateInput { border-color: var(--line); background: #fff; color: var(--plum); }
-.sunflower .gateInput:focus { border-color: #c98a00; box-shadow: 0 0 0 3px rgba(201, 138, 0, 0.14); }
-.sunflower .gateBtn { background: #c98a00; }
-.sunflower .gateBtn:hover { background: #b57a00; }
-.sunflower .gateError { color: #a86f00; }
+.sunflower .gateInput:focus { border-color: #2f5d3a; box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.14); }
+.sunflower .gateBtn { background: #2f5d3a; }
+.sunflower .gateBtn:hover { background: #24492d; }
+.sunflower .gateError { color: #24492d; }
 
 /* Asisten AI */
 .sunflower .aiNew,
 .sunflower .aiChip,
-.sunflower .aiTag { border-color: #f5d77a; background: #fff8e1; color: #a86f00; }
+.sunflower .aiTag { border-color: #f5d77a; background: #fff8e1; color: #24492d; }
 .sunflower .aiNew:hover { background: #fff3c4; }
 .sunflower .aiBot { background: #fff8e1; border-color: #f5d77a; color: #2b1f0e; }
-.sunflower .aiUser { background: #c98a00; }
+.sunflower .aiUser { background: #2f5d3a; }
 .sunflower .aiBullet::before,
 .sunflower .aiNotice,
-.sunflower .aiError { color: #a86f00; }
-.sunflower .aiSend { background: #c98a00; }
-.sunflower .aiSend:hover { background: #b57a00; }
-.sunflower .aiStop { border-color: #f5d77a; color: #a86f00; }
+.sunflower .aiError { color: #24492d; }
+.sunflower .aiSend { background: #ffc531; color: #2b1f0e; }
+.sunflower .aiSend:hover { background: #ffb400; }
+.sunflower .aiStop { border-color: #f5d77a; color: #24492d; }
 .sunflower .aiStop:hover { background: #fff8e1; }
-.sunflower .aiLog { scrollbar-color: rgba(201, 138, 0, 0.3) transparent; }
+.sunflower .aiLog { scrollbar-color: rgba(47, 93, 58, 0.3) transparent; }
 .sunflower .aiChip:hover { background: #fff3c4; }
 .sunflower .aiLog::-webkit-scrollbar-thumb {
-  background: rgba(201, 138, 0, 0.22);
+  background: rgba(47, 93, 58, 0.22);
   border: 3px solid transparent;
   background-clip: content-box;
 }
 .sunflower .aiLog::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 138, 0, 0.4);
+  background: rgba(47, 93, 58, 0.4);
   background-clip: content-box;
 }
 
@@ -1080,17 +1064,17 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   --color-blue-200: #ffe89a;
   --color-blue-300: #ffd54f;
   --color-blue-400: #f2c14e;
-  --color-blue-500: #e8a317;
-  --color-blue-600: #c98a00;
-  --color-blue-700: #a86f00;
-  --color-blue-800: #855800;
-  --color-blue-900: #644200;
-  --color-blue-950: #422b00;
+  --color-blue-500: #4b8b4f;
+  --color-blue-600: #2f5d3a;
+  --color-blue-700: #24492d;
+  --color-blue-800: #1d3b25;
+  --color-blue-900: #17301e;
+  --color-blue-950: #10220f;
 }
-.sunflower :global(.ops-root.panel-ops .bg-slate-900) { background-color: #c98a00; }
-.sunflower :global(.ops-root.panel-ops .hover\:bg-slate-800:hover) { background-color: #a86f00; }
-.sunflower :global(.ops-root.panel-ops .bg-slate-900\/60) { background-color: rgba(201, 138, 0, 0.6); }
-.sunflower :global(.ops-root.panel-ops .hover\:bg-slate-900\/50:hover) { background-color: rgba(168, 111, 0, 0.5); }
+.sunflower :global(.ops-root.panel-ops .bg-slate-900) { background-color: #2f5d3a; }
+.sunflower :global(.ops-root.panel-ops .hover\:bg-slate-800:hover) { background-color: #24492d; }
+.sunflower :global(.ops-root.panel-ops .bg-slate-900\/60) { background-color: rgba(47, 93, 58, 0.6); }
+.sunflower :global(.ops-root.panel-ops .hover\:bg-slate-900\/50:hover) { background-color: rgba(36, 73, 45, 0.5); }
 .sunflower :global(.ops-root.panel-ops .bg-slate-50) { background-color: #fff8e1; }
 .sunflower :global(.ops-root.panel-ops .bg-slate-100) { background-color: #fff3c4; }
 .sunflower :global(.ops-root.panel-ops .border-slate-200) { border-color: #f1e6c4; }
@@ -1104,27 +1088,27 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/5) { display: none; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] h1) { color: #2b1f0e; }
-.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .text-blue-100) { color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .text-blue-100) { color: #6f6248; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] h2),
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] h3),
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white) { color: #2b1f0e; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white\/80),
-.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white\/85) { color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .text-white\/85) { color: #6f6248; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15) {
   background-color: #fff3c4;
   border-color: #f5d77a;
 }
-.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15.text-white) { color: #a86f00; }
+.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15.text-white) { color: #24492d; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .border-white\/20) { border-color: #f5d77a; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10) {
   background-color: #fff1c2;
   border-color: #ffe08a;
 }
-.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 svg) { color: #c98a00; }
+.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 svg) { color: #2f5d3a; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-xl) {
   background-color: #fff8e1;
   border-color: #f5d77a;
-  color: #a86f00;
+  color: #24492d;
 }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-xl:hover) { background-color: #fff3c4; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14)) {
@@ -1132,42 +1116,42 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   border-color: #f3ebcf;
 }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14):hover) { background-color: #fffbea; }
-.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white) { color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white) { color: #6f6248; }
 .sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) p.text-white) { color: #2b1f0e; }
-.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white\/85) { color: #8a7a5a; }
-.sunflower :global(.ops-root.panel-ops .bg-\[\#1e3a5f\]) { background-color: #c98a00; }
+.sunflower :global(.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white\/85) { color: #6f6248; }
+.sunflower :global(.ops-root.panel-ops .bg-\[\#1e3a5f\]) { background-color: #2f5d3a; }
 .sunflower :global(.ops-root.panel-ops .border-\[\#2d4a6f\]) { border-color: rgba(255, 255, 255, 0.25); }
-.sunflower :global(.ops-root.panel-ops .hover\:bg-\[\#2d4a6f\]:hover) { background-color: #a86f00; }
-.sunflower :global(.ops-root.panel-ops .bg-green-500) { background-color: #c98a00; }
-.sunflower :global(.ops-root.panel-ops .hover\:bg-green-600:hover) { background-color: #a86f00; }
-.sunflower :global(.ops-root.panel-ops .bg-\[\#18181b\]) { background-color: #c98a00; }
+.sunflower :global(.ops-root.panel-ops .hover\:bg-\[\#2d4a6f\]:hover) { background-color: #24492d; }
+.sunflower :global(.ops-root.panel-ops .bg-green-500) { background-color: #2f5d3a; }
+.sunflower :global(.ops-root.panel-ops .hover\:bg-green-600:hover) { background-color: #24492d; }
+.sunflower :global(.ops-root.panel-ops .bg-\[\#18181b\]) { background-color: #2f5d3a; }
 .sunflower :global(.ops-root.panel-ops .focus-visible\:ring-\[\#18181b\]\/40:focus-visible) {
-  --tw-ring-color: rgba(201, 138, 0, 0.4);
+  --tw-ring-color: rgba(47, 93, 58, 0.4);
 }
-.sunflower :global(.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\])) { color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\])) { color: #6f6248; }
 .sunflower :global(.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\]):hover) {
   background-color: #fff8e1;
-  color: #a86f00;
+  color: #24492d;
 }
 
 /* Aksen berry yang ditulis langsung di komponen ops (form Transaksi/Retur). */
-.sunflower :global(.ops-root.panel-ops .bg-\[\#c2255c\]) { background-color: #c98a00; }
-.sunflower :global(.ops-root.panel-ops .hover\:bg-\[\#9d174d\]:hover) { background-color: #a86f00; }
-.sunflower :global(.ops-root.panel-ops .hover\:bg-\[\#c2255c\]:hover) { background-color: #a86f00; }
-.sunflower :global(.ops-root.panel-ops .text-\[\#c2255c\]) { color: #c98a00; }
-.sunflower :global(.ops-root.panel-ops .border-\[\#c2255c\]) { border-color: #c98a00; }
+.sunflower :global(.ops-root.panel-ops .bg-\[\#c2255c\]) { background-color: #2f5d3a; }
+.sunflower :global(.ops-root.panel-ops .hover\:bg-\[\#9d174d\]:hover) { background-color: #24492d; }
+.sunflower :global(.ops-root.panel-ops .hover\:bg-\[\#c2255c\]:hover) { background-color: #24492d; }
+.sunflower :global(.ops-root.panel-ops .text-\[\#c2255c\]) { color: #2f5d3a; }
+.sunflower :global(.ops-root.panel-ops .border-\[\#c2255c\]) { border-color: #2f5d3a; }
 .sunflower :global(.ops-root.panel-ops .border-\[\#f3c7d6\]) { border-color: #f5d77a; }
 .sunflower :global(.ops-root.panel-ops .bg-\[\#fdf3f7\]) { background-color: #fff8e1; }
 .sunflower :global(.ops-root.panel-ops .hover\:bg-\[\#fdf3f7\]:hover) { background-color: #fff8e1; }
 .sunflower :global(.ops-root.panel-ops .bg-pink-100) { background-color: #fff3c4; }
 .sunflower :global(.ops-root.panel-ops .text-pink-600),
-.sunflower :global(.ops-root.panel-ops .text-pink-700) { color: #a86f00; }
+.sunflower :global(.ops-root.panel-ops .text-pink-700) { color: #24492d; }
 .sunflower :global(.ops-root.panel-ops .border-pink-200) { border-color: #f5d77a; }
-.sunflower :global(.ops-root.panel-ops .bg-pink-500) { background-color: #c98a00; }
+.sunflower :global(.ops-root.panel-ops .bg-pink-500) { background-color: #2f5d3a; }
 .sunflower :global(.ops-root.panel-ops .bg-rose-50),
 .sunflower :global(.ops-root.panel-ops .bg-rose-100) { background-color: #fff3c4; }
 .sunflower :global(.ops-root.panel-ops .text-rose-600),
-.sunflower :global(.ops-root.panel-ops .text-rose-700) { color: #a86f00; }
+.sunflower :global(.ops-root.panel-ops .text-rose-700) { color: #24492d; }
 
 /* Transaksi panel (panel-transaksi.css) */
 .sunflower :global(.ops-root.panel-tx) { background: #fffbea; color: #2b1f0e; }
@@ -1181,15 +1165,15 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .sunflower :global(.ops-root.panel-tx .it small),
 .sunflower :global(.ops-root.panel-tx .sh svg),
 .sunflower :global(.ops-root.panel-tx .trk li),
-.sunflower :global(.ops-root.panel-tx .trk small) { color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-tx .trk small) { color: #6f6248; }
 .sunflower :global(.ops-root.panel-tx .tabs) { background: #fff; border-color: #f1e6c4; }
 .sunflower :global(.ops-root.panel-tx .tab) { color: #6b5326; }
 .sunflower :global(.ops-root.panel-tx .tab:hover) { background: #fff8e1; color: #2b1f0e; }
 .sunflower :global(.ops-root.panel-tx .tab em) { background: #fff3c4; color: #6b5326; }
 .sunflower :global(.ops-root.panel-tx .tab.on) {
-  background: #c98a00;
+  background: #2f5d3a;
   color: #fff;
-  box-shadow: 0 6px 14px -8px rgba(168, 111, 0, 0.9);
+  box-shadow: none;
 }
 .sunflower :global(.ops-root.panel-tx .tab.on em) { background: rgba(255, 255, 255, 0.26); color: #fff; }
 .sunflower :global(.ops-root.panel-tx .f input),
@@ -1197,31 +1181,35 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .sunflower :global(.ops-root.panel-tx .packf) { border-color: #f1e6c4; background: #fff; color: #6b5326; }
 .sunflower :global(.ops-root.panel-tx .packf:hover) { background: #fff8e1; color: #2b1f0e; }
 .sunflower :global(.ops-root.panel-tx .packf em) { background: #fff3c4; color: #6b5326; }
-.sunflower :global(.ops-root.panel-tx .packf.on) { background: #c98a00; border-color: #c98a00; color: #fff; }
-.sunflower :global(.ops-root.panel-tx .btn) { background: #c98a00; }
-.sunflower :global(.ops-root.panel-tx .btn:hover) { background: #b57a00; }
+.sunflower :global(.ops-root.panel-tx .packf.on) { background: #2f5d3a; border-color: #2f5d3a; color: #fff; }
+.sunflower :global(.ops-root.panel-tx .btn),
+.sunflower :global(.ops-root [data-testid="po-restock-open"]) { background: #ffc531; color: #2b1f0e; font-weight: 700; box-shadow: none; }
+.sunflower :global(.ops-root.panel-tx .btn:hover),
+.sunflower :global(.ops-root [data-testid="po-restock-open"]:hover) { background: #ffb400; }
+.sunflower :global(.ops-root.panel-tx .btn-sec) { background: #fff; color: #2f5d3a; border-color: #c4d6bb; }
+.sunflower :global(.ops-root.panel-tx .btn-sec:hover) { background: #2f5d3a; border-color: #2f5d3a; color: #fff; }
 .sunflower :global(.ops-root.panel-tx .ptx-month) { border-color: #f1e6c4; background: #fff; }
-.sunflower :global(.ops-root.panel-tx .ptx-month button) { color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-tx .ptx-month button) { color: #6f6248; }
 .sunflower :global(.ops-root.panel-tx .ptx-month button:hover) { color: #2b1f0e; }
-.sunflower :global(.ops-root.panel-tx th) { background: #fffcf0; border-color: #f3ebcf; color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-tx th) { background: #fffcf0; border-color: #f3ebcf; color: #6f6248; }
 .sunflower :global(.ops-root.panel-tx td) { border-color: #fbf3dc; }
 .sunflower :global(.ops-root.panel-tx tbody tr:hover) { background: #fffaea; }
 .sunflower :global(.ops-root.panel-tx .id),
 .sunflower :global(.ops-root.panel-tx .chev),
 .sunflower :global(.ops-root.panel-tx .cp),
-.sunflower :global(.ops-root.panel-tx .sh a) { color: #c98a00; }
-.sunflower :global(.ops-root.panel-tx .s-packing) { background: #fff3c4; color: #c98a00; }
+.sunflower :global(.ops-root.panel-tx .sh a) { color: #2f5d3a; }
+.sunflower :global(.ops-root.panel-tx .s-packing) { background: #fff3c4; color: #2f5d3a; }
 .sunflower :global(.ops-root.panel-tx .s-batal) { background: #fde4e7; color: #d63340; }
 .sunflower :global(.ops-root.panel-tx .ov) { background: rgba(42, 29, 12, 0.38); }
 .sunflower :global(.ops-root.panel-tx .dr) { background: #fff; }
-.sunflower :global(.ops-root.panel-tx .x) { border-color: #f1e6c4; background: #fff; color: #8a7a5a; }
+.sunflower :global(.ops-root.panel-tx .x) { border-color: #f1e6c4; background: #fff; color: #6f6248; }
 .sunflower :global(.ops-root.panel-tx .ban p),
 .sunflower :global(.ops-root.panel-tx .adr) { color: #6b5326; }
 .sunflower :global(.ops-root.panel-tx .adr b) { color: #2b1f0e; }
-.sunflower :global(.ops-root.panel-tx .adr span) { color: #8a7a5a; }
-.sunflower :global(.ops-root.panel-tx .b-packing) { background: #fff3c4; color: #c98a00; }
-.sunflower :global(.ops-root.panel-tx .b1) { background: #c98a00; }
-.sunflower :global(.ops-root.panel-tx .b2) { color: #c98a00; border-color: #f5d77a; }
+.sunflower :global(.ops-root.panel-tx .adr span) { color: #6f6248; }
+.sunflower :global(.ops-root.panel-tx .b-packing) { background: #fff3c4; color: #2f5d3a; }
+.sunflower :global(.ops-root.panel-tx .b1) { background: #2f5d3a; }
+.sunflower :global(.ops-root.panel-tx .b2) { color: #2f5d3a; border-color: #f5d77a; }
 .sunflower :global(.ops-root.panel-tx .note) { background: #fff8ec; border-color: #fbe3bf; color: #7a5520; }
 .sunflower :global(.ops-root.panel-tx .trk li.d) { color: #2f9e5b; }
 .sunflower :global(.ops-root.panel-tx .trk li.d:before) { background: #2f9e5b; box-shadow: 0 0 0 4px #e3f7ea; }
@@ -1234,24 +1222,23 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .sunflower :global(.ops-root.panel-tx .resi-void),
 .sunflower :global(.ops-root.panel-tx .resi-empty) { color: #b8a27a; }
 
+@media (max-width: 1200px) {
+  .sunflower .hero { background-size: auto 70%; }
+}
 @media (max-width: 900px) {
-  .sunflower .hero {
-    min-height: 0;
-    padding: 22px;
-    gap: 10px;
-    background-image:
-      linear-gradient(180deg, rgba(255, 251, 234, 0.86), rgba(255, 251, 234, 0.58)),
-      var(--sunflower-hero);
-    background-position: 72% center;
-  }
-  .sunflower .quote { max-width: 100%; font-size: 12.5px; }
+  /* HP: teks di atas, ilustrasi di bawahnya. */
+  .sunflower .hero { min-height: 0; padding: 22px 22px 150px; background-size: auto 140px; }
+  .sunflower .quote { max-width: 100%; }
 }
 
 /* ---------- tema Tropical Beach ---------- */
-/* Palet: Deep Lagoon #14708A (sidebar, tab aktif), Coral #FF7F6B (tombol utama), Aqua #C3EBF3 (banner, menu aktif),
-   Seashell Cream #FFF8F0 (latar), Deep Ocean #123F4F (teks). Warna rata, tanpa gradasi (24 Des 2026). Tulisan di atas
-   Coral memakai Deep Ocean supaya terbaca. Semua rule di-scope `.tropical` supaya tema lain tidak berubah. */
+/* Palet: Deep Lagoon #14708A (sidebar, tab aktif), Koral pekat #CF3F2B (tombol utama, tulisan putih), Aqua #C3EBF3 (banner, menu aktif),
+   Seashell Cream #FFF8F0 (latar), Deep Ocean #123F4F (teks). Warna rata, tanpa gradasi (24 Des 2026). Semua rule di-scope `.tropical` supaya tema lain tidak berubah. */
 .tropical {
+  --il-1: #14708a;
+  --il-2: #ff7f6b;
+  --il-3: #c3ebf3;
+  --il-4: #123f4f;
   --pink: #14708a;
   --pink-d: #0f5a70;
   --plum: #123f4f;
@@ -1286,7 +1273,7 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 
 /* Shell */
 .tropical .side { background: #14708a; color: #eaf7fa; }
-.tropical .logo { background: #ff7f6b; color: #123f4f; }
+.tropical .logo { background: #cf3f2b; color: #fff; }
 .tropical .brand b,
 .tropical .footText b { color: #fff; }
 .tropical .brand small,
@@ -1394,8 +1381,8 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
   font-weight: 600;
   opacity: 0.9;
 }
-.tropical .btn { background: #ff7f6b; color: #123f4f; }
-.tropical .btn:hover { background: #ff9584; }
+.tropical .btn { background: #cf3f2b; color: #fff; }
+.tropical .btn:hover { background: #b23322; }
 .tropical .alert { background: #fff1ec; border-color: #ffcdbf; color: #8a4a3a; }
 .tropical .gateCard { border-color: var(--card-line); }
 .tropical .gateInput { border-color: var(--line); background: #fffdf9; color: var(--plum); }
@@ -1414,8 +1401,8 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .tropical .aiBullet::before,
 .tropical .aiNotice,
 .tropical .aiError { color: #2f6e8a; }
-.tropical .aiSend { background: #ff7f6b; color: #123f4f; }
-.tropical .aiSend:hover { background: #ff9584; }
+.tropical .aiSend { background: #cf3f2b; color: #fff; }
+.tropical .aiSend:hover { background: #b23322; }
 .tropical .aiStop { border-color: var(--tropical-baby); color: #2f6e8a; }
 .tropical .aiStop:hover { background: #f2faff; }
 .tropical .aiLog { scrollbar-color: rgba(90, 169, 214, 0.3) transparent; }
@@ -1564,9 +1551,9 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 .tropical :global(.ops-root.panel-tx .packf em) { background: #e3f4fc; color: #4a6b7a; }
 .tropical :global(.ops-root.panel-tx .packf.on) { background: #14708a; border-color: #14708a; color: #fff; }
 .tropical :global(.ops-root.panel-tx .btn),
-.tropical :global(.ops-root [data-testid="po-restock-open"]) { background: #ff7f6b; color: #123f4f; font-weight: 700; box-shadow: none; }
+.tropical :global(.ops-root [data-testid="po-restock-open"]) { background: #cf3f2b; color: #fff; font-weight: 700; box-shadow: none; }
 .tropical :global(.ops-root.panel-tx .btn:hover),
-.tropical :global(.ops-root [data-testid="po-restock-open"]:hover) { background: #ff9584; }
+.tropical :global(.ops-root [data-testid="po-restock-open"]:hover) { background: #b23322; }
 .tropical :global(.ops-root.panel-tx .btn-sec) { background: #fff; color: #0f5a70; border-color: #b7dbe4; }
 .tropical :global(.ops-root.panel-tx .btn-sec:hover) { background: #14708a; border-color: #14708a; color: #fff; }
 .tropical :global(.ops-root.panel-tx .ptx-month) { border-color: #d9edf5; background: #fff; }
@@ -1757,9 +1744,9 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
 }
 .navSub .navLabel { font-size: 13px; }
 
-.sunflower .navGroupActive { color: #3a2a0c; }
-.sunflower .navGroupActive svg { color: #3a2a0c; }
-.sunflower .navSub { border-left-color: rgba(138, 109, 42, 0.3); }
+.sunflower .navGroupActive,
+.sunflower .navGroupActive svg { color: #fff; }
+.sunflower .navSub { border-left-color: #6f9a72; }
 .tropical .navGroupActive,
 .tropical .navGroupActive svg { color: #fff; }
 .tropical .navSub { border-left-color: #5aa3b6; }
@@ -1776,6 +1763,10 @@ svg.heart { width: 14px; height: 14px; fill: #e46a92; stroke: none; color: #e46a
    tema lain tidak berubah. */
 .themeSwatchAegean { background: #d21624; box-shadow: inset 9px 0 0 #1664b0; }
 .aegean {
+  --il-1: #1664b0;
+  --il-2: #d21624;
+  --il-3: #cfe0f0;
+  --il-4: #14263a;
   --pink: #d21624;
   --pink-d: #b8121f;
   --plum: #14263a;
