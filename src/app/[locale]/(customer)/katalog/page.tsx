@@ -18,6 +18,7 @@ import {
 import { getCatalogProducts } from "@/lib/db";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
+import { ukuranBaju } from "@/lib/dashboard-akun";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/Toast";
 import { applyFilters, urutkanUkuran, warnaProduk, type FilterState } from "@/lib/katalog-filter";
@@ -441,6 +442,12 @@ export default function KatalogPage() {
     }
     return map;
   }, [stockByProduct, memberIdsByRep]);
+
+  /* Tautan dari dashboard customer: /katalog?ukuran=M langsung menyaring ukuran itu */
+  useEffect(() => {
+    const ukuran = ukuranBaju(new URLSearchParams(window.location.search).get("ukuran"));
+    if (ukuran) setDrawerFilters((f) => ({ ...f, sizes: [ukuran] }));
+  }, []);
 
   /* Reset sub-filters when category changes */
   useEffect(() => {

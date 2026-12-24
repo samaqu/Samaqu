@@ -20,9 +20,12 @@ type CustomerOrder = Record<string, any>;
  */
 export default function CustomerOrderDrawer({
   order,
+  lacakLangsung = false,
   onClose,
 }: {
   order: CustomerOrder | null;
+  /** Buka riwayat kurir begitu drawer tampil (tombol "Lacak paket" di dashboard). */
+  lacakLangsung?: boolean;
   onClose: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -49,20 +52,7 @@ export default function CustomerOrderDrawer({
     };
   }, [order, onClose]);
 
-  // Drawer baru / pesanan lain: tutup riwayat lama.
-  useEffect(() => {
-    setTrackOpen(false);
-    setTrackBusy(false);
-    setTrackHistory([]);
-    setTrackError("");
-  }, [order?.order_number]);
-
-  // Portal ke body: halaman /akun dibungkus AkunPageTransition yang memakai
-  // transform/filter, sehingga `fixed` di dalamnya terkurung di area konten
-  // (drawer jadi pendek dan bergeser). Portal mengembalikannya ke viewport.
-  if (!order || !mounted) return null;
-
-  const awb = order.awb_no || "";
+  const awb = order?.awb_no || "";
 
   const loadTrack = async (force = false) => {
     if (!awb || trackBusy) return;
@@ -88,6 +78,27 @@ export default function CustomerOrderDrawer({
     setTrackOpen(true);
     if (trackHistory.length === 0) loadTrack(true);
   };
+
+  // Drawer baru / pesanan lain: tutup riwayat lama.
+  useEffect(() => {
+    setTrackOpen(false);
+    setTrackBusy(false);
+    setTrackHistory([]);
+    setTrackError("");
+  }, [order?.order_number]);
+
+  useEffect(() => {
+    if (!lacakLangsung || !awb) return;
+    setTrackOpen(true);
+    loadTrack(true);
+    // Hanya saat drawer dibuka untuk pesanan ini.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.order_number, lacakLangsung]);
+
+  // Portal ke body: halaman /akun dibungkus AkunPageTransition yang memakai
+  // transform/filter, sehingga `fixed` di dalamnya terkurung di area konten
+  // (drawer jadi pendek dan bergeser). Portal mengembalikannya ke viewport.
+  if (!order || !mounted) return null;
 
   const panelOrder = {
     ...order,
