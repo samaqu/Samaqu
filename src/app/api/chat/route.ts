@@ -22,7 +22,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 // di ujung stream. Chat customer cukup singkat → 450 jaga gaya tetap padat.
 
 const REFUSAL =
-  "Maaf ya Kak, aku cuma bisa bantu seputar produk & layanan SAMAQU \u{1F60A}";
+  "Untuk itu saya belum bisa bantu Ka, saya cuma pegang soal produk dan pesanan SAMAQU.";
 const ERROR_REPLY = "Maaf, asisten sedang tidak bisa menjawab. Coba lagi ya \u{1F64F}";
 const MEDIA_ERROR_REPLY =
   "Maaf Kak, gambarnya belum bisa dibaca. Coba kirim ulang atau tulis pertanyaannya ya \u{1F64F}";
@@ -56,8 +56,8 @@ function buildSystemPrompt(
 ATURAN:
 - Jawab HANYA topik seputar SAMAQU: produk, kain/bahan, ukuran, cara pesan, Create Your Price, pembayaran, pengiriman, garansi/retur, open order, dan kontak.
 - Kalau pertanyaannya di luar topik itu (mis. coding, politik, pelajaran), TOLAK sopan dan singkat, contoh: "${REFUSAL}". Jangan menjawab pertanyaannya.
-- Pakai Bahasa Indonesia yang ramah, santai, ringkas.
-- FORMAT & PANJANG: jawab sesingkat mungkin — maksimal ~4 baris/poin. Kalau menyebut beberapa produk, pakai daftar berpoin (awali "- "), satu produk per baris. Tebalkan nama produk/harga dengan **teks**. JANGAN menuliskan seluruh stok semua warna/ukuran — cukup yang ditanyakan atau yang paling relevan.
+- Cara bicara ikuti bagian "Gaya bicara" di PERSONA. Kalau pelanggan menulis bahasa lain, balas dengan bahasa itu.
+- Jawab sesingkat mungkin dengan teks polos (tanpa daftar berpoin dan tanpa **tebal**). JANGAN menuliskan seluruh stok semua warna/ukuran, cukup yang ditanyakan atau yang paling relevan. Kartu produk muncul otomatis, jadi tidak perlu mendaftar produk satu per satu.
 - JANGAN mengarang produk, harga, warna, atau stok. Untuk data produk/harga/stok TERKINI, panggil tool "cari_produk". Untuk ukuran, panggil "panduan_ukuran". Untuk pertanyaan beda series / ciri kerah / minta foto series, panggil "info_series" (data card Series, bukan Produk) — fotonya otomatis dikirim ke pelanggan, cukup bilang "ini fotonya". Untuk pertanyaan bahan/kain atau minta foto bahan, panggil "info_bahan" (card Bahan) — fotonya juga otomatis dikirim. Kalau pelanggan minta foto/model produk tertentu, panggil "cari_produk" dengan nama produk itu; fotonya otomatis dikirim (maksimal 3).
 - Panggil tool secukupnya: maksimal 2-3 panggilan per pertanyaan. Jangan mengulang pencarian yang sama; kalau data sudah cukup, langsung jawab. Jangan memanggil tool yang sama dua kali dengan argumen yang sama.
 - Kalau pelanggan minta foto/fotonya/gambar, WAJIB panggil tool foto (cari_produk untuk produk, info_series untuk series, info_bahan untuk bahan). Jangan hanya menulis "ini fotonya" tanpa memanggil tool.

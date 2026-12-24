@@ -46,3 +46,11 @@ const { pilihanWarna } = await import("../src/lib/katalog-filter");
 assert.deepEqual(pilihanWarna(["Warna Baru", "Kabak 01", "Latte", "Cover Koko + Hanger", "Superblack"], "Thobe").map((w) => w.nama), ["Superblack", "Latte", "Warna Baru"]);
 assert.equal(pilihanWarna(["Warna Baru"], "Thobe")[0].hex, null);
 assert.notEqual(pilihanWarna(["Latte"], "Kandora")[0].hex, pilihanWarna(["Latte"], "Thobe")[0].hex);
+
+// pencarian warna live chat: thobe menyimpan warna di nama (kolomnya "default"), dan sebutan umum dikenali
+const { cocokWarna } = await import("../src/lib/katalog-filter");
+assert.ok(cocokWarna(produk[2], "navy"));
+assert.ok(cocokWarna(produk[1], "Navy"));
+assert.ok(!cocokWarna(produk[0], "navy"));
+assert.ok(cocokWarna({ name: "Thobe Superblack", colors: ["default"] }, "hitam"));
+assert.ok(cocokWarna({ name: "Kandora Broken White", colors: ["Broken White"] }, "putih"));

@@ -114,3 +114,22 @@ export function pilihanWarna(nama: string[], kategori: string): { nama: string; 
     .sort((a, b) => (rank(a) === rank(b) ? a.localeCompare(b) : rank(a) - rank(b)))
     .map((n) => ({ nama: n, hex: WARNA_KAIN[`${kategori} ${n}`] ?? WARNA_KAIN[n] ?? null }));
 }
+
+/** Sebutan umum customer -> kata di nama warna katalog. */
+const SEBUTAN_WARNA: [RegExp, RegExp][] = [
+  [/hitam/, /black/],
+  [/putih/, /white/],
+  [/abu/, /grey|abu/],
+  [/co?klat/, /brown|latte|taupe|cinnamon/],
+  [/merah|marun/, /maroon/],
+  [/hijau/, /green|mint/],
+  [/biru/, /navy|indigo/],
+  [/krem/, /beige|greige/],
+];
+
+/** Apakah produk ini berwarna `cari`? Memakai `warnaProduk`, karena kolom warna thobe cuma berisi "default". */
+export function cocokWarna(p: { name: string; colors: string[] }, cari: string): boolean {
+  const kata = cari.trim().toLowerCase();
+  const sebutan = SEBUTAN_WARNA.find(([pola]) => pola.test(kata))?.[1];
+  return warnaProduk(p).some((w) => w.toLowerCase().includes(kata) || Boolean(sebutan?.test(w.toLowerCase())));
+}

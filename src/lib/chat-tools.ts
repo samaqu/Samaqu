@@ -10,6 +10,7 @@
  */
 
 import { getSupabaseAdmin } from "./supabase-admin";
+import { cocokWarna } from "@/lib/katalog-filter";
 import { getFonnteConfig, resolveAdminTargets, sendFonnteMessage } from "./fonnte";
 import { checkTariffSemua } from "./jnt/tariff";
 import { terapkanPromoKeOpsi } from "./promo/ongkir-promo";
@@ -326,12 +327,16 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
     // Produk yang pasti dari tombol "Tanya": jangan campur dengan query teks bebas.
     query = query.eq("id", productId);
   } else {
-    if (term) query = query.or(`name.ilike.%${term}%,category.ilike.%${term}%,kain.ilike.%${term}%,series.ilike.%${term}%`);
+    // Tiap kata dicocokkan sendiri: "superblack jiharkah" = nama + series, tidak pernah ada utuh di satu kolom.
+    for (const kata of term.split(/\s+/).filter((k) => k.length > 2 && !/^(warna|series|kain|ukuran|size)$/i.test(k))) {
+      query = query.or(`name.ilike.%${kata}%,category.ilike.%${kata}%,kain.ilike.%${kata}%,series.ilike.%${kata}%`);
+    }
     if (series) query = query.ilike("series", `%${series}%`);
   }
   if (kategori) query = query.ilike("category", `%${kategori}%`);
 
-  const { data, error } = await query.limit(30);
+  // Warna disaring setelah data datang, jadi ambil semuanya dulu.
+  const { data, error } = await query.limit(warna ? 300 : 30);
   if (error) {
     console.error("[CHAT-TOOL] cari_produk error:", error.message);
     return { text: "Gagal mengambil data produk. Arahkan pelanggan ke admin." };
@@ -340,9 +345,7 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
   let products = (data || []) as Array<Record<string, unknown>>;
 
   if (warna) {
-    products = products.filter((p) =>
-      Array.isArray(p.colors) && (p.colors as string[]).some((c) => c.toLowerCase().includes(warna))
-    );
+    products = products.filter((p) => cocokWarna({ name: String(p.name || ""), colors: Array.isArray(p.colors) ? (p.colors as string[]) : [] }, warna));
   }
   if (maxHarga > 0) {
     products = products.filter((p) => {
@@ -450,21 +453,21 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
 const SIZE_GUIDE: Record<string, string> = {
   thobe: "Thobe SAMAQU panjang & longgar. Rekomendasi ukuran WAJIB memakai tabel tinggi x berat badan (TB x BB) di persona, baca sel persis. JANGAN memakai patokan tinggi saja.",
   kandora: "Kandora potongan longgar. Ukurannya sama dengan Thobe: pakai tabel tinggi x berat badan (TB x BB) di persona, baca sel persis. JANGAN memakai patokan tinggi saja.",
-  koko: "Koko potongan regular. M (155–165 cm), L (165–172), XL (172–178), XXL (178+).",
+  koko: "Panduan ukuran Koko belum ada. Jangan menebak dan jangan memakai tabel Thobe; arahkan pelanggan ke admin lewat tombol WhatsApp.",
   vest: "Data ukuran Vest belum tersedia. Jangan menebak ukuran Vest; arahkan pelanggan konsultasi ke admin lewat WhatsApp.",
-  kabak: "Kabak longgar; ikuti tinggi badan seperti Thobe.",
+  kabak: "Kabak itu kancing manset, all size. Tidak ada hubungannya dengan tinggi atau berat badan.",
 };
 
 function panduanUkuran(args: Record<string, unknown>): ChatToolResult {
   const kategori = String(args.kategori || "").toLowerCase().trim();
   const lines = [
     "Panduan ukuran SAMAQU tersedia lengkap (tabel + gambar) di halaman /panduan-ukuran.",
-    "Tiap kategori punya tabel ukurannya sendiri (Thobe, Kandora, Koko, Vest, Kabak).",
+    "Rekomendasi dari tinggi & berat badan hanya ada untuk Thobe dan Kandora.",
   ];
   const key = Object.keys(SIZE_GUIDE).find((k) => kategori.includes(k));
   if (key) lines.push(SIZE_GUIDE[key]);
   lines.push(
-    "Tips: minta pelanggan menyebut tinggi & berat badan (dan lingkar dada bila perlu), lalu sarankan ukuran. Kalau masih ragu, arahkan konsultasi ke admin lewat WhatsApp."
+    "Untuk Thobe/Kandora: minta tinggi & berat badan, lalu sarankan satu ukuran. Kalau di luar tabel, arahkan ke admin lewat tombol WhatsApp."
   );
   return { text: lines.join("\n") };
 }
