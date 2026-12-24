@@ -3,6 +3,11 @@
    bertabrakan dengan style global aplikasi (storefront/ops/admin website aman). */
 
 .app {
+  --il-1: #c2255c;
+  --il-2: #d98412;
+  --il-3: #f8d3df;
+  --cta: #c2255c;
+  --cta-fg: #fff;
   --pink: #d6336c;
   --pink-d: #c2255c;
   --plum: #2a1a22;
