@@ -23,7 +23,7 @@ import { sumWeightGramsBySize, productWeightMapFromRows, variantWeightMapFromRow
 export const SAMAQU_ORIGIN = {
   city: "DEPOK",
   name: "SAMAQU",
-  phone: "+6281234567890",
+  phone: "+62895635965400",
   address: "Jl. Depok, Depok, Jawa Barat",
 };
 
