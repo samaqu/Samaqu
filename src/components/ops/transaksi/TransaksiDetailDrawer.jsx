@@ -114,7 +114,7 @@ const jamCek = (iso) => new Date(iso).toLocaleTimeString("id-ID", { timeZone: "A
  * `cek` (opsional) = pesanan ini ada di antrean cek sebelum resi massal:
  * { posisi, total, adaLanjut, sibuk, onTandai(checked), onLanjut }.
  */
-export default function TransaksiDetailDrawer({ cek = null, open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onEditDp = undefined, onRefunded, onProduksiDicetak = undefined }) {
+export default function TransaksiDetailDrawer({ cek = null, open, order, variant = "ops", owner = "panel", onClose, onEdit, onCancel, onDelete, onResiCreated, onSettle = undefined, onEditDp = undefined, onRefunded = undefined, onProduksiDicetak = undefined }) {
   const isPanel = variant === "panel";
   const [refundOpen, setRefundOpen] = useState(false);
   // Tema tampilan baru: panel admin (default) memakai warna pastel, dashboard ops memakai
