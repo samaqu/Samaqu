@@ -922,16 +922,16 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                 Reset
               </button>
             ) : null}
-            {isPoPage ? (
+            {isPoPage && poSummary?.ready_now_count > 0 ? (
               <button
                 type="button"
                 className="btn-sec"
                 data-testid="po-ready-all"
-                disabled={!poSummary || (poSummary.ready_now_count || 0) === 0 || readyAllMutation.isPending}
+                disabled={readyAllMutation.isPending}
                 onClick={() => setReadyAllOpen(true)}
                 title="Tandai ready semua pre-order yang stoknya cukup, urut siapa transfer duluan"
               >
-                Proses semua yang stoknya cukup
+                Proses yang stoknya cukup ({poSummary.ready_now_count})
               </button>
             ) : null}
             {isPoPage ? null : (

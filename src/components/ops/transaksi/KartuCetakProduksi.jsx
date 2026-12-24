@@ -28,26 +28,23 @@ export function TandaProduksi({ order }) {
       </>
     );
   return (
-    <>
-      <small className="cm-tanda sudah">
-        <Check size={12} strokeWidth={3} aria-hidden="true" /> Dicetak
-      </small>
-      <small>
-        {order.produksi_printed_by}, {waktuCetak(order.produksi_printed_at)}
-      </small>
-    </>
+    <small className="cp-sudah" title={`Dicetak ${order.produksi_printed_by}, ${waktuCetak(order.produksi_printed_at)}`}>
+      <Check size={12} strokeWidth={3} aria-hidden="true" /> Dicetak {waktuCetak(order.produksi_printed_at).split(",")[0]}
+    </small>
   );
 }
 
-/** Kartu di atas daftar Pre-Order: pilih PO, cetak PDF produksinya sekaligus, atau tandai tanpa mencetak. */
+/**
+ * Kartu di atas daftar Pre-Order: pilih PO, cetak PDF produksinya sekaligus, atau tandai tanpa mencetak.
+ * Tidak tampil kalau semua sudah dicetak dan tidak ada yang dicentang.
+ */
 export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesai }) {
   const { toast } = useToast();
   const [sibuk, setSibuk] = useState("");
-  if (daftar.length === 0) return null;
-
   const belum = daftar.filter(perluCetak);
   const sudah = daftar.length - belum.length;
   const n = terpilih.length;
+  if (belum.length === 0 && n === 0) return null;
   const semuaSudah = n > 0 && !terpilih.some(perluCetak);
 
   const jalankan = async (nama, aksi, berhasil) => {
@@ -77,9 +74,7 @@ export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesa
         <p>
           {n > 0
             ? "Semua jadi satu PDF, satu halaman per PO. Tandanya tersimpan otomatis setelah PDF terunduh."
-            : belum.length > 0
-              ? "Centang PO di daftar, atau pilih semua yang belum dicetak."
-              : "Semua sudah dicetak. Centang PO kalau mau mencetak ulang."}
+            : "Centang PO di daftar, atau pilih semua yang belum dicetak."}
         </p>
       </div>
       <div className="cm-aksi">
@@ -101,8 +96,8 @@ export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesa
             </button>
           </>
         ) : (
-          <button type="button" className={belum.length > 0 ? "btn" : "btn-sec"} onClick={() => onPilih(belum.length > 0 ? belum : daftar)}>
-            {belum.length > 0 ? `Pilih yang belum dicetak (${belum.length})` : `Pilih semua (${daftar.length})`}
+          <button type="button" className="btn" onClick={() => onPilih(belum)}>
+            Pilih yang belum dicetak ({belum.length})
           </button>
         )}
       </div>
