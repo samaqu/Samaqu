@@ -163,7 +163,7 @@ export default function AkunShell({ children }: { children: ReactNode }) {
 
         <div className="akun-side-foot p-3 border-t border-[#E0E0E0] shrink-0">
           <a
-            href="https://wa.me/6281234567890?text=Halo%20SAMAQU,%20saya%20butuh%20bantuan"
+            href="https://wa.me/62895635965400?text=Halo%20SAMAQU,%20saya%20butuh%20bantuan"
             target="_blank"
             rel="noopener noreferrer"
             className="akun-side-cs"
