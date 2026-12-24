@@ -8,10 +8,14 @@ import { isPaketItem, showItemColor } from "@/lib/item-label";
 import { PreorderBadge, PreorderCartNote } from "@/components/PreorderNotice";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import PublicPhoto from "@/components/PublicPhoto";
+import CheckoutBar from "@/components/CheckoutBar";
+import { useBodyScrollLock } from "@/lib/use-scroll-lock";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { useRouter } from "next/navigation";
 
 export default function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // HP saja: tanpa ini halaman di belakang ikut bergeser, bar browser naik-turun, dan tombol checkout ikut goyang.
+  useBodyScrollLock(open && window.matchMedia("(max-width: 767px)").matches);
   const router = useRouter();
   const locale = useSafeLocale();
   const { items, removeItem, updateQty, subtotal, voucher, applyVoucher, removeVoucher } = useCart();
@@ -93,7 +97,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto px-5 py-4">
+            <div className="flex-1 overflow-y-auto max-md:overscroll-contain px-5 py-4">
               {items.length === 0 ? (
                 /* Empty state */
                 <div className="flex flex-col items-center justify-center h-full text-center py-12">
@@ -261,7 +265,12 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
 
             {/* Footer checkout button */}
             {items.length > 0 && (
-              <div className="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0 bg-white" style={{ borderTop: "1px solid rgba(0,0,0,.08)" }}>
+              <div className="md:hidden shrink-0">
+                <CheckoutBar total={total} count={items.reduce((s, i) => s + i.qty, 0)} onCheckout={handleCheckout} />
+              </div>
+            )}
+            {items.length > 0 && (
+              <div className="max-md:hidden px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0 bg-white" style={{ borderTop: "1px solid rgba(0,0,0,.08)" }}>
                 <button onClick={handleCheckout}
                   className="w-full h-[52px] rounded-2xl text-[14px] font-ui font-semibold flex items-center justify-between px-5 transition-all duration-200 active:scale-[0.98]"
                   style={{ background: "#000000", color: "white" }}>

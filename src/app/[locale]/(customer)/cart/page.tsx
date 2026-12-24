@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ChevronDown, Minus, Plus, Trash2, Tag, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import PublicPhoto from "@/components/PublicPhoto";
+import CheckoutBar from "@/components/CheckoutBar";
 import { isPaketItem, showItemColor } from "@/lib/item-label";
 import { PreorderBadge, PreorderCartNote } from "@/components/PreorderNotice";
 
@@ -44,6 +45,8 @@ export default function CartPage() {
 
   return (
     <section className="min-h-screen" style={{ background: "var(--cream)" }}>
+      {/* HP: jarak setinggi navbar supaya judul tidak tertutup */}
+      <div className="md:hidden h-20" />
       {/* Header */}
       <div className="sticky top-0 z-40" style={{ background: "rgba(248,245,241,.92)", backdropFilter: "blur(12px)", borderBottom: "1px solid rgba(0,0,0,.15)" }}>
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
@@ -250,7 +253,12 @@ dihapus); ditampilkan aman kalau ada, tidak dipakai lagi di alur beli. */}
 
       {/* Fixed Bottom Checkout Button */}
       {items.length > 0 && (
-        <div className="fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40 px-4 pb-4 pt-3" style={{ background: "linear-gradient(to top, var(--cream) 70%, transparent)" }}>
+        <div className="md:hidden fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40">
+          <CheckoutBar total={total} count={items.reduce((s, i) => s + i.qty, 0)} onCheckout={checkoutAll} />
+        </div>
+      )}
+      {items.length > 0 && (
+        <div className="max-md:hidden fixed bottom-[var(--mobile-nav-h)] inset-x-0 z-40 px-4 pb-4 pt-3" style={{ background: "linear-gradient(to top, var(--cream) 70%, transparent)" }}>
           <button onClick={checkoutAll}
             className="w-full py-3.5 rounded-xl text-[12px] tracking-[0.08em] uppercase font-ui font-semibold transition-all duration-300 active:scale-[0.98]"
             style={{ background: "var(--gold)", color: "white", boxShadow: "0 6px 20px -6px rgba(0,0,0,.4)" }}>
