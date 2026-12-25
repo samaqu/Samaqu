@@ -196,6 +196,14 @@ export default function DashboardAkunPage() {
           <p className={s.heroSub}>{kalimat}</p>
         </header>
 
+        {/* Menu yang tidak ada di navigasi bawah HP (di laptop semuanya ada di sidebar). */}
+        <nav className={s.pintas} aria-label="Pintasan akun">
+          <Link href={to("/akun/wishlist")}><Ikon><path d="M12 20s-7-4.35-7-9a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 4.65-7 9-7 9Z" /></Ikon>Wishlist</Link>
+          <Link href={to("/akun/ulasan")}><Ikon><path d="M12 3l2.6 5.4 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.3l5.9-.9Z" /></Ikon>Ulasan</Link>
+          <Link href={to("/akun/panduan-ukuran")}><Ikon><path d="M3 14 14 3l7 7L10 21z" /><path d="M7.5 12.5 9 14M10.5 9.5 12 11M13.5 6.5 15 8" /></Ikon>Ukuran</Link>
+          <Link href={to("/akun/bantuan")}><Ikon><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z" /></Ikon>Bantuan</Link>
+        </nav>
+
         <div className={`${s.atas} ${adaSamping ? s.dua : ""}`}>
           {belumBayar.map((order) => (
             <section key={order.id} className={s.bayar}>
@@ -286,7 +294,7 @@ export default function DashboardAkunPage() {
           ) : null}
         </div>
 
-        {!loading ? <DashboardProductSection produk={produk && ajakan ? produk.slice(1) : produk} gagal={gagal} ukuran={ukuran} locale={locale} /> : null}
+        {!loading ? <DashboardProductSection produk={produk} ajakan={Boolean(ajakan)} gagal={gagal} ukuran={ukuran} locale={locale} /> : null}
 
         {riwayat.length ? (
           <section>
@@ -311,14 +319,6 @@ export default function DashboardAkunPage() {
             </ul>
           </section>
         ) : null}
-
-        {/* Menu yang tidak ada di navigasi bawah HP (di laptop semuanya ada di sidebar). */}
-        <nav className={s.pintas} aria-label="Pintasan akun">
-          <Link href={to("/akun/wishlist")}><Ikon><path d="M12 20s-7-4.35-7-9a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 4.65-7 9-7 9Z" /></Ikon>Wishlist</Link>
-          <Link href={to("/akun/ulasan")}><Ikon><path d="M12 3l2.6 5.4 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.3l5.9-.9Z" /></Ikon>Ulasan</Link>
-          <Link href={to("/akun/panduan-ukuran")}><Ikon><path d="M3 14 14 3l7 7L10 21z" /><path d="M7.5 12.5 9 14M10.5 9.5 12 11M13.5 6.5 15 8" /></Ikon>Ukuran</Link>
-          <Link href={to("/akun/bantuan")}><Ikon><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z" /></Ikon>Bantuan</Link>
-        </nav>
       </div>
 
       <CustomerOrderDrawer order={selectedOrder} lacakLangsung={lacak} onClose={() => setSelectedOrder(null)} />

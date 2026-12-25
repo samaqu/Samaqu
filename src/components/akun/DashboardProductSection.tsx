@@ -73,13 +73,15 @@ export function KartuAjakan({ produk, ukuran, locale }: { produk: Product; ukura
   );
 }
 
-export default function DashboardProductSection({ produk, gagal, ukuran, locale }: { produk: Product[] | null; gagal: boolean; ukuran: string; locale: string }) {
+/** `ajakan`: produk pertama sudah jadi kartu besar di laptop, jadi di deretan ini hanya tampil di HP (di sana kartu besarnya tidak ada). */
+export default function DashboardProductSection({ produk, ajakan, gagal, ukuran, locale }: { produk: Product[] | null; ajakan: boolean; gagal: boolean; ukuran: string; locale: string }) {
   const wishlist = useWishlist();
   // Stok tidak terbaca atau tidak ada yang ready: jangan tampilkan bagian kosong; katalog tetap ada di menu.
   if (gagal || produk?.length === 0) return null;
+  const hanyaHp = ajakan && produk?.length === 1;
 
   return (
-    <section>
+    <section className={`${ajakan ? s.besar : ""} ${hanyaHp ? s.hp : ""}`}>
       <div className={s.kepala}>
         <h2>{ukuran ? `Ready di ukuran ${ukuran}` : "Siap dikirim hari ini"}</h2>
         <Link href={`/${locale}/katalog${ukuran ? `?ukuran=${ukuran}` : ""}`}>Lihat semua</Link>
@@ -87,13 +89,13 @@ export default function DashboardProductSection({ produk, gagal, ukuran, locale 
       <div className={s.geser}>
         {!produk
           ? [0, 1, 2, 3].map((i) => <div key={i} className={`${s.produk} ${s.tunggu}`} />)
-          : produk.slice(0, 8).map((p) => {
+          : produk.slice(0, ajakan ? 9 : 8).map((p, i) => {
               const suka = wishlist.isWishlisted(p.id);
               return (
-                <div key={p.id} className={s.produk}>
+                <div key={p.id} className={`${s.produk} ${ajakan && i === 0 ? s.hp : ""}`}>
                   <Link href={`/${locale}/katalog/${p.id}`} prefetch={false}>
                     <span className={s.produkFoto}>
-                      <PublicPhoto src={cloudinaryUrl(fotoProduk(p), { width: 500 })} alt={p.name} sizes="(max-width: 768px) 45vw, 240px" className={s.fotoImg} fallbackLabel={p.name} />
+                      <PublicPhoto src={cloudinaryUrl(fotoProduk(p), { width: ajakan ? 800 : 500 })} alt={p.name} sizes={ajakan ? "(max-width: 767px) 70vw, 240px" : "(max-width: 768px) 45vw, 240px"} className={s.fotoImg} fallbackLabel={p.name} />
                     </span>
                     <strong>{p.name}</strong>
                     <small>{p.series || p.category}</small>

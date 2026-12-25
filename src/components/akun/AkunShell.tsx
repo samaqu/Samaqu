@@ -36,17 +36,11 @@ const NAV: NavItem[] = [
   { href: "/akun/bantuan", label: "Hubungi Admin", group: "Akun", icon: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h2.5A1.5 1.5 0 0 1 8 15.5v3A1.5 1.5 0 0 1 6.5 20H6a2 2 0 0 1-2-2v-4ZM20 14h-2.5A1.5 1.5 0 0 0 16 15.5v3A1.5 1.5 0 0 0 17.5 20h.5a2 2 0 0 0 2-2v-4Z", match: ["/akun/bantuan"] },
 ];
 
-/**
- * Bottom nav dashboard customer — mengikuti wireframe mobile 5 tab:
- * Dashboard, Katalog, cart FAB di tengah, Pesanan, Profil.
- * Desktop memakai sidebar dan tidak memakai array ini.
- */
-const BOTTOM_LEFT = [
+/** Nav bawah HP. Desktop memakai sidebar (NAV) dan tidak memakai array ini. */
+const BOTTOM = [
   { href: "/akun", label: "Dashboard", icon: "M4 11 12 4l8 7M6 10v10h12V10", match: ["/akun"] },
   { href: "/katalog", label: "Katalog", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", match: ["/katalog"] },
-];
-
-const BOTTOM_RIGHT = [
+  { href: "/cart", label: "Keranjang", icon: "M3 4h2l2.4 10.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 8H7M9 18.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM18 18.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z", match: ["/cart"] },
   { href: "/akun/pesanan", label: "Pesanan", icon: "M3 8.5 12 4l9 4.5-9 4.5-9-4.5ZM3 8.5v7L12 20l9-4.5v-7", match: ["/akun/pesanan"] },
   { href: "/akun/profil", label: "Profil", icon: "M12 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM4.5 20a7.5 7.5 0 0 1 15 0", match: ["/akun/profil"] },
 ];
@@ -223,72 +217,36 @@ export default function AkunShell({ children }: { children: ReactNode }) {
         </footer>
       </div>
 
-      {/* ── Mobile bottom nav (wireframe: 5 tab, cart FAB tengah) ── */}
+      {/* ── Nav bawah HP: datar selebar layar, ukuran sama dengan bar toko (MobileBottomNav) ── */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 rounded-t-[24px] bg-white"
-        style={{
-          borderTop: "1px solid rgba(0,0,0,.06)",
-          boxShadow: "0 -10px 30px -18px rgba(0,0,0,.22)",
-          paddingBottom: "env(safe-area-inset-bottom)",
-        }}
+        aria-label="Navigasi bawah"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white"
+        style={{ borderTop: "1px solid rgba(0,0,0,.08)", paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="mx-auto grid h-20 max-w-lg grid-cols-5 items-stretch px-3">
-          {BOTTOM_LEFT.map((item) => {
+        <ul className="grid grid-cols-5 h-[61px] px-1">
+          {BOTTOM.map((item) => {
             const on = isActive(pathname, item);
             return (
-              <Link
-                key={item.href}
-                href={to(item.href)}
-                prefetch={true}
-                aria-current={on ? "page" : undefined}
-                className="flex h-20 flex-col items-center justify-center gap-1 pb-2 transition-colors"
-                style={{ color: on ? "#000000" : "#a3aeaa" }}
-              >
-                <svg viewBox="0 0 24 24" className="h-[21px] w-[21px]" fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round">
-                  <path d={item.icon} />
-                </svg>
-                <span className={`text-[10px] tracking-[0.02em] ${on ? "font-bold" : "font-medium"}`}>{item.label}</span>
-              </Link>
+              <li key={item.href}>
+                <Link
+                  href={to(item.href)}
+                  prefetch={true}
+                  aria-current={on ? "page" : undefined}
+                  className="flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none whitespace-nowrap transition-colors duration-200 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+                  style={{ color: on ? "#111" : "#6f6f6f", fontWeight: on ? 700 : 500, WebkitTapHighlightColor: "transparent" }}
+                >
+                  <span className="relative px-2.5">
+                    <svg viewBox="0 0 24 24" width={23} height={23} fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d={item.icon} />
+                    </svg>
+                    {item.href === "/cart" ? <CartBadge background="#111" color="#ffffff" /> : null}
+                  </span>
+                  {item.label}
+                </Link>
+              </li>
             );
           })}
-
-          <div className="relative flex h-20 items-end justify-center pb-2">
-            <Link
-              href={to("/cart")}
-              aria-label="Keranjang"
-              aria-current={isActive(pathname, { href: "/cart", match: ["/cart"] }) ? "page" : undefined}
-              className={`absolute -top-6 grid h-14 w-14 place-items-center rounded-full bg-black text-white shadow-[0_8px_20px_rgba(0,0,0,.28)] transition active:scale-95 ${
-                isActive(pathname, { href: "/cart", match: ["/cart"] }) ? "ring-2 ring-black ring-offset-2" : ""
-              }`}
-            >
-              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="9" cy="20" r="1.4" />
-                <circle cx="18" cy="20" r="1.4" />
-                <path d="M3 4h2l2.4 10.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 8H7" />
-              </svg>
-              <CartBadge background="#ffffff" color="#000000" />
-            </Link>
-          </div>
-
-          {BOTTOM_RIGHT.map((item) => {
-            const on = isActive(pathname, item);
-            return (
-              <Link
-                key={item.href}
-                href={to(item.href)}
-                prefetch={true}
-                aria-current={on ? "page" : undefined}
-                className="flex h-20 flex-col items-center justify-center gap-1 pb-2 transition-colors"
-                style={{ color: on ? "#000000" : "#a3aeaa" }}
-              >
-                <svg viewBox="0 0 24 24" className="h-[21px] w-[21px]" fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round">
-                  <path d={item.icon} />
-                </svg>
-                <span className={`text-[10px] tracking-[0.02em] ${on ? "font-bold" : "font-medium"}`}>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
+        </ul>
       </nav>
     </div>
   );
