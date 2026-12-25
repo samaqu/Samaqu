@@ -280,7 +280,6 @@
 }
 .heroTitle svg { width: 26px; height: 26px; color: var(--orange); flex: none; }
 .heroSub { color: #6b4b5a; line-height: 1.5; max-width: 52ch; }
-.heroArt { width: 100%; height: 200px; object-fit: cover; object-position: center bottom; display: block; }
 .quote {
   position: relative;
   display: none;
@@ -415,7 +414,6 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
    (lebar layar - sidebar), jadi tidak meluber/terpotong. */
 @media (min-width: 1250px) {
   .hero { grid-template-columns: minmax(270px, 1fr) minmax(160px, 300px) minmax(230px, 300px); }
-  .heroArt { width: 100%; max-width: 300px; height: 200px; }
   .quote { display: block; }
 }
 @media (max-width: 1250px) {
@@ -491,7 +489,6 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
   .foot { display: flex; }
   .hero { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; min-height: 0; }
   .heroTitle { white-space: normal; flex-wrap: wrap; }
-  .heroArt { width: 100%; height: 180px; }
   .stats { grid-template-columns: 1fr; }
   .grid2 { grid-template-columns: 1fr; }
   /* Asisten di layar sempit: sidebar kini drawer, tinggi viewport kembali relevan. */
@@ -1011,7 +1008,6 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
   padding: 28px 32px;
   background: #ffe7ae url("/images/panel/hero-sunflower.svg") right bottom / auto 100% no-repeat;
 }
-.sunflower .heroArt { display: none; }
 .sunflower .heroText { padding: 0; }
 .sunflower .heroTitle { color: #2b1f0e; flex-wrap: wrap; white-space: normal; }
 .sunflower .heroName { color: #2f5d3a; }
@@ -1359,7 +1355,6 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
   padding: 28px 32px;
   background: #c3ebf3 url("/images/panel/hero-tropical.svg") right bottom / auto 100% no-repeat;
 }
-.tropical .heroArt { display: none; }
 .tropical .heroText { padding: 0; }
 .tropical .heroTitle { color: #123f4f; flex-wrap: wrap; white-space: normal; }
 .tropical .heroName { color: #0f5a70; }
@@ -1879,7 +1874,6 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
   padding: 28px 32px;
   background: #1664b0 url("/images/panel/hero-aegean.svg") right bottom / auto 100% no-repeat;
 }
-.aegean .heroArt { display: none; }
 .aegean .heroText { padding: 0; }
 .aegean .heroTitle { color: #fff; flex-wrap: wrap; white-space: normal; }
 .aegean .heroName { color: #efe8de; }
@@ -1980,6 +1974,140 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
   .aegean .quote { max-width: 100%; }
 }
 
+/* ---------- tema Berry ----------
+   Palet: Mulberry #741540 (sidebar, tab aktif), Raspberry #C2255C (tombol utama, tautan), Blush #F9D3DD (banner, menu aktif),
+   Hijau daun #4F8154 (aksen). Semua warna rata, TANPA gradasi. Semua rule di-scope `.berry`: nilai dasar `.app` diwarisi
+   tema lain, jadi jangan dipindah ke sana. */
+.themeSwatchBerry { background: #c2255c; box-shadow: inset 9px 0 0 #741540; }
+.berry {
+  --banner: #f9d3dd;
+  --banner-surya: #f08aa9;
+  --banner-awan: #fff;
+  --banner-tanah: #8fb988;
+  --banner-sedang: #c45580;
+  --banner-teduh: #f6dfe4;
+  --banner-skema: light;
+  --banner-teks: #4a0f2b;
+  --banner-redup: #6b2443;
+  --banner-alat: #fff;
+  --il-1: #741540;
+  --il-2: #4f8154;
+  --il-3: #f3c3d0;
+  --cta: #c2255c;
+  --pink: #c2255c;
+  --pink-d: #a01a4b;
+  --plum: #34101f;
+  --side: #741540;
+  --side-on: #f9d3dd;
+  --mut: #7a5f69;
+  --line: #efdce1;
+  --card-line: #f2e2e6;
+  --canvas: #fcf4f5;
+  --pink-bg: #fbe3ea;
+  --panel-accent: #741540;
+  --panel-hand: #c2255c;
+  --panel-metric-revenue: #c2255c;
+  --panel-metric-orders: #741540;
+  --panel-metric-shipping: #3c6643;
+}
+
+/* Sidebar */
+.berry .side { background: #741540; color: #fbe9ee; }
+.berry .logo { background: #f9d3dd; color: #741540; }
+.berry .brand small,
+.berry .foot,
+.berry .sec { color: #ecc3d0; }
+.berry .navItem,
+.berry .nav a { color: #fdf1f4; }
+.berry .navItem svg,
+.berry .nav a svg { color: #f3b9ca; }
+.berry .navItem:hover,
+.berry .nav a:hover { background: #5b0f31; color: #fff; }
+.berry .navItem:hover svg,
+.berry .nav a:hover svg { color: #fff; }
+.berry .nav a.on { background: #f9d3dd; border-color: #f9d3dd; color: #5b0f31; font-weight: 700; box-shadow: none; }
+.berry .nav a.on svg { color: #c2255c; }
+.berry .navGroupActive,
+.berry .navGroupActive svg { color: #fff; }
+.berry .navSub { border-left-color: #a34a70; }
+.berry .navItemSoon:hover { background: transparent; color: #fdf1f4; }
+
+/* Bar atas */
+.berry .date svg { color: #741540; }
+.berry .bell::after { background: #c2255c; }
+.berry .themeBtn:hover,
+.berry .themeOption:hover,
+.berry .themeOptionOn { background: #fdeff3; }
+.berry .themeCheck { color: #c2255c; }
+.berry .collapseBtn:hover { background: #741540; border-color: #741540; color: #fff; }
+
+/* Banner Beranda: langit blush rata + kebun berry (langitnya sewarna banner, jadi menyatu tanpa tepi). */
+.berry .hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  min-height: 220px;
+  padding: 28px 32px;
+  background: #f9d3dd url("/images/panel/hero-berry.svg") right bottom / auto 100% no-repeat;
+}
+.berry .heroText { padding: 0; }
+.berry .heroTitle { color: #4a0f2b; flex-wrap: wrap; white-space: normal; }
+.berry .heroTitle svg,
+.berry svg.heart { color: #c2255c; }
+.berry svg.heart { fill: #c2255c; }
+.berry .heroSub { color: #6b2443; max-width: 46ch; }
+.berry .quote {
+  display: block;
+  width: auto;
+  max-width: 400px;
+  padding: 10px 16px 10px 40px;
+  border-radius: 14px;
+  background: #fff;
+  color: #4a0f2b;
+  font-size: 13px;
+}
+.berry .quote::before { left: 14px; top: 0; font-size: 36px; color: #c2255c; }
+
+/* Ilustrasi kotak di Beranda */
+.berry .emptyBox svg [fill="#f4a3be"] { fill: #c2255c; }
+.berry .emptyBox svg [fill="#f3a7c0"] { fill: #4f8154; }
+.berry .emptyBox svg [stroke="#f4a3be"] { stroke: #c2255c; }
+
+/* Gerbang login, asisten */
+.berry .btn,
+.berry .gateBtn,
+.berry .aiSend { background: #c2255c; color: #fff; }
+.berry .btn:hover,
+.berry .gateBtn:hover,
+.berry .aiSend:hover { background: #a01a4b; }
+.berry .gateAside { background: #741540; }
+.berry .gateAside li svg { color: #f3b9ca; }
+.berry .aiUser { background: #741540; color: #fff; }
+
+/* Halaman ops yang dititipkan ke panel: tab dan kepala tabel mulberry, tombol tetap raspberry. */
+.berry :global(.ops-root),
+.berry :global(.ops-root.panel-ops),
+.berry :global(.ops-root.panel-ops.panel-tx) { background: #fcf4f5; color: #34101f; }
+.berry :global(.ops-root.panel-ops .bg-slate-900),
+.berry :global(.ops-root.panel-ops .bg-\[\#18181b\]),
+.berry :global(.ops-root.panel-ops .bg-\[\#1e3a5f\]) { background-color: #741540; }
+.berry :global(.ops-root.panel-ops .bg-slate-50) { background-color: #fcf4f5; }
+.berry :global(.ops-root.panel-ops .bg-slate-100) { background-color: #f9e9ed; }
+.berry :global(.ops-root.panel-ops .hover\:bg-slate-800:hover),
+.berry :global(.ops-root.panel-ops .hover\:bg-\[\#2d4a6f\]:hover) { background-color: #5b0f31; }
+.berry :global(.ops-root.panel-tx .tab.on),
+.berry :global(.ops-root.panel-tx .packf.on) { background: #741540; border-color: #741540; box-shadow: none; }
+
+@media (max-width: 1200px) {
+  .berry .hero { background-size: auto 70%; }
+}
+@media (max-width: 900px) {
+  /* HP: teks di atas, ilustrasi di bawahnya. */
+  .berry .quote { max-width: 100%; }
+}
+
 /* ---------- Beranda di HP dan tablet ---------- */
 /* Di akhir file supaya menang dari aturan banner tiap tema. */
 @media (max-width: 900px) {
@@ -1988,9 +2116,6 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
   .app .heroTitle { margin: 0 0 4px; font-size: 25px; font-weight: 800; letter-spacing: -0.02em; }
   .app .heroTitle svg { width: 23px; height: 23px; }
   .app .heroSub { font-size: 14px; }
-  /* Berry memakai gambar biasa, bukan latar: tidak butuh ruang kosong di bawah. */
-  .app:not(.aegean, .tropical, .sunflower) .hero { gap: 0; padding-bottom: 0; }
-  .app .heroArt { height: 124px; margin-top: -14px; object-fit: contain; object-position: right bottom; }
   .app .hero .quote { display: none; }
 
   /* Omset selebar layar, pesanan dan lead berdampingan, perlu dikirim satu baris penuh. */

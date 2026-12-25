@@ -40,21 +40,21 @@ const THEME_KEY = "samaqu:panel-theme";
 /** Status lipat sidebar (dipakai lagi saat halaman dibuka ulang / pindah halaman). */
 const SIDEBAR_KEY = "samaqu:panel-sidebar";
 const THEMES: { id: PanelTheme; label: string; hint: string }[] = [
-  { id: "berry", label: "Berry", hint: "Tema default SAMAQU" },
+  { id: "berry", label: "Berry", hint: "Mulberry, raspberry, hijau daun" },
   { id: "sunflower", label: "Bunga Matahari", hint: "Hijau daun + kuning kelopak" },
   { id: "tropical", label: "Tropical Beach", hint: "Laguna, koral, krem pantai" },
   { id: "aegean", label: "Aegean", hint: "Biru, linen, merah" },
 ];
-/** Kelas CSS module per tema. Berry = tema dasar (tanpa kelas tambahan). */
+/** Kelas CSS module per tema. */
 const THEME_APP_CLASS: Record<PanelTheme, string> = {
-  berry: "",
+  berry: styles.berry,
   sunflower: styles.sunflower,
   tropical: styles.tropical,
   aegean: styles.aegean,
 };
 /** Swatch kecil di tombol & menu pemilih tema. */
 const THEME_SWATCH_CLASS: Record<PanelTheme, string> = {
-  berry: "",
+  berry: styles.themeSwatchBerry,
   sunflower: styles.themeSwatchSun,
   tropical: styles.themeSwatchTropical,
   aegean: styles.themeSwatchAegean,

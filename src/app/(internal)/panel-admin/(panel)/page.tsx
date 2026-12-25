@@ -18,9 +18,6 @@ import BotSwitchCard from "./bot-switch";
 import { useWibGreeting, useWibToday, wibDateOffset, dailyIndexForDate } from "../wib-date";
 import styles from "../panel.module.css";
 
-const HERO_ART =
-  "https://res.cloudinary.com/j4ka1ty6/image/upload/w_440,h_200,c_fill,f_auto,q_auto/v1792159516/1640fd4d-496e-470d-b933-af298a247885.png";
-
 /**
  * Kutipan harian di banner sambutan. Dipilih secara deterministik dari tanggal WIB
  * (`dailyIndexForDate`), jadi tidak acak dan tidak bergantung jumlah kunjungan: semua admin
@@ -371,7 +368,6 @@ export default function PanelAdminHome() {
             {quote} <Heart />
           </p>
         </div>
-        <img className={styles.heroArt} src={HERO_ART} alt="" />
         <div className={styles.quote}>Terima kasih sudah menjadi bagian dari SAMAQU.</div>
       </section>
 
