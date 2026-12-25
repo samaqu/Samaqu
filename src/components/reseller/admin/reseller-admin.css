@@ -205,9 +205,6 @@ textarea.rsa-isian { padding: 11px 14px; line-height: 1.5; }
   .rsa-angka { grid-template-columns: repeat(5, auto); }
   .rsa-angka > :last-child { grid-column: auto; }
 }
-@media (min-width: 720px) and (max-width: 1299px) {
-  .rsa-tab { flex-wrap: wrap; }
-}
 
 /* Buat Pesanan memakai form portal (`.rs-root`): di sini warnanya ikut tema panel, portalnya sendiri tidak berubah. */
 .rsa .rs-root { --rs-ink: var(--ri); --rs-tx: var(--ri); --rs-mut: var(--rm); --rs-bd: var(--rl); --rs-soft: var(--rs2); --rs-black: var(--ra); }
@@ -227,9 +224,7 @@ textarea.rsa-isian { padding: 11px 14px; line-height: 1.5; }
   .rsa-saldo strong { font-size: 36px; }
 }
 @media (min-width: 1100px) and (max-width: 1299px) { .rsa-banner .tp-pandang { height: 112px; } }
-@media (min-width: 1300px) and (max-width: 1449px) {
-  .rsa-tab button { gap: 6px; padding: 0 8px; font-size: 13.5px; }
-}
+
 .rsa :is(.text-slate-400, .text-slate-500), .rsa .rsa-riwayat :is(td small, .resi-empty) { color: var(--rm); }
 .rsa .rsa-riwayat .bd.s-selesai { color: #17714a; }
 .rsa .rsa-riwayat .bd.s-packing { color: #a3123f; }
@@ -237,3 +232,8 @@ textarea.rsa-isian { padding: 11px 14px; line-height: 1.5; }
 /* Judul "Bank" sudah ada di form; judul bawaan BankSelect hanya untuk pembaca layar. */
 .rsa-bank label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .rsa-bank select { min-height: 44px; border: 1.5px solid var(--rl); border-radius: 13px; background: var(--kartu); color: var(--ri); font-size: 14px; }
+@media (min-width: 720px) and (max-width: 1199px) {
+  .rsa-tab button { gap: 6px; padding: 0 5px; font-size: 13.5px; }
+}
+/* Laptop kecil dengan menu samping terbuka: tab tanpa ikon supaya tetap sebaris. */
+@media (min-width: 769px) and (max-width: 1099px) { .rsa-tab button svg { display: none; } }

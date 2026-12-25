@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Repeat, BookOpen, ChevronRight, ClipboardList, History, Settings, ShoppingBag, Store, Tag, Users, type LucideIcon } from "lucide-react";
+import { Repeat, ChevronRight, ClipboardList, Settings, ShoppingBag, Store, Tag, Users, type LucideIcon } from "lucide-react";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import { opsResellerApi, type QueuePayload, type ResellerAdminRow, type ResellerStats } from "./api";
 import { rupiah } from "@/lib/reseller/format";
@@ -23,15 +23,28 @@ import "./reseller-admin.css";
 
 type TabKey = "perlu-dicek" | "harga" | "data" | "buat" | "riwayat" | "mutasi" | "materi" | "pengaturan";
 
-const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
-  { key: "perlu-dicek", label: "Perlu Dicek", icon: ClipboardList },
-  { key: "harga", label: "Produk & Harga", icon: Tag },
-  { key: "data", label: "Data Reseller", icon: Users },
-  { key: "buat", label: "Buat Pesanan", icon: ShoppingBag },
-  { key: "riwayat", label: "Riwayat Pesanan", icon: History },
-  { key: "mutasi", label: "Mutasi Saldo", icon: Repeat },
-  { key: "materi", label: "Materi", icon: BookOpen },
-  { key: "pengaturan", label: "Pengaturan", icon: Settings },
+/** Tab utama. Yang sejenis digabung; `isi` lebih dari satu dipilih lewat tombol kecil di bawah tab. */
+const TABS: { label: string; icon: LucideIcon; isi: { key: TabKey; label: string }[] }[] = [
+  { label: "Perlu Dicek", icon: ClipboardList, isi: [{ key: "perlu-dicek", label: "Perlu Dicek" }] },
+  {
+    label: "Pesanan",
+    icon: ShoppingBag,
+    isi: [
+      { key: "riwayat", label: "Riwayat pesanan" },
+      { key: "buat", label: "Buat pesanan" },
+    ],
+  },
+  { label: "Data Reseller", icon: Users, isi: [{ key: "data", label: "Data Reseller" }] },
+  { label: "Mutasi Saldo", icon: Repeat, isi: [{ key: "mutasi", label: "Mutasi Saldo" }] },
+  { label: "Produk & Harga", icon: Tag, isi: [{ key: "harga", label: "Produk & Harga" }] },
+  {
+    label: "Lainnya",
+    icon: Settings,
+    isi: [
+      { key: "materi", label: "Materi" },
+      { key: "pengaturan", label: "Pengaturan" },
+    ],
+  },
 ];
 
 /**
@@ -79,7 +92,7 @@ export default function ResellerAdminPage({ variant = "ops" }: { variant?: "ops"
   useEffect(() => {
     const param = new URLSearchParams(window.location.search);
     const tabParam = param.get("tab");
-    if (TABS.some((item) => item.key === tabParam)) setTab(tabParam as TabKey);
+    if (TABS.some((item) => item.isi.some((bagian) => bagian.key === tabParam))) setTab(tabParam as TabKey);
     // Tautan dari blok Reseller di Detail Pesanan membuka drawer reseller tertentu.
     const resellerParam = param.get("reseller") || "";
     if (resellerParam) setOpenResellerId(resellerParam);
@@ -142,6 +155,7 @@ export default function ResellerAdminPage({ variant = "ops" }: { variant?: "ops"
   }, [loadStats, loadQueue, loadResellers]);
 
   const antre = stats?.perlu_dicek ?? 0;
+  const tabAktif = TABS.find((item) => item.isi.some((bagian) => bagian.key === tab)) ?? TABS[0];
   const ringkas: { label: string; value: number | undefined; tab: TabKey; icon: LucideIcon; ingat?: boolean }[] = [
     { label: "Perlu dicek", value: stats?.perlu_dicek, tab: "perlu-dicek", icon: ClipboardList, ingat: antre > 0 },
     { label: "Pesanan bulan ini", value: stats?.pesanan_bulan_ini, tab: "riwayat", icon: ShoppingBag },
@@ -187,21 +201,31 @@ export default function ResellerAdminPage({ variant = "ops" }: { variant?: "ops"
           const Icon = item.icon;
           return (
             <button
-              key={item.key}
+              key={item.label}
               type="button"
-              aria-current={tab === item.key ? "page" : undefined}
+              aria-current={item === tabAktif ? "page" : undefined}
               onClick={(e) => {
-                setTab(item.key);
+                if (item !== tabAktif) setTab(item.isi[0].key);
                 e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
               }}
             >
               <Icon size={17} aria-hidden="true" />
               {item.label}
-              {item.key === "perlu-dicek" && antre > 0 ? <em>{antre}</em> : null}
+              {item.isi[0].key === "perlu-dicek" && antre > 0 ? <em>{antre}</em> : null}
             </button>
           );
         })}
       </nav>
+
+      {tabAktif.isi.length > 1 ? (
+        <div className="rsa-saring" role="group" aria-label={`Bagian ${tabAktif.label}`}>
+          {tabAktif.isi.map((bagian) => (
+            <button key={bagian.key} type="button" aria-pressed={tab === bagian.key} onClick={() => setTab(bagian.key)}>
+              {bagian.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {error ? <p className="rsa-pesan salah" role="alert">{error}</p> : null}
 
