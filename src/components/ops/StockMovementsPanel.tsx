@@ -31,6 +31,9 @@ const SOURCE_LABEL: Record<string, string> = {
   tukar_size: "Tukar size",
   batal: "Pembatalan",
   manual: "Manual",
+  edit_produk: "Edit produk",
+  series_manual: "Stok khusus",
+  series_stock: "Stok khusus (dari penjualan)",
   koreksi_produksi: "Koreksi Produksi",
   // Pergerakan komponen (box kabak) yang ikut terpotong/kembali saat produk terjual.
   // `ref_type = 'component'`; disebut jelas supaya tidak disangka penjualan box.
@@ -86,7 +89,7 @@ export default function StockMovementsPanel({ direction }: { direction: "in" | "
         <div>
           <p className="text-sm font-bold text-gray-900 dark:text-white">Riwayat pergerakan stok</p>
           <p className="text-[11px] text-gray-500 dark:text-slate-400">
-            Termasuk penyesuaian Stok Opname (tercatat sebagai “Opname SO-xxx”).
+            Termasuk Stok Opname (“Opname SO-xxx”) dan stok yang diubah lewat Edit Produk.
           </p>
         </div>
         <select
