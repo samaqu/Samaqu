@@ -32,8 +32,7 @@ function itemDetail(item: RiwayatItem): string {
   return `${variant ? `${variant} ` : ""}× ${item.quantity}`;
 }
 
-const FIELD =
-  "px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+const FIELD = "rsa-isian";
 
 const STATUS_OPTIONS = [
   ...ORDER_STAGE_TABS.filter((tab) => tab.key !== "semua"),
@@ -54,29 +53,6 @@ function StagePill({ order }: { order: RiwayatOrder }) {
     >
       {order.stage_label}
     </span>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  sub,
-  warn,
-  accent,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  /** Catatan kecil berwarna kuning (mis. saldo ditahan). */
-  warn?: boolean;
-  accent?: boolean;
-}) {
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 min-w-0">
-      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1 truncate">{label}</p>
-      <p className={`text-[18px] font-extrabold truncate ${accent ? "text-emerald-600" : "text-slate-900"}`}>{value}</p>
-      {sub ? <p className={`text-[11px] mt-0.5 ${warn ? "text-amber-600" : "text-slate-400"}`}>{sub}</p> : null}
-    </div>
   );
 }
 
@@ -193,7 +169,7 @@ export default function RiwayatTab({
   };
 
   const selected = resellerId ? resellers.find((row) => row.id === resellerId) : undefined;
-  const cards: { label: string; value: string; sub?: string }[] = summary
+  const cards: { label: string; value: string; sub?: string; accent?: boolean }[] = summary
     ? [
         { label: "Jumlah pesanan", value: String(summary.pesanan) },
         { label: "Jumlah item", value: String(summary.item), sub: `${summary.pcs} pcs` },
@@ -220,9 +196,9 @@ export default function RiwayatTab({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="rsa-isi">
       {/* Filter */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="rsa-alat">
         <select className={FIELD} value={resellerId} onChange={(e) => setResellerId(e.target.value)} aria-label="Filter reseller">
           <option value="">Semua reseller</option>
           {resellers.map((row) => (
@@ -256,11 +232,11 @@ export default function RiwayatTab({
         </select>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      <div className="rsa-alat">
+        <div className="rsa-cari">
+          <Search size={18} aria-hidden="true" />
           <input
-            className={`${FIELD} w-full pl-9 text-slate-900`}
+            className={FIELD}
             placeholder="Cari nomor pesanan, resi, atau nama penerima…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -270,33 +246,33 @@ export default function RiwayatTab({
           type="button"
           onClick={exportCsv}
           disabled={exporting || loading || total === 0 || rangeInvalid}
-          className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-1.5"
+          className="rsa-tombol utama"
         >
           <Download size={15} /> {exporting ? "Mengekspor…" : "Export CSV"}
         </button>
       </div>
 
       {rangeInvalid ? (
-        <div className="px-4 py-3 rounded-xl bg-amber-50 text-amber-700 text-sm font-semibold">
+        <div className="rsa-pesan ingat">
           Tanggal mulai tidak boleh setelah tanggal akhir.
         </div>
       ) : null}
-      {error ? <div className="px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">{error}</div> : null}
+      {error ? <div className="rsa-pesan salah">{error}</div> : null}
 
       {/* Kartu ringkasan: mengikuti filter, pesanan dibatalkan tidak dihitung */}
       {summary ? (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            {cards.map((card) => (
-              <SummaryCard key={card.label} label={card.label} value={card.value} sub={card.sub} />
+          <dl className="rsa-angka">
+            {[...cards, { label: "Sisa saldo", value: rupiah(saldoTersedia), sub: saldoSub, accent: true }].map((card) => (
+              <div key={card.label} className={card.accent ? "tegas" : undefined}>
+                <dt>{card.label}</dt>
+                <dd>{card.value}</dd>
+                {card.sub ? <small>{card.sub}</small> : null}
+              </div>
             ))}
-            {/* Di HP kartu kelima melebar penuh supaya tidak sendirian di setengah baris */}
-            <div className="col-span-2 lg:col-span-1 min-w-0">
-              <SummaryCard label="Sisa saldo" value={rupiah(saldoTersedia)} sub={saldoSub} accent />
-            </div>
-          </div>
+          </dl>
           {summary.dibatalkan > 0 ? (
-            <p className="text-[11.5px] text-slate-400 -mt-2">
+            <p className="rsa-catatan">
               {summary.dibatalkan} pesanan dibatalkan tampil di daftar tetapi tidak dihitung di kartu.
             </p>
           ) : null}
@@ -305,11 +281,11 @@ export default function RiwayatTab({
 
       {/* Daftar: tabel bergaya Transaksi. Pembungkus tema membatasi CSS Transaksi hanya ke area ini. */}
       <div className={variant === "panel" ? "ops-root panel-tx !bg-transparent !min-h-0" : "ops-tx"}>
-      <div className="card tw">
+      <div className="card tw rsa-riwayat">
         {loading ? (
-          <div className="p-10 text-center text-slate-400 text-sm">Memuat riwayat pesanan…</div>
+          <div className="rsa-kosong polos">Memuat riwayat pesanan…</div>
         ) : orders.length === 0 ? (
-          <div className="p-10 text-center">
+          <div className="rsa-kosong polos">
             <p className="font-bold text-slate-700">Belum ada pesanan pada filter ini.</p>
             <p className="text-sm text-slate-500 mt-1">Ubah bulan, reseller, atau status untuk melihat pesanan lain.</p>
           </div>
@@ -440,7 +416,7 @@ export default function RiwayatTab({
                                         event.stopPropagation();
                                         setFillFor(order);
                                       }}
-                                      className="block mt-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-white bg-cyan-700 hover:bg-cyan-800"
+                                      className="block mt-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-white rsa-ongkir"
                                     >
                                       Isi Ongkir
                                     </button>
@@ -473,7 +449,7 @@ export default function RiwayatTab({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className={`font-bold text-[13px] ${order.cancelled ? "" : "text-slate-900"}`}>{order.order_number}</div>
-                      <div className="text-[11px] text-slate-400">{tglJamID(order.created_at)}</div>
+                      <div className="text-[13px] text-slate-500">{tglJamID(order.created_at)}</div>
                     </div>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
                       <StagePill order={order} />
@@ -484,7 +460,7 @@ export default function RiwayatTab({
                             event.stopPropagation();
                             setFillFor(order);
                           }}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-white bg-cyan-700 hover:bg-cyan-800"
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-white rsa-ongkir"
                         >
                           Isi Ongkir
                         </button>
@@ -502,7 +478,7 @@ export default function RiwayatTab({
                     {order.items.slice(0, 1).map((item, index) => (
                       <li key={index} className="rounded-lg bg-slate-50 px-3 py-2 text-[12px]">
                         <div className={`font-semibold ${order.cancelled ? "" : "text-slate-900"}`}>{item.product_name || "—"}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[13px] text-slate-500">
                           {[item.series, item.kain ? `Kain ${item.kain}` : "", item.color, item.size ? `Size ${item.size}` : ""]
                             .filter(Boolean)
                             .join(" · ")}
@@ -532,7 +508,7 @@ export default function RiwayatTab({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-slate-100">
-              <p className="text-[11.5px] text-slate-400">
+              <p className="text-[13px] text-slate-500">
                 Menampilkan {orders.length} dari {total} pesanan
               </p>
               {hasMore ? (
@@ -540,7 +516,7 @@ export default function RiwayatTab({
                   type="button"
                   onClick={() => load(page + 1)}
                   disabled={loadingMore}
-                  className="px-4 py-2 rounded-xl text-[13px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+                  className="rsa-tombol"
                 >
                   {loadingMore ? "Memuat…" : "Muat lagi"}
                 </button>

@@ -63,33 +63,28 @@ export default function ProductGroupRow({
 
   return (
     <>
-      <tr className="bg-slate-50 border-y border-slate-200">
-        <td className="px-2 py-1.5 align-middle" colSpan={7}>
+      <tr className="grup">
+        <td colSpan={7}>
           <div className="flex items-center gap-2.5">
             <input
               type="checkbox"
               checked={allSelected}
               onChange={(e) => onSelectGroup(e.target.checked)}
               aria-label={`Pilih semua series ${group.name}`}
-              style={{ accentColor: "#2563eb", width: 15, height: 15 }}
+              style={{ accentColor: "var(--ra)", width: 18, height: 18 }}
             />
             <div className="min-w-0">
-              <p className="font-extrabold text-slate-900 text-[12.5px] leading-tight">
+              <p className="rsa-grup">
                 {group.name}
-                <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  {group.category}
-                </span>
-                <span className="ml-2 text-[10px] font-semibold text-slate-400">
-                  {group.rows.length} series
-                </span>
+                <small>{group.category} · {group.rows.length} series</small>
               </p>
             </div>
             <button
               type="button"
               onClick={() => onSelectGroup(true)}
-              className="ml-auto px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 whitespace-nowrap"
+              className="rsa-tombol kecil ml-auto"
             >
-              Atur semua series produk ini
+              Pilih semua series
             </button>
           </div>
         </td>

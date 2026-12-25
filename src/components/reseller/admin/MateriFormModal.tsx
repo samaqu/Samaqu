@@ -18,9 +18,8 @@ import {
   type MateriTipe,
 } from "@/lib/reseller/materi";
 
-const FIELD =
-  "w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900";
-const LABEL = "text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5";
+const FIELD = "rsa-isian penuh";
+const LABEL = "rsa-label";
 
 type Form = {
   category: string;
@@ -127,7 +126,7 @@ export default function MateriFormModal({
                 key={item.key}
                 onClick={() => set("type", item.key)}
                 className={`px-3 py-2.5 rounded-xl text-[13px] font-bold border-2 transition-colors ${
-                  form.type === item.key ? "bg-[#18181b] text-white border-[#18181b]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  form.type === item.key ? "rsa-terpilih" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                 }`}
               >
                 {item.label}
@@ -158,7 +157,7 @@ export default function MateriFormModal({
             />
           </div>
         </div>
-        <p className="text-[11px] text-slate-500 -mt-1">Urutan kecil tampil lebih dulu di kategorinya (0 = paling awal).</p>
+        <p className="text-[13px] text-slate-500 -mt-1">Urutan kecil tampil lebih dulu di kategorinya (0 = paling awal).</p>
 
         <div>
           <label className={LABEL} htmlFor="mt-judul">Judul <span className="text-red-500">*</span></label>
@@ -170,11 +169,11 @@ export default function MateriFormModal({
         </div>
 
         {form.type === "video" ? (
-          <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3">
+          <div className="rsa-kotak">
             <label className={LABEL} htmlFor="mt-video">Tautan video YouTube <span className="text-red-500">*</span></label>
             <input
               id="mt-video"
-              className="w-full px-3 py-2.5 bg-white border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+              className="rsa-isian penuh"
               placeholder="https://youtu.be/xxxxxxxxxxx"
               value={form.video_url}
               onChange={(e) => set("video_url", e.target.value)}
@@ -189,13 +188,13 @@ export default function MateriFormModal({
                 <p className="text-[12px] text-red-600 font-semibold mt-2">Bukan tautan YouTube yang dikenali.</p>
               )
             ) : (
-              <p className="text-[11px] text-slate-500 mt-1.5">Boleh tautan watch, youtu.be, atau shorts.</p>
+              <p className="text-[13px] text-slate-500 mt-1.5">Boleh tautan watch, youtu.be, atau shorts.</p>
             )}
           </div>
         ) : null}
 
         {form.type === "galeri" ? (
-          <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3 space-y-2.5">
+          <div className="rsa-kotak space-y-2.5">
             <span className={LABEL}>Foto ({form.images.length}/{MATERI_LIMITS.images}) <span className="text-red-500">*</span></span>
             {form.images.length > 0 ? (
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
@@ -220,21 +219,21 @@ export default function MateriFormModal({
                 type="button"
                 disabled={uploading || form.images.length >= MATERI_LIMITS.images}
                 onClick={() => fileRef.current?.click()}
-                className="px-3 py-2 rounded-lg text-[12px] font-bold bg-white border-2 border-slate-200 hover:bg-slate-100 inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="rsa-tombol"
               >
                 {uploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
                 {uploading ? "Mengunggah…" : "Upload foto"}
               </button>
               <div className="flex flex-1 min-w-[200px] gap-2">
                 <input
-                  className="flex-1 min-w-0 px-3 py-2 bg-white border-2 border-slate-200 rounded-lg text-[12px] font-semibold text-slate-900"
+                  className="rsa-isian flex-1 min-w-0"
                   placeholder="atau tempel alamat foto (https://…)"
                   value={urlBaru}
                   onChange={(e) => setUrlBaru(e.target.value)}
                 />
                 <button
                   type="button"
-                  className="px-3 py-2 rounded-lg text-[12px] font-bold bg-slate-100 hover:bg-slate-200 disabled:opacity-50"
+                  className="rsa-tombol"
                   disabled={!urlBaru.trim().startsWith("https://") || form.images.length >= MATERI_LIMITS.images}
                   onClick={() => {
                     set("images", [...form.images, urlBaru.trim()]);
@@ -260,7 +259,7 @@ export default function MateriFormModal({
             value={form.body}
             onChange={(e) => set("body", e.target.value)}
           />
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[13px] text-slate-500 mt-1">
             {form.type === "teks"
               ? "Beberapa pilihan teks boleh dipisah baris berisi --- (tiap pilihan punya tombol Salin sendiri)."
               : "Format: baris \"## Judul\" = subjudul, baris berawalan \"- \" = poin, baris kosong = paragraf baru."}
@@ -289,7 +288,7 @@ export default function MateriFormModal({
                 }`}
               >
                 <b className="block text-[13px] text-slate-900">{label}</b>
-                <small className="text-[11px] text-slate-500">{hint}</small>
+                <small className="text-[13px] text-slate-500">{hint}</small>
               </button>
             ))}
           </div>
@@ -297,10 +296,10 @@ export default function MateriFormModal({
 
         {error ? <p className="text-sm text-red-600 font-semibold">{error}</p> : null}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">
+          <button type="button" onClick={onClose} className="rsa-tombol">
             Batal
           </button>
-          <button type="submit" disabled={busy || uploading} className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50">
+          <button type="submit" disabled={busy || uploading} className="rsa-tombol utama">
             {busy ? "Menyimpan…" : row ? "Simpan perubahan" : "Tambah materi"}
           </button>
         </div>

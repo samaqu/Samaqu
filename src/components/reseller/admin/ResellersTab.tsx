@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { XCircle, CheckCircle, Pencil, Plus, Search, ShoppingBag } from "lucide-react";
 import { AdminApiError, opsResellerApi, type ResellerAdminRow } from "./api";
 import { rupiah } from "@/lib/reseller/format";
 import type { LevelTier } from "@/lib/reseller/level";
@@ -9,16 +9,10 @@ import { ConfirmActionModal } from "./Modal";
 import ResellerFormModal from "./ResellerFormModal";
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  active: { label: "Aktif", cls: "bg-emerald-100 text-emerald-700" },
-  suspended: { label: "Nonaktif", cls: "bg-amber-100 text-amber-700" },
-  rejected: { label: "Ditolak", cls: "bg-red-100 text-red-700" },
-  pending: { label: "Menunggu", cls: "bg-slate-100 text-slate-600" },
-};
-
-const LEVEL_BADGE: Record<string, string> = {
-  silver: "bg-slate-200 text-slate-700",
-  gold: "bg-amber-100 text-amber-800",
-  platinum: "bg-indigo-100 text-indigo-700",
+  active: { label: "Aktif", cls: "aman" },
+  suspended: { label: "Nonaktif", cls: "menipis" },
+  rejected: { label: "Ditolak", cls: "habis" },
+  pending: { label: "Menunggu", cls: "biasa" },
 };
 
 export default function ResellersTab({
@@ -77,19 +71,19 @@ export default function ResellersTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+    <div className="rsa-isi">
+      <div className="rsa-alat">
+        <div className="rsa-cari">
+          <Search size={18} aria-hidden="true" />
           <input
-            className="w-full pl-9 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="rsa-isian"
             placeholder="Cari nama toko, pemilik, WA, kota…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
         <select
-          className="px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700"
+          className="rsa-isian"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
           aria-label="Filter status"
@@ -102,112 +96,102 @@ export default function ResellersTab({
         <button
           type="button"
           onClick={() => setForm({ open: true, initial: null })}
-          className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 inline-flex items-center gap-1.5"
+          className="rsa-tombol utama"
         >
           <Plus size={15} /> Tambah Reseller
         </button>
       </div>
 
-      {error ? <div className="px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">{error}</div> : null}
+      {error ? <div className="rsa-pesan salah">{error}</div> : null}
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div className="pd-tabel rsa-tabel">
         {loading ? (
-          <div className="p-10 text-center text-slate-400 text-sm">Memuat reseller…</div>
+          <div className="rsa-kosong polos">Memuat reseller…</div>
         ) : filtered.length === 0 ? (
-          <div className="p-10 text-center">
-            <p className="font-bold text-slate-700">Belum ada reseller.</p>
-            <p className="text-sm text-slate-500 mt-1">Klik "Tambah Reseller" untuk membuat akun reseller pertama.</p>
+          <div className="rsa-kosong polos">
+            <b>{rows.length === 0 ? "Belum ada reseller" : "Tidak ada reseller yang cocok"}</b>
+            {rows.length === 0 ? "Klik “Tambah Reseller” untuk membuat akun pertama." : "Ubah kata pencarian atau pilihan statusnya."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
+          <div>
+            <table>
               <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200 bg-slate-50">
-                  <th className="px-4 py-2.5">Toko</th>
-                  <th className="px-4 py-2.5">WhatsApp</th>
-                  <th className="px-4 py-2.5">Kota</th>
-                  <th className="px-4 py-2.5 text-right">Saldo</th>
-                  <th className="px-4 py-2.5">Diskon</th>
-                  <th className="px-4 py-2.5">Level</th>
-                  <th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5 text-right">Aksi</th>
+                <tr>
+                  <th>Toko</th>
+                  <th>WhatsApp</th>
+                  <th className="kanan">Saldo</th>
+                  <th>Diskon</th>
+                  <th>Level</th>
+                  <th>Status</th>
+                  <th className="kanan">Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((row) => {
                   const badge = STATUS_BADGE[row.status] || STATUS_BADGE.pending;
+                  const aktif = row.status === "active";
+                  const ikutDefault = row.discount_percent === null || row.discount_percent === undefined || row.discount_percent === "";
                   return (
-                    <tr
-                      key={row.id}
-                      className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer"
-                      onClick={() => onOpenDetail(row)}
-                    >
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900 text-[13px]">{row.store_name}</div>
-                        <div className="text-[11px] text-slate-500">{row.owner_name}</div>
+                    <tr key={row.id} className="bisa-klik" onClick={() => onOpenDetail(row)}>
+                      <td className="judul">
+                        <button
+                          type="button"
+                          className="rsa-toko"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenDetail(row);
+                          }}
+                        >
+                          <b>{row.store_name}</b>
+                          {row.owner_name !== row.store_name ? <small>{row.owner_name}</small> : null}
+                        </button>
                       </td>
-                      <td className="px-4 py-3 text-[12px] text-slate-600">{row.whatsapp || "—"}</td>
-                      <td className="px-4 py-3 text-[12px] text-slate-600">{row.city || "—"}</td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="font-bold text-slate-900 text-[13px]">{rupiah(row.saldo?.saldo_tersedia ?? 0)}</div>
-                        {(row.saldo?.saldo_ditahan ?? 0) > 0 ? (
-                          <div className="text-[11px] text-amber-600">ditahan {rupiah(row.saldo?.saldo_ditahan ?? 0)}</div>
-                        ) : null}
+                      <td data-label="WhatsApp">
+                        <span>{row.whatsapp || "—"}</span>
+                        {row.city ? <small>{row.city}</small> : null}
                       </td>
-                      <td className="px-4 py-3">
-                        {row.discount_percent === null || row.discount_percent === undefined || row.discount_percent === "" ? (
-                          <span className="text-[12px] text-slate-500">
-                            {defaultDiscount}% <span className="text-[10px] uppercase tracking-wider text-slate-400">default</span>
-                          </span>
-                        ) : (
-                          <span className="inline-block px-2.5 py-1 rounded-lg text-[12px] font-extrabold bg-blue-100 text-blue-700">
-                            {Number(row.discount_percent)}%
-                          </span>
-                        )}
+                      <td data-label="Saldo" className="kanan">
+                        <b className="uang">{rupiah(row.saldo?.saldo_tersedia ?? 0)}</b>
+                        {(row.saldo?.saldo_ditahan ?? 0) > 0 ? <small className="ingat">ditahan {rupiah(row.saldo?.saldo_ditahan ?? 0)}</small> : null}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Diskon">
+                        <b>{ikutDefault ? defaultDiscount : Number(row.discount_percent)}%</b>
+                        <small>{ikutDefault ? "diskon umum" : "diskon khusus"}</small>
+                      </td>
+                      <td data-label="Level">
                         {row.level ? (
-                          <div>
-                            <span className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${LEVEL_BADGE[row.level.key]}`}>
-                              {row.level.label}
-                            </span>
-                            <div className="text-[10.5px] text-slate-400 mt-0.5">
-                              {row.level.manual ? "manual · " : ""}
-                              {rupiah(row.level.rata_rata)}/bln
-                            </div>
-                          </div>
+                          <>
+                            <b>{row.level.label}</b>
+                            <small>
+                              {rupiah(row.level.rata_rata)}/bulan
+                              {row.level.manual ? ", diatur manual" : ""}
+                            </small>
+                          </>
                         ) : (
-                          <span className="text-[12px] text-slate-400">—</span>
+                          "—"
                         )}
                       </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold ${badge.cls}`}>{badge.label}</span>
+                      <td data-label="Status">
+                        <span className={`pd-cip ${badge.cls}`}>{badge.label}</span>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                          {onCreateOrder && row.status === "active" ? (
-                            <button
-                              className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100"
-                              onClick={() => onCreateOrder(row)}
-                            >
-                              Buat Pesanan
+                      <td className="aksi">
+                        <div className="rsa-aksi" onClick={(e) => e.stopPropagation()}>
+                          {onCreateOrder && aktif ? (
+                            <button type="button" className="rsa-tombol lembut" title="Buat pesanan" aria-label={`Buat pesanan untuk ${row.store_name}`} onClick={() => onCreateOrder(row)}>
+                              <ShoppingBag size={17} aria-hidden="true" /> <span>Pesan</span>
                             </button>
                           ) : null}
-                          <button
-                            className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-slate-100 hover:bg-slate-200"
-                            onClick={() => setForm({ open: true, initial: row })}
-                          >
-                            Ubah
+                          <button type="button" className="rsa-tombol ikon" title="Ubah data" aria-label={`Ubah ${row.store_name}`} onClick={() => setForm({ open: true, initial: row })}>
+                            <Pencil size={17} aria-hidden="true" />
                           </button>
                           <button
-                            className={`px-2.5 py-1.5 rounded-lg text-[12px] font-bold ${
-                              row.status === "active"
-                                ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                            }`}
+                            type="button"
+                            className={`rsa-tombol ikon ${aktif ? "bahaya" : ""}`}
+                            title={aktif ? "Nonaktifkan" : "Aktifkan"}
+                            aria-label={`${aktif ? "Nonaktifkan" : "Aktifkan"} ${row.store_name}`}
                             onClick={() => setToggle(row)}
                           >
-                            {row.status === "active" ? "Nonaktifkan" : "Aktifkan"}
+                            {aktif ? <XCircle size={17} aria-hidden="true" /> : <CheckCircle size={17} aria-hidden="true" />}
                           </button>
                         </div>
                       </td>

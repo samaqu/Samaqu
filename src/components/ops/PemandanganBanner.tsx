@@ -134,7 +134,39 @@ function Stasiun() {
   );
 }
 
-const ISI = { chat: KotaChat, toko: JalanToko, stasiun: Stasiun };
+/** Reseller: pelabuhan. Kapal membawa kiriman dari gudang Samaqu ke toko-toko reseller. */
+function Pelabuhan() {
+  const peti = ["w-aksen", "w-putih", "w-sedang", "w-aksen", "w-putih"];
+  return (
+    <>
+      <circle className="w-surya" cx="318" cy="86" r="42" />
+      <Awan x={196} y={56} s={0.8} /><Awan x={372} y={8} s={0.75} /><Awan x={626} y={4} s={0.8} />
+      <path className="w-burung" d="M232 32q6-7 11 0q5-7 11 0M266 20q5-6 9 0q4-6 9 0" />
+      <path className="w-tanah" d="M70 240c44-22 104-32 176-32h474v32z" />
+      {/* gudang */}
+      <rect className="w-putih" x="588" y="128" width="132" height="84" /><rect className="w-teduh" x="588" y="128" width="132" height="8" />
+      <path className="w-sedang" d="M578 130l76-40 66 34v6z" />
+      <rect className="w-gelap" x="610" y="112" width="92" height="24" rx="3" /><text className="w-nama" x="656" y="130" textAnchor="middle">SAMAQU</text>
+      <rect className="w-sedang" x="602" y="152" width="46" height="60" /><path className="w-lipat" d="M602 212h46" />
+      <path className="w-teduh" d="M602 164h46v4h-46zM602 178h46v4h-46zM602 192h46v4h-46z" />
+      <rect className="w-aksen" x="664" y="188" width="26" height="24" /><rect className="w-putih" x="674" y="188" width="6" height="24" />
+      <rect className="w-sedang" x="692" y="194" width="20" height="18" />
+      {/* derek */}
+      <path className="w-aksen" d="M494 66h9v146h-9zM556 66h9v146h-9zM398 54h180v12H398zM494 132h70v7h-70z" />
+      <rect className="w-gelap" x="516" y="38" width="30" height="18" rx="3" />
+      <path className="w-garis" d="M446 66v24M478 66v24" /><rect className="w-putih" x="438" y="88" width="48" height="26" /><path className="w-teduh" d="M448 88h4v26h-4zM460 88h4v26h-4zM472 88h4v26h-4z" />
+      {/* kapal */}
+      {peti.map((warna, i) => <rect key={`a${i}`} className={warna} x={218 + i * 34} y="150" width="32" height="22" />)}
+      {[...peti].reverse().slice(0, 4).map((warna, i) => <rect key={`b${i}`} className={warna} x={218 + i * 34} y="126" width="32" height="22" />)}
+      <rect className="w-aksen" x="408" y="106" width="16" height="22" /><rect className="w-putih" x="394" y="124" width="46" height="50" />
+      {[400, 413, 426].map((x) => <rect key={x} className="w-sedang" x={x} y="132" width="8" height="10" rx="1" />)}
+      <path className="w-gelap" d="M196 172h266l-24 44H222z" /><path className="w-aksen" d="M206.9 192h244.2l-4.4 8H211.300z" />
+      <path className="w-garis" d="M150 226h44M214 230h60M296 226h40M360 230h64M452 226h36" />
+    </>
+  );
+}
+
+const ISI = { chat: KotaChat, toko: JalanToko, stasiun: Stasiun, pelabuhan: Pelabuhan };
 
 export default function PemandanganBanner({ jenis }: { jenis: keyof typeof ISI }) {
   const Isi = ISI[jenis];

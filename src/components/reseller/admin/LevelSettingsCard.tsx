@@ -61,7 +61,7 @@ export default function LevelSettingsCard({
   const sample = [1_000_000, 3_000_000, 9_000_000].map((perBulan) => ({ perBulan, level: hitungLevel(perBulan * 3, 3, sampleTiers) }));
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 p-5 max-w-2xl space-y-4">
+    <section className="rsa-kartu space-y-4">
       <div>
         <h2 className="text-[15px] font-extrabold text-slate-900">Tingkatan reseller</h2>
         <p className="text-[12.5px] text-slate-500 mt-0.5">
@@ -77,18 +77,18 @@ export default function LevelSettingsCard({
               Level {index + 1}
             </span>
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Nama</label>
+              <label className="rsa-label">Nama</label>
               <input
-                className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+                className="rsa-isian penuh"
                 value={tier.label}
                 maxLength={MAX_LEVEL_LABEL}
                 onChange={(e) => update(index, { label: e.target.value })}
               />
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Mulai dari (per bulan)</label>
+              <label className="rsa-label">Mulai dari (per bulan)</label>
               {index === 0 ? (
-                <div className="px-3 py-2.5 bg-slate-100 border-2 border-slate-200 rounded-xl text-sm font-bold text-slate-500">Rp0 (tetap)</div>
+                <div className="rsa-isian penuh terkunci">Rp0 (tetap)</div>
               ) : (
                 <RupiahInput value={tier.min} onChange={(value) => update(index, { min: value })} placeholder="0" />
               )}
@@ -115,7 +115,7 @@ export default function LevelSettingsCard({
           type="button"
           disabled={busy || !dirty || !checked.ok}
           onClick={() => checked.ok && run(checked.value, "Tingkatan reseller tersimpan. Level semua reseller dihitung ulang.")}
-          className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+          className="rsa-tombol utama"
         >
           {busy ? "Menyimpan…" : "Simpan tingkatan"}
         </button>
@@ -123,7 +123,7 @@ export default function LevelSettingsCard({
           type="button"
           disabled={busy || isDefault}
           onClick={() => run(null, "Kembali ke batas standar.")}
-          className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-50"
+          className="rsa-tombol"
         >
           Kembali ke standar
         </button>

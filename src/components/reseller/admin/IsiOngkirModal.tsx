@@ -32,9 +32,8 @@ function digitsToNumber(formatted: string): number {
   return digits ? Number(digits) : 0;
 }
 
-const INPUT =
-  "w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
-const LABEL = "text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5";
+const INPUT = "rsa-isian penuh";
+const LABEL = "rsa-label";
 
 export default function IsiOngkirModal({
   orderNumber,
@@ -203,7 +202,7 @@ export default function IsiOngkirModal({
                   Ongkir terlalu besar (maksimal {rupiah(CUSTOM_COURIER_MAX_COST)}). Periksa angkanya.
                 </p>
               ) : (
-                <p className="text-[12px] text-slate-500">
+                <p className="text-[13px] text-slate-500">
                   Nominal diisi manual dan tidak dicocokkan dengan tarif, jadi pastikan sama dengan tagihan ekspedisi. Nomor resi
                   diinput manual di menu Transaksi (tanpa tracking otomatis).
                 </p>
@@ -230,7 +229,7 @@ export default function IsiOngkirModal({
                   >
                     <span>
                       <span className="block text-[13px] font-extrabold text-slate-900">{option.service}</span>
-                      <span className="block text-[11.5px] text-slate-500">{option.etd ? `Estimasi ${option.etd}` : "J&T"}</span>
+                      <span className="block text-[13px] text-slate-500">{option.etd ? `Estimasi ${option.etd}` : "J&T"}</span>
                     </span>
                     <span className="text-[14px] font-extrabold text-slate-900">{rupiah(option.cost)}</span>
                   </button>
@@ -269,7 +268,7 @@ export default function IsiOngkirModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-50"
+              className="rsa-tombol"
             >
               Batal
             </button>
@@ -277,7 +276,7 @@ export default function IsiOngkirModal({
               type="button"
               onClick={submit}
               disabled={!ready || submitting}
-              className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-1.5"
+              className="rsa-tombol utama"
             >
               {submitting ? <Loader2 size={15} /> : null}
               {submitting ? "Menyimpan…" : "Isi ongkir & potong saldo"}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Image as ImageIcon } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Check, CheckCircle, Image as ImageIcon, ReceiptText } from "lucide-react";
 import {
   AdminApiError,
   opsResellerApi,
@@ -30,37 +30,13 @@ function maskWa(value: string | null | undefined): string {
 }
 
 /** Label metode pembayaran yang dipilih reseller (data lama default "bsi"). */
-function methodBadge(method: string | null | undefined) {
-  const isQris = method === "qris";
-  return (
-    <span
-      className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
-        isQris ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"
-      }`}
-    >
-      {isQris ? "QRIS" : "Transfer BSI"}
-    </span>
-  );
-}
+const metode = (value: string | null | undefined) => (value === "qris" ? "QRIS" : "Transfer BSI");
 
-function resellerCell(row: { resellers: { store_name: string; owner_name: string; whatsapp: string | null } | null }) {
-  const name = row.resellers?.store_name || "—";
-  return (
-    <div>
-      <div className="font-bold text-slate-900 text-[13px]">{name}</div>
-      <div className="text-[11px] text-slate-500">
-        {maskWa(row.resellers?.whatsapp)}
-        {row.resellers?.owner_name ? ` · ${row.resellers.owner_name}` : ""}
-      </div>
-    </div>
-  );
-}
-
-const TYPE_STYLE: Record<string, { label: string; cls: string }> = {
-  topup: { label: "Top up", cls: "bg-blue-100 text-blue-700" },
-  kekurangan: { label: "Bayar kekurangan", cls: "bg-amber-100 text-amber-700" },
-  penarikan: { label: "Penarikan", cls: "bg-violet-100 text-violet-700" },
-};
+const JENIS = {
+  topup: { label: "Top up saldo", icon: ArrowDownToLine, setuju: "Uang masuk" },
+  kekurangan: { label: "Bayar kekurangan", icon: ReceiptText, setuju: "Uang masuk" },
+  penarikan: { label: "Tarik saldo", icon: ArrowUpFromLine, setuju: "Sudah ditransfer" },
+} as const;
 
 export default function QueueTab({
   queue,
@@ -109,173 +85,117 @@ export default function QueueTab({
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {CHIPS.map((item) => {
-          const count =
-            !queue || item.key === "semua"
-              ? total
-              : item.key === "topup"
-                ? queue.topups.length
-                : item.key === "kekurangan"
-                  ? queue.order_payments.length
-                  : queue.withdrawals.length;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setChip(item.key)}
-              className={`px-3.5 py-2 rounded-xl text-[13px] font-bold border transition-all ${
-                chip === item.key
-                  ? "bg-[#18181b] text-white border-[#18181b]"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              {item.label}
-              <span className={`ml-1.5 text-[11px] ${chip === item.key ? "text-white/70" : "text-slate-400"}`}>{count}</span>
+  const jumlah = (key: Chip) =>
+    key === "topup"
+      ? queue?.topups.length ?? 0
+      : key === "kekurangan"
+        ? queue?.order_payments.length ?? 0
+        : key === "penarikan"
+          ? queue?.withdrawals.length ?? 0
+          : total;
+
+  const antrean = [
+    ...(queue?.topups ?? []).map((row) => ({
+      jenis: "topup" as const,
+      row,
+      bukti: row.proof_url,
+      rincian: <>{row.code} · {metode(row.payment_method)}</>,
+      tolak: () => setAction({ kind: "topup-reject", row }),
+      terima: () => setAction({ kind: "topup-approve", row }),
+    })),
+    ...(queue?.order_payments ?? []).map((row) => ({
+      jenis: "kekurangan" as const,
+      row,
+      bukti: row.proof_url,
+      rincian: (
+        <>
+          Pesanan{" "}
+          {row.orders?.order_number && onOpenOrder ? (
+            <button type="button" className="rsa-tautan" onClick={() => onOpenOrder(row.orders!.order_number)}>
+              {row.orders.order_number}
             </button>
-          );
-        })}
+          ) : (
+            row.orders?.order_number || "—"
+          )}{" "}
+          · {metode(row.payment_method)}
+        </>
+      ),
+      tolak: () => setAction({ kind: "kekurangan-reject", row }),
+      terima: () => setAction({ kind: "kekurangan-approve", row }),
+    })),
+    ...(queue?.withdrawals ?? []).map((row) => ({
+      jenis: "penarikan" as const,
+      row,
+      bukti: null,
+      rincian: (
+        <>
+          Transfer <b>{rupiah(row.transfer_amount)}</b> ke {bankDisplayName(row.bank_name)} <b>{row.bank_number || "—"}</b> a.n. {row.bank_holder}
+          {" "}(biaya admin {rupiah(row.admin_fee)})
+        </>
+      ),
+      tolak: () => setAction({ kind: "penarikan-reject", row }),
+      terima: () => setAction({ kind: "penarikan-approve", row }),
+    })),
+  ].filter((item) => chip === "semua" || item.jenis === chip);
+
+  return (
+    <div className="rsa-isi">
+      <div className="rsa-saring" role="group" aria-label="Saring jenis antrean">
+        {CHIPS.map((item) => (
+          <button key={item.key} type="button" aria-pressed={chip === item.key} onClick={() => setChip(item.key)}>
+            {item.label} <em>{jumlah(item.key)}</em>
+          </button>
+        ))}
       </div>
 
-      {error ? <div className="px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">{error}</div> : null}
+      {error ? <p className="rsa-pesan salah" role="alert">{error}</p> : null}
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        {loading && !queue ? (
-          <div className="p-10 text-center text-slate-400 text-sm">Memuat antrean…</div>
-        ) : shown === 0 ? (
-          <div className="p-10 text-center">
-            <p className="font-bold text-slate-700">Semua beres. Tidak ada yang perlu dicek.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200 bg-slate-50">
-                  <th className="px-4 py-2.5">Jenis</th>
-                  <th className="px-4 py-2.5">Reseller</th>
-                  <th className="px-4 py-2.5">Detail</th>
-                  <th className="px-4 py-2.5 text-right">Jumlah</th>
-                  <th className="px-4 py-2.5">Masuk</th>
-                  <th className="px-4 py-2.5 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {queue?.topups.map((row) =>
-                  chip === "semua" || chip === "topup" ? (
-                    <tr key={`t-${row.id}`} className="border-b border-slate-100">
-                      <td className="px-4 py-3">
-                        <span className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold ${TYPE_STYLE.topup.cls}`}>
-                          Top up
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">{resellerCell(row)}</td>
-                      <td className="px-4 py-3 text-[12px] text-slate-500">
-                        {row.code}
-                        <div>{methodBadge(row.payment_method)}</div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900">{rupiah(row.amount)}</td>
-                      <td className="px-4 py-3 text-[12px] text-slate-500">{tglJamID(row.created_at)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1.5">
-                          {row.proof_url ? (
-                            <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-slate-100 hover:bg-slate-200 inline-flex items-center gap-1" onClick={() => setProof(row.proof_url)}>
-                              <ImageIcon size={13} /> Bukti
-                            </button>
-                          ) : null}
-                          <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-red-50 text-red-700 hover:bg-red-100" onClick={() => setAction({ kind: "topup-reject", row })}>
-                            Tolak
-                          </button>
-                          <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-blue-600 text-white hover:bg-blue-700" onClick={() => setAction({ kind: "topup-approve", row })}>
-                            Uang masuk
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null
-                )}
-                {queue?.order_payments.map((row) =>
-                  chip === "semua" || chip === "kekurangan" ? (
-                    <tr key={`p-${row.id}`} className="border-b border-slate-100">
-                      <td className="px-4 py-3">
-                        <span className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold ${TYPE_STYLE.kekurangan.cls}`}>
-                          Bayar kekurangan
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">{resellerCell(row)}</td>
-                      <td className="px-4 py-3 text-[12px] text-slate-500">
-                        Pesanan{" "}
-                        {row.orders?.order_number && onOpenOrder ? (
-                          <button
-                            type="button"
-                            className="font-bold text-blue-700 underline underline-offset-2 hover:text-blue-800"
-                            onClick={() => onOpenOrder(row.orders!.order_number)}
-                          >
-                            {row.orders.order_number}
-                          </button>
-                        ) : (
-                          row.orders?.order_number || "—"
-                        )}
-                        <div>{methodBadge(row.payment_method)}</div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900">{rupiah(row.amount)}</td>
-                      <td className="px-4 py-3 text-[12px] text-slate-500">{tglJamID(row.created_at)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1.5">
-                          {row.proof_url ? (
-                            <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-slate-100 hover:bg-slate-200 inline-flex items-center gap-1" onClick={() => setProof(row.proof_url)}>
-                              <ImageIcon size={13} /> Bukti
-                            </button>
-                          ) : null}
-                          <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-red-50 text-red-700 hover:bg-red-100" onClick={() => setAction({ kind: "kekurangan-reject", row })}>
-                            Tolak
-                          </button>
-                          <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-blue-600 text-white hover:bg-blue-700" onClick={() => setAction({ kind: "kekurangan-approve", row })}>
-                            Uang masuk
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null
-                )}
-                {queue?.withdrawals.map((row) =>
-                  chip === "semua" || chip === "penarikan" ? (
-                    <tr key={`w-${row.id}`} className="border-b border-slate-100">
-                      <td className="px-4 py-3">
-                        <span className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold ${TYPE_STYLE.penarikan.cls}`}>
-                          Penarikan
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">{resellerCell(row)}</td>
-                      <td className="px-4 py-3 text-[12px] text-slate-500">
-                        {bankDisplayName(row.bank_name)} <b>{row.bank_number || "—"}</b> a.n. {row.bank_holder}
-                        <br />
-                        Biaya admin {rupiah(row.admin_fee)} · transfer <b>{rupiah(row.transfer_amount)}</b>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="font-bold text-slate-900">{rupiah(row.amount)}</div>
-                        <div className="text-[11px] text-slate-500">ditahan</div>
-                      </td>
-                      <td className="px-4 py-3 text-[12px] text-slate-500">{tglJamID(row.created_at)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1.5">
-                          <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-red-50 text-red-700 hover:bg-red-100" onClick={() => setAction({ kind: "penarikan-reject", row })}>
-                            Tolak
-                          </button>
-                          <button className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold bg-blue-600 text-white hover:bg-blue-700" onClick={() => setAction({ kind: "penarikan-approve", row })}>
-                            Sudah ditransfer
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {loading && !queue ? (
+        <p className="rsa-kosong">Memuat antrean…</p>
+      ) : shown === 0 ? (
+        <div className="rsa-kosong">
+          <CheckCircle size={30} aria-hidden="true" />
+          <b>Semua beres</b>
+          Tidak ada yang perlu dicek.
+        </div>
+      ) : (
+        <ul className="rsa-antre">
+          {antrean.map((item) => {
+            const { icon: Icon, label, setuju } = JENIS[item.jenis];
+            const pemilik = item.row.resellers?.owner_name;
+            const toko = item.row.resellers?.store_name || "—";
+            return (
+              <li key={`${item.jenis}-${item.row.id}`}>
+                <span className={`ikon ${item.jenis}`} aria-hidden="true"><Icon size={21} /></span>
+                <div className="siapa">
+                  <small>{label} · {tglJamID(item.row.created_at)}</small>
+                  <b>{toko}</b>
+                  <p>
+                    {pemilik && pemilik !== toko ? `${pemilik} · ` : ""}
+                    {maskWa(item.row.resellers?.whatsapp)}
+                  </p>
+                  <p>{item.rincian}</p>
+                </div>
+                <div className="uang">
+                  <b>{rupiah(item.row.amount)}</b>
+                  {item.jenis === "penarikan" ? <small>ditahan dari saldo</small> : null}
+                </div>
+                <div className="aksi">
+                  {item.bukti ? (
+                    <button type="button" className="rsa-tombol" onClick={() => setProof(item.bukti)}>
+                      <ImageIcon size={17} aria-hidden="true" /> Bukti
+                    </button>
+                  ) : null}
+                  <button type="button" className="rsa-tombol bahaya" onClick={item.tolak}>Tolak</button>
+                  <button type="button" className="rsa-tombol utama" onClick={item.terima}>
+                    <Check size={17} aria-hidden="true" /> {setuju}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {proof ? (
         <Modal title="Bukti transfer" onClose={() => setProof(null)} width={560}>

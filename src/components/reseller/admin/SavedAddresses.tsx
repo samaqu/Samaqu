@@ -52,7 +52,7 @@ export default function SavedAddresses({
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wider text-slate-600">
+        <div className="flex items-center gap-1.5 text-[14px] font-extrabold">
           <MapPin size={14} aria-hidden="true" /> Alamat tersimpan
           {rows ? <span className="text-slate-400 font-bold normal-case">({rows.length})</span> : null}
         </div>
@@ -60,7 +60,7 @@ export default function SavedAddresses({
           <button
             type="button"
             onClick={() => setSaveOpen(true)}
-            className="px-2.5 py-1 rounded-lg text-[11.5px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100"
+            className="rsa-tombol kecil"
           >
             Simpan alamat ini
           </button>
@@ -71,9 +71,9 @@ export default function SavedAddresses({
         ) : null}
       </div>
 
-      {rows === null ? <p className="text-[12px] text-slate-400">Memuat alamat…</p> : null}
+      {rows === null ? <p className="text-[13px] text-slate-500">Memuat alamat…</p> : null}
       {rows && rows.length === 0 && !error ? (
-        <p className="text-[12px] text-slate-500">
+        <p className="text-[13px] text-slate-500">
           Belum ada alamat tersimpan untuk reseller ini. Isi alamat di bawah, lalu klik “Simpan alamat ini” supaya pesanan berikutnya
           tinggal pilih.
         </p>
@@ -105,7 +105,7 @@ export default function SavedAddresses({
                 <span className="block text-[12px] text-slate-600">
                   {row.recipient_name} · {row.whatsapp}
                 </span>
-                <span className="block text-[11.5px] text-slate-500 line-clamp-2">{addressSummary(row)}</span>
+                <span className="block text-[13px] text-slate-500 line-clamp-2">{addressSummary(row)}</span>
               </button>
             );
           })}

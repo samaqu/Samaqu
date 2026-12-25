@@ -31,9 +31,9 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
   }, []);
 
   if (error && !form) {
-    return <div className="px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">{error}</div>;
+    return <div className="rsa-pesan salah">{error}</div>;
   }
-  if (!form) return <div className="p-10 text-center text-slate-400 text-sm">Memuat pengaturan…</div>;
+  if (!form) return <div className="rsa-kosong polos">Memuat pengaturan…</div>;
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -99,11 +99,11 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
   };
 
   return (
-    <div className="space-y-4">
-    <form onSubmit={save} className="bg-white rounded-2xl border border-slate-200 p-5 max-w-2xl space-y-4">
+    <div className="rsa-isi rsa-setelan">
+    <form onSubmit={save} className="rsa-kartu space-y-4">
       <div className="grid sm:grid-cols-2 gap-3">
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+          <label className="rsa-label">
             Biaya admin penarikan (non-BSI)
           </label>
           <RupiahInput
@@ -111,29 +111,29 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
             onChange={(value) => setForm({ ...form, adminFeeNonBsi: value })}
             placeholder="2.500"
           />
-          <p className="text-[11px] text-slate-500 mt-1">Penarikan ke rekening BSI gratis.</p>
+          <p className="text-[13px] text-slate-500 mt-1">Penarikan ke rekening BSI gratis.</p>
         </div>
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">Nama bank BSI</label>
+          <label className="rsa-label">Nama bank BSI</label>
           <input
-            className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+            className="rsa-isian penuh"
             value={form.bsiBankName}
             onChange={(e) => setForm({ ...form, bsiBankName: e.target.value })}
           />
         </div>
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">Nomor rekening BSI</label>
+          <label className="rsa-label">Nomor rekening BSI</label>
           <input
-            className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+            className="rsa-isian penuh"
             inputMode="numeric"
             value={form.bsiAccountNumber}
             onChange={(e) => setForm({ ...form, bsiAccountNumber: e.target.value })}
           />
         </div>
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">Atas nama</label>
+          <label className="rsa-label">Atas nama</label>
           <input
-            className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+            className="rsa-isian penuh"
             value={form.bsiAccountHolder}
             onChange={(e) => setForm({ ...form, bsiAccountHolder: e.target.value })}
           />
@@ -141,7 +141,7 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
       </div>
 
       <div>
-        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+        <label className="rsa-label">
           Gambar QRIS portal reseller
         </label>
         <input
@@ -161,7 +161,7 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
             <div className="flex flex-col gap-2">
               <button
                 type="button"
-                className="px-3 py-2 rounded-lg text-[12px] font-bold bg-slate-100 hover:bg-slate-200 inline-flex items-center gap-1.5"
+                className="rsa-tombol"
                 disabled={qrisBusy}
                 onClick={() => fileRef.current?.click()}
               >
@@ -169,7 +169,7 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-lg text-[12px] font-bold bg-red-50 text-red-700 hover:bg-red-100 inline-flex items-center gap-1.5"
+                className="rsa-tombol bahaya"
                 disabled={qrisBusy}
                 onClick={() => saveQris(null)}
               >
@@ -180,7 +180,7 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
         ) : (
           <button
             type="button"
-            className="px-3 py-2 rounded-lg text-[12px] font-bold bg-slate-100 hover:bg-slate-200 inline-flex items-center gap-1.5"
+            className="rsa-tombol"
             disabled={qrisBusy}
             onClick={() => fileRef.current?.click()}
           >
@@ -188,13 +188,13 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
             {qrisBusy ? "Mengunggah…" : "Upload gambar QRIS"}
           </button>
         )}
-        <p className="text-[11px] text-slate-500 mt-1">
+        <p className="text-[13px] text-slate-500 mt-1">
           Kalau kosong, tab QRIS disembunyikan di portal reseller (hanya transfer BSI).
         </p>
         {qrisError ? <p className="text-sm text-red-600 font-semibold mt-1">{qrisError}</p> : null}
       </div>
 
-      <p className="text-[12px] text-slate-500">
+      <p className="text-[13px] text-slate-500">
         Rekening & QRIS ini tampil di portal reseller (top up & kekurangan saldo). Saldo reseller baru bertambah
         setelah admin mengonfirmasi lewat tab Perlu Dicek.
       </p>
@@ -203,7 +203,7 @@ export default function SettingsTab({ onChanged }: { onChanged: () => void }) {
       <button
         type="submit"
         disabled={busy}
-        className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+        className="rsa-tombol utama"
       >
         {busy ? "Menyimpan…" : "Simpan pengaturan"}
       </button>

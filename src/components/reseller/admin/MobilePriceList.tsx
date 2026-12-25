@@ -35,34 +35,31 @@ export default function MobilePriceList({
         return (
           <div key={group.key} className="space-y-2">
             {!single ? (
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <div className="flex items-center gap-2 rsa-grup-hp">
                 <input
                   type="checkbox"
                   checked={allSelected}
                   onChange={(e) => onSelectGroup(group.rows.map((row) => row.id), e.target.checked)}
                   aria-label={`Pilih semua series ${group.name}`}
-                  style={{ accentColor: "#2563eb", width: 15, height: 15 }}
+                  style={{ accentColor: "var(--ra)", width: 18, height: 18 }}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="font-extrabold text-slate-900 text-[12.5px] leading-tight">
+                  <p className="rsa-grup">
                     {group.name}
-                    <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                      {group.category}
-                    </span>
+                    <small>{group.category} · {group.rows.length} series</small>
                   </p>
-                  <p className="text-[10.5px] text-slate-500">{group.rows.length} series</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onSelectGroup(group.rows.map((row) => row.id), true)}
-                  className="px-2 py-1 rounded-lg text-[10.5px] font-bold text-slate-600 bg-white border border-slate-200 whitespace-nowrap"
+                  className="rsa-tombol kecil"
                 >
                   Pilih semua
                 </button>
               </div>
             ) : null}
 
-            <div className={single ? "" : "ml-2 border-l-2 border-slate-100 pl-2 space-y-2"}>
+            <div className={single ? "" : "space-y-2"}>
               {group.rows.map((row) => (
                 <SeriesCard
                   key={row.id}

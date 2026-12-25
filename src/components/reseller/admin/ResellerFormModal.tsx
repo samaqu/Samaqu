@@ -113,11 +113,11 @@ export default function ResellerFormModal({
         <div className="grid sm:grid-cols-2 gap-3">
           {FIELDS.map((field) => (
             <div key={field.key} className={field.textarea ? "sm:col-span-2" : ""}>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+              <label className="rsa-label">
                 {field.label} {field.required ? <span className="text-red-500">*</span> : null}
               </label>
               {field.kind === "bank" ? (
-                <div style={{ marginTop: 2 }}>
+                <div className="rsa-bank">
                   <BankSelect
                     label={field.label}
                     required={false}
@@ -127,7 +127,7 @@ export default function ResellerFormModal({
                 </div>
               ) : field.textarea ? (
                 <textarea
-                  className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900"
+                  className="rsa-isian penuh"
                   rows={2}
                   placeholder={field.placeholder}
                   value={form[field.key]}
@@ -135,7 +135,7 @@ export default function ResellerFormModal({
                 />
               ) : (
                 <input
-                  className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-semibold text-slate-900"
+                  className="rsa-isian penuh"
                   placeholder={field.placeholder}
                   inputMode={field.key === "whatsapp" || field.key === "bank_number" ? "tel" : undefined}
                   value={form[field.key]}
@@ -151,13 +151,13 @@ export default function ResellerFormModal({
           onChange={(value) => set("discount_percent", value)}
         />
         {initial ? (
-          <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3">
-            <label htmlFor="reseller-level" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+          <div className="rsa-kotak">
+            <label htmlFor="reseller-level" className="rsa-label">
               Level reseller
             </label>
             <select
               id="reseller-level"
-              className="w-full px-3 py-2.5 bg-white border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+              className="rsa-isian penuh"
               value={form.level_override}
               onChange={(e) => set("level_override", e.target.value)}
             >
@@ -168,23 +168,23 @@ export default function ResellerFormModal({
                 </option>
               ))}
             </select>
-            <p className="text-[12px] text-slate-500 mt-2">
+            <p className="text-[13px] text-slate-500 mt-2">
               Otomatis = naik/turun sesuai rata-rata belanja per bulan. Pilih level untuk menetapkannya manual (mis. reseller VIP);
               levelnya tidak berubah sampai dikembalikan ke Otomatis. Level hanya tampilan, tidak mengubah harga atau diskon.
             </p>
           </div>
         ) : null}
         {!initial ? (
-          <p className="text-[12px] text-slate-500">
+          <p className="text-[13px] text-slate-500">
             Reseller langsung aktif dan menerima notifikasi WhatsApp bahwa akunnya dibuat.
           </p>
         ) : null}
         {error ? <p className="text-sm text-red-600 font-semibold">{error}</p> : null}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">
+          <button type="button" onClick={onClose} className="rsa-tombol">
             Batal
           </button>
-          <button type="submit" disabled={busy} className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rsa-tombol utama">
             {busy ? "Menyimpan…" : initial ? "Simpan perubahan" : "Tambah reseller"}
           </button>
         </div>
@@ -211,14 +211,14 @@ function DiscountField({
   const percent = parsed.ok ? (parsed.value ?? defaultDiscount) : null;
   const sample = 359000;
   return (
-    <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3">
-      <label htmlFor="reseller-discount" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+    <div className="rsa-kotak">
+      <label htmlFor="reseller-discount" className="rsa-label">
         Diskon reseller (%)
       </label>
       <div className="flex items-center gap-2">
         <input
           id="reseller-discount"
-          className="w-28 px-3 py-2.5 bg-white border-2 border-slate-200 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-extrabold text-slate-900"
+          className="rsa-isian w-28"
           inputMode="decimal"
           placeholder={String(defaultDiscount)}
           value={value}
@@ -226,12 +226,12 @@ function DiscountField({
         />
         <span className="text-sm font-bold text-slate-500">%</span>
         {value.trim() ? (
-          <button type="button" onClick={() => onChange("")} className="ml-auto text-[12px] font-bold text-blue-600 hover:underline">
+          <button type="button" onClick={() => onChange("")} className="ml-auto text-[12px] rsa-tautan">
             Pakai default ({defaultDiscount}%)
           </button>
         ) : null}
       </div>
-      <p className="text-[12px] text-slate-500 mt-2">
+      <p className="text-[13px] text-slate-500 mt-2">
         {custom
           ? "Diskon khusus reseller ini."
           : `Kosong = ikut diskon default (${defaultDiscount}%). Isi untuk memberi diskon berbeda, mis. 25, 13, atau 17.5.`}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Repeat, BookOpen, ChevronRight, ClipboardList, History, Settings, ShoppingBag, Store, Tag, Users, type LucideIcon } from "lucide-react";
+import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import { opsResellerApi, type QueuePayload, type ResellerAdminRow, type ResellerStats } from "./api";
 import { rupiah } from "@/lib/reseller/format";
 import { LEVELS, type LevelTier } from "@/lib/reseller/level";
@@ -15,18 +17,21 @@ import SettingsTab from "./SettingsTab";
 import MateriTab from "./MateriTab";
 import RiwayatTab from "./RiwayatTab";
 import BuatPesananTab from "./BuatPesananTab";
+import "@/components/ops/tema-panel.css";
+import "@/components/ops/produk.css";
+import "./reseller-admin.css";
 
 type TabKey = "perlu-dicek" | "harga" | "data" | "buat" | "riwayat" | "mutasi" | "materi" | "pengaturan";
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: "perlu-dicek", label: "Perlu Dicek" },
-  { key: "harga", label: "Produk & Harga" },
-  { key: "data", label: "Data Reseller" },
-  { key: "buat", label: "Buat Pesanan" },
-  { key: "riwayat", label: "Riwayat Pesanan" },
-  { key: "mutasi", label: "Mutasi Saldo" },
-  { key: "materi", label: "Materi" },
-  { key: "pengaturan", label: "Pengaturan" },
+const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
+  { key: "perlu-dicek", label: "Perlu Dicek", icon: ClipboardList },
+  { key: "harga", label: "Produk & Harga", icon: Tag },
+  { key: "data", label: "Data Reseller", icon: Users },
+  { key: "buat", label: "Buat Pesanan", icon: ShoppingBag },
+  { key: "riwayat", label: "Riwayat Pesanan", icon: History },
+  { key: "mutasi", label: "Mutasi Saldo", icon: Repeat },
+  { key: "materi", label: "Materi", icon: BookOpen },
+  { key: "pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
 /**
@@ -136,56 +141,69 @@ export default function ResellerAdminPage({ variant = "ops" }: { variant?: "ops"
     loadResellers();
   }, [loadStats, loadQueue, loadResellers]);
 
-  const cards = [
-    { label: "Reseller aktif", value: stats ? String(stats.aktif) : "…" },
-    { label: "Total saldo reseller (titipan)", value: stats ? rupiah(stats.total_saldo) : "…" },
-    { label: "Pesanan reseller bulan ini", value: stats ? String(stats.pesanan_bulan_ini) : "…" },
-    { label: "Perlu dicek", value: stats ? String(stats.perlu_dicek) : "…", accent: (stats?.perlu_dicek ?? 0) > 0 },
+  const antre = stats?.perlu_dicek ?? 0;
+  const ringkas: { label: string; value: number | undefined; tab: TabKey; icon: LucideIcon; ingat?: boolean }[] = [
+    { label: "Perlu dicek", value: stats?.perlu_dicek, tab: "perlu-dicek", icon: ClipboardList, ingat: antre > 0 },
+    { label: "Pesanan bulan ini", value: stats?.pesanan_bulan_ini, tab: "riwayat", icon: ShoppingBag },
+    { label: "Reseller aktif", value: stats?.aktif, tab: "data", icon: Users },
   ];
 
   return (
-    <div className="max-w-[1280px] mx-auto" data-variant={variant}>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Reseller</h1>
-          <p className="text-[12.5px] text-slate-500">Kelola akun reseller, saldo titipan, dan antrean konfirmasi.</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        {cards.map((card) => (
-          <div key={card.label} className="bg-white rounded-2xl border border-slate-200 px-4 py-3.5">
-            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1">{card.label}</p>
-            <p className={`text-[18px] font-extrabold ${card.accent ? "text-amber-600" : "text-slate-900"}`}>{card.value}</p>
+    <div className="tp rsa" data-variant={variant}>
+      <div className="rsa-atas">
+        <header className="tp-banner rsa-banner">
+          <PemandanganBanner jenis="pelabuhan" />
+          <div className="rsa-judul">
+            <span aria-hidden="true"><Store size={22} /></span>
+            <div>
+              <h1>Reseller</h1>
+              <p>Akun, saldo, dan pesanan reseller</p>
+            </div>
           </div>
-        ))}
+          <div className="rsa-saldo">
+            <span>Saldo titipan semua reseller</span>
+            <strong>{stats ? rupiah(stats.total_saldo) : "…"}</strong>
+          </div>
+        </header>
+        <ul className="rsa-ringkas">
+          {ringkas.map((item) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.tab}>
+                <button type="button" className={item.ingat ? "ingat" : undefined} onClick={() => setTab(item.tab)}>
+                  <span className="ikon" aria-hidden="true"><Icon size={20} /></span>
+                  <span className="nama">{item.label}</span>
+                  <b>{item.value === undefined ? "…" : item.value.toLocaleString("id-ID")}</b>
+                  <ChevronRight className="panah" size={18} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-4">
-        {TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setTab(item.key)}
-            className={`px-3.5 py-2 rounded-xl text-[13px] font-bold border transition-all ${
-              tab === item.key
-                ? "bg-[#18181b] text-white border-[#18181b]"
-                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-            }`}
-          >
-            {item.label}
-            {item.key === "perlu-dicek" && (stats?.perlu_dicek ?? 0) > 0 ? (
-              <span className="ml-1.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-black px-1">
-                {stats?.perlu_dicek}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      <nav className="rsa-tab" aria-label="Bagian menu Reseller">
+        {TABS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              aria-current={tab === item.key ? "page" : undefined}
+              onClick={(e) => {
+                setTab(item.key);
+                e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+              }}
+            >
+              <Icon size={17} aria-hidden="true" />
+              {item.label}
+              {item.key === "perlu-dicek" && antre > 0 ? <em>{antre}</em> : null}
+            </button>
+          );
+        })}
+      </nav>
 
-      {error ? (
-        <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">{error}</div>
-      ) : null}
+      {error ? <p className="rsa-pesan salah" role="alert">{error}</p> : null}
 
       {tab === "perlu-dicek" ? (
         <QueueTab queue={queue} loading={loadingQueue} onChanged={refreshAll} onOpenOrder={openOrder} />

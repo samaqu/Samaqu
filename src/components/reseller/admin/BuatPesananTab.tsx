@@ -345,7 +345,7 @@ export default function BuatPesananTab({
   /* ── Sukses ── */
   if (result) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 max-w-[560px] mx-auto text-center space-y-4">
+      <div className="rsa-kartu max-w-[560px] mx-auto text-center space-y-4">
         <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
           <Check size={24} strokeWidth={3} />
         </div>
@@ -376,10 +376,10 @@ export default function BuatPesananTab({
           </p>
         ) : null}
         <div className="flex flex-wrap justify-center gap-2 pt-1">
-          <button type="button" onClick={onGoRiwayat} className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700">
+          <button type="button" onClick={onGoRiwayat} className="rsa-tombol utama">
             Lihat di Riwayat Pesanan
           </button>
-          <button type="button" onClick={resetForm} className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200">
+          <button type="button" onClick={resetForm} className="rsa-tombol">
             Buat pesanan lagi
           </button>
         </div>
@@ -422,9 +422,9 @@ export default function BuatPesananTab({
                 {stepHead(0, "Reseller & produk", "Pilih reseller (hanya yang Aktif), lalu series, ukuran, dan harga jual.")}
                 <div className="card-b stack" style={{ gap: 12 }}>
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">Reseller</label>
+                    <label className="rsa-label">Reseller</label>
                     <select
-                      className="w-full px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-800"
+                      className="rsa-isian penuh"
                       value={resellerId}
                       onChange={(e) => setResellerId(e.target.value)}
                       aria-label="Pilih reseller"
@@ -737,7 +737,7 @@ export default function BuatPesananTab({
                 type="button"
                 onClick={() => setConfirmOpen(false)}
                 disabled={submitting}
-                className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-50"
+                className="rsa-tombol"
               >
                 {duplicateMessage ? "Periksa dulu" : "Batal"}
               </button>
@@ -745,7 +745,7 @@ export default function BuatPesananTab({
                 type="button"
                 onClick={() => submit(Boolean(duplicateMessage))}
                 disabled={submitting}
-                className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="rsa-tombol utama"
               >
                 {submitting ? <Loader2 size={15} /> : null}
                 {submitting ? "Menyimpan…" : duplicateMessage ? "Tetap buat pesanan" : "Buat pesanan"}

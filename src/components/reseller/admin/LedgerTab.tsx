@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import { AdminApiError, opsResellerApi, type LedgerRow, type ResellerAdminRow } from "./api";
 import { describeLedgerRow, rupiah, tglJamID } from "@/lib/reseller/format";
 import MutationBadge from "./MutationBadge";
@@ -57,10 +58,10 @@ export default function LedgerTab({
   }, [load]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="rsa-isi">
+      <div className="rsa-alat">
         <select
-          className="px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700"
+          className="rsa-isian"
           value={resellerId}
           onChange={(e) => setResellerId(e.target.value)}
           aria-label="Filter reseller"
@@ -73,7 +74,7 @@ export default function LedgerTab({
           ))}
         </select>
         <select
-          className="px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700"
+          className="rsa-isian"
           value={jenis}
           onChange={(e) => setJenis(e.target.value)}
           aria-label="Filter jenis"
@@ -86,7 +87,7 @@ export default function LedgerTab({
         </select>
         <input
           type="month"
-          className="px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700"
+          className="rsa-isian"
           value={bulan}
           onChange={(e) => setBulan(e.target.value)}
           aria-label="Filter bulan"
@@ -94,64 +95,68 @@ export default function LedgerTab({
         <button
           type="button"
           onClick={() => setAdjustOpen(true)}
-          className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700"
+          className="rsa-tombol utama"
         >
-          Koreksi saldo
+          <Pencil size={16} aria-hidden="true" /> Koreksi saldo
         </button>
       </div>
 
-      {error ? <div className="px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">{error}</div> : null}
+      {error ? <div className="rsa-pesan salah">{error}</div> : null}
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div className="pd-tabel rsa-tabel">
         {loading ? (
-          <div className="p-10 text-center text-slate-400 text-sm">Memuat mutasi…</div>
+          <div className="rsa-kosong polos">Memuat mutasi…</div>
         ) : rows.length === 0 ? (
-          <div className="p-10 text-center">
-            <p className="font-bold text-slate-700">Belum ada mutasi pada filter ini.</p>
+          <div className="rsa-kosong polos">
+            <b>Belum ada mutasi</b>
+            Ubah reseller, jenis, atau bulannya.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
+          <div>
+            <table>
               <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200 bg-slate-50">
-                  <th className="px-4 py-2.5">Tanggal</th>
-                  <th className="px-4 py-2.5">Reseller</th>
-                  <th className="px-4 py-2.5">Mutasi</th>
-                  <th className="px-4 py-2.5 text-right">Jumlah</th>
-                  <th className="px-4 py-2.5 text-right">Saldo akhir</th>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Reseller</th>
+                  <th>Mutasi</th>
+                  <th className="kanan">Jumlah</th>
+                  <th className="kanan">Saldo akhir</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => {
                   const view = describeLedgerRow(row, { fullAccount: true, showActor: true });
+                  const pemilik = row.resellers?.owner_name;
                   return (
-                    <tr key={row.id} className="border-b border-slate-100">
-                      <td className="px-4 py-3 text-[12px] text-slate-500">{tglJamID(row.created_at)}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900 text-[13px]">{row.resellers?.store_name || "—"}</div>
-                        <div className="text-[11px] text-slate-500">{row.resellers?.owner_name || ""}</div>
+                    <tr key={row.id}>
+                      <td data-label="Tanggal" className="redup">{tglJamID(row.created_at)}</td>
+                      <td data-label="Reseller">
+                        <b>{row.resellers?.store_name || "—"}</b>
+                        {pemilik && pemilik !== row.resellers?.store_name ? <small>{pemilik}</small> : null}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[12px] font-bold text-slate-800">{view.title}</span>
+                      <td className="lebar">
+                        <span className="rsa-mutasi">
+                          <b>{view.title}</b>
                           <MutationBadge status={view.badge} />
-                        </div>
-                        <div className="text-[11px] text-slate-500">{view.description}</div>
-                        {view.extra ? <div className="text-[11px] text-slate-400">{view.extra}</div> : null}
+                        </span>
+                        <small>{view.description}</small>
+                        {view.extra ? <small>{view.extra}</small> : null}
                       </td>
-                      <td className={`px-4 py-3 text-right font-bold ${row.amount >= 0 ? "text-emerald-600" : "text-slate-900"}`}>
-                        {row.amount >= 0 ? "+" : "−"}
-                        {rupiah(Math.abs(row.amount))}
+                      <td data-label="Jumlah" className="kanan">
+                        <b className={`uang ${row.amount >= 0 ? "naik" : ""}`}>
+                          {row.amount >= 0 ? "+" : "−"}
+                          {rupiah(Math.abs(row.amount))}
+                        </b>
                       </td>
-                      <td className="px-4 py-3 text-right text-[12px] font-semibold text-slate-700">{rupiah(row.balance_after)}</td>
+                      <td data-label="Saldo akhir" className="kanan"><span className="uang">{rupiah(row.balance_after)}</span></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
             {total > rows.length ? (
-              <p className="px-4 py-2.5 text-[11px] text-slate-400 border-t border-slate-100">
-                Menampilkan {rows.length} dari {total} mutasi — persempit filter untuk melihat sisanya.
+              <p className="rsa-kaki">
+                Menampilkan {rows.length} dari {total} mutasi. Persempit filter untuk melihat sisanya.
               </p>
             ) : null}
           </div>
@@ -213,9 +218,9 @@ function KoreksiSaldoModal({
     <Modal title="Koreksi saldo" onClose={onClose} width={460}>
       <div className="space-y-3">
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">Reseller</label>
+          <label className="rsa-label">Reseller</label>
           <select
-            className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+            className="rsa-isian penuh"
             value={resellerId}
             onChange={(e) => setResellerId(e.target.value)}
           >
@@ -229,9 +234,9 @@ function KoreksiSaldoModal({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">Arah</label>
+            <label className="rsa-label">Arah</label>
             <select
-              className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+              className="rsa-isian penuh"
               value={direction}
               onChange={(e) => setDirection(e.target.value as "add" | "sub")}
             >
@@ -240,16 +245,16 @@ function KoreksiSaldoModal({
             </select>
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">Jumlah (Rp)</label>
+            <label className="rsa-label">Jumlah (Rp)</label>
             <RupiahInput value={amount} onChange={setAmount} placeholder="100.000" />
           </div>
         </div>
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+          <label className="rsa-label">
             Catatan <span className="text-red-500">*</span>
           </label>
           <textarea
-            className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+            className="rsa-isian penuh"
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -261,14 +266,14 @@ function KoreksiSaldoModal({
         </p>
         {error ? <p className="text-sm text-red-600 font-semibold">{error}</p> : null}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">
+          <button type="button" onClick={onClose} className="rsa-tombol">
             Batal
           </button>
           <button
             type="button"
             onClick={submit}
             disabled={busy}
-            className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+            className="rsa-tombol utama"
           >
             {busy ? "Menyimpan…" : "Simpan koreksi"}
           </button>

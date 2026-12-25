@@ -45,7 +45,7 @@ function useMinSell(
 function NewBadge({ show }: { show: boolean }) {
   if (!show) return null;
   return (
-    <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-black leading-none">
+    <span className="pd-cip menipis">
       Baru
     </span>
   );
@@ -55,15 +55,13 @@ function DiscountCell({ row, defaultDiscount, muted }: { row: CatalogRow; defaul
   const { hasSpecial, shown } = discountOf(row, defaultDiscount);
   return (
     <span className="whitespace-nowrap">
-      <span className={`font-bold text-[12.5px] ${muted ? "text-slate-400" : hasSpecial ? "text-slate-900" : "text-slate-500"}`}>
+      <span className={`font-bold text-[14px] ${muted ? "text-slate-500" : hasSpecial ? "text-slate-900" : "text-slate-500"}`}>
         {shown}%
       </span>
       <span
-        className={`ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle ${
-          hasSpecial ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"
-        }`}
+        className={`ml-1.5 ${hasSpecial ? "pd-khusus" : "text-[13px] text-slate-500"}`}
       >
-        {hasSpecial ? "khusus" : "default"}
+        {hasSpecial ? "khusus" : "umum"}
       </span>
     </span>
   );
@@ -92,13 +90,13 @@ function MinSellField({
         disabled={saving}
         placeholder={
           !row.reseller_min_sell_price
-            ? `${row.price.toLocaleString("id-ID")} (harga katalog)`
+            ? row.price.toLocaleString("id-ID")
             : "Belum diatur"
         }
         ariaLabel={`Harga minimum jual reseller ${row.series || row.name}`}
       />
       {belowBuy ? (
-        <p className={`text-[10.5px] font-bold text-amber-600 ${compactLabel ? "" : "mt-0.5"}`}>
+        <p className={`text-[12px] font-bold text-amber-700 ${compactLabel ? "" : "mt-0.5"}`}>
           Di bawah harga beli (batas tetap harga beli)
         </p>
       ) : null}
@@ -136,39 +134,39 @@ export default function SeriesRow({
   const title = seriesLabel || titleOf(row, isSingle);
 
   return (
-    <tr className={`border-b border-slate-100 ${selected ? "bg-blue-50/40" : "hover:bg-slate-50/60"}`}>
-      <td className="px-2 py-1.5 align-middle">
+    <tr className={selected ? "pilih" : undefined}>
+      <td>
         <input
           type="checkbox"
           checked={selected}
           onChange={(e) => onSelect(e.target.checked)}
           aria-label={`Pilih series ${title}`}
-          style={{ accentColor: "#2563eb", width: 15, height: 15 }}
+          style={{ accentColor: "var(--ra)", width: 18, height: 18 }}
         />
       </td>
-      <td className={`py-1.5 pr-3 align-middle ${indent ? "pl-7" : "pl-3"}`}>
+      <td className={indent ? "anak" : undefined}>
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className={`font-bold text-[12.5px] leading-tight ${muted ? "text-slate-400" : "text-slate-800"}`}>
+          <span className={`font-bold text-[14px] leading-tight ${muted ? "text-slate-500" : "text-slate-800"}`}>
             {title}
           </span>
           <NewBadge show={isNew} />
         </div>
       </td>
-      <td className={`px-2 py-1.5 align-middle text-right text-[12px] font-semibold whitespace-nowrap ${muted ? "text-slate-400" : "text-slate-700"}`}>
+      <td className={`kanan uang ${muted ? "text-slate-500" : "text-slate-700"}`}>
         {rupiah(row.price)}
       </td>
-      <td className="px-2 py-1.5 align-middle">
+      <td>
         <DiscountCell row={row} defaultDiscount={defaultDiscount} muted={muted} />
       </td>
-      <td className={`px-2 py-1.5 align-middle text-right text-[12.5px] font-bold whitespace-nowrap ${muted ? "text-slate-400" : "text-slate-900"}`}>
+      <td className={`kanan uang font-bold ${muted ? "text-slate-500" : "text-slate-900"}`}>
         {rupiah(row.buy_price)}
       </td>
-      <td className="px-2 py-1.5 align-middle">
-        <div className="w-[184px]">
+      <td>
+        <div>
           <MinSellField row={row} saving={saving} onCommit={onMinSellCommit} />
         </div>
       </td>
-      <td className="px-2 py-1.5 align-middle text-center">
+      <td className="tengah">
         <DijualToggle row={row} saving={saving} onToggle={onToggle} label={title} />
       </td>
     </tr>
@@ -203,18 +201,18 @@ export function SeriesCard({
   const title = seriesLabel || titleOf(row, isSingle);
 
   return (
-    <div className={`rounded-xl border px-3 py-2.5 ${selected ? "border-blue-200 bg-blue-50/40" : "border-slate-200 bg-white"}`}>
+    <div className={`rsa-seri ${selected ? "pilih" : ""}`}>
       <div className="flex items-start gap-2">
         <input
           type="checkbox"
           checked={selected}
           onChange={(e) => onSelect(e.target.checked)}
           aria-label={`Pilih series ${title}`}
-          style={{ accentColor: "#2563eb", width: 15, height: 15, marginTop: 2 }}
+          style={{ accentColor: "var(--ra)", width: 18, height: 18, marginTop: 2 }}
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`font-bold text-[13px] leading-tight ${muted ? "text-slate-400" : "text-slate-800"}`}>
+            <span className={`font-bold text-[14.5px] leading-tight ${muted ? "text-slate-500" : "text-slate-800"}`}>
               {title}
             </span>
             <NewBadge show={isNew} />
@@ -223,21 +221,21 @@ export function SeriesCard({
         <DijualToggle row={row} saving={saving} onToggle={onToggle} label={title} />
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11.5px]">
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2.5 text-[14px]">
         <div>
-          <span className="block text-[9.5px] uppercase tracking-wider font-bold text-slate-400">Harga katalog</span>
-          <span className={`font-bold ${muted ? "text-slate-400" : "text-slate-700"}`}>{rupiah(row.price)}</span>
+          <span className="rsa-label">Harga katalog</span>
+          <span className={`font-bold ${muted ? "text-slate-500" : "text-slate-700"}`}>{rupiah(row.price)}</span>
         </div>
         <div>
-          <span className="block text-[9.5px] uppercase tracking-wider font-bold text-slate-400">Diskon</span>
+          <span className="rsa-label">Diskon</span>
           <DiscountCell row={row} defaultDiscount={defaultDiscount} muted={muted} />
         </div>
         <div>
-          <span className="block text-[9.5px] uppercase tracking-wider font-bold text-slate-400">Harga beli</span>
-          <span className={`font-bold ${muted ? "text-slate-400" : "text-slate-900"}`}>{rupiah(row.buy_price)}</span>
+          <span className="rsa-label">Harga beli</span>
+          <span className={`font-bold ${muted ? "text-slate-500" : "text-slate-900"}`}>{rupiah(row.buy_price)}</span>
         </div>
         <div>
-          <span className="block text-[9.5px] uppercase tracking-wider font-bold text-slate-400">Harga minimum jual</span>
+          <span className="rsa-label">Harga minimum jual</span>
           <MinSellField row={row} saving={saving} onCommit={onMinSellCommit} compactLabel />
         </div>
       </div>
@@ -265,7 +263,7 @@ function DijualToggle({
       disabled={saving}
       onClick={onToggle}
       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-60 ${
-        row.reseller_enabled ? "bg-blue-600" : "bg-slate-300"
+        row.reseller_enabled ? "rsa-nyala" : "bg-slate-300"
       }`}
     >
       <span

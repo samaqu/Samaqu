@@ -158,19 +158,19 @@ export default function PriceTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+    <div className="rsa-isi">
+      <div className="rsa-alat">
+        <div className="rsa-cari">
+          <Search size={18} aria-hidden="true" />
           <input
-            className="w-full pl-9 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="rsa-isian"
             placeholder="Cari produk, series, atau kain…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
         <select
-          className="px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700"
+          className="rsa-isian"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           aria-label="Filter kategori"
@@ -183,7 +183,7 @@ export default function PriceTab() {
           ))}
         </select>
         <select
-          className="px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700"
+          className="rsa-isian"
           value={status}
           onChange={(e) => setStatus(e.target.value as "all" | "on" | "off")}
           aria-label="Filter status reseller"
@@ -195,7 +195,7 @@ export default function PriceTab() {
       </div>
 
       {error ? (
-        <div className="px-4 py-3 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">
+        <div className="rsa-pesan salah">
           {error}{" "}
           <button type="button" className="underline font-bold" onClick={() => load()}>
             Coba lagi
@@ -206,7 +206,7 @@ export default function PriceTab() {
       <BulkBar selectedIds={[...selected]} busy={bulkBusy} onApply={applyBulk} />
 
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 text-sm">
+        <div className="rsa-kosong">
           Memuat produk…
         </div>
       ) : (

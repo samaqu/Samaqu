@@ -70,11 +70,11 @@ export default function AddressFormModal({
     <Modal title={editing ? "Ubah alamat" : "Simpan alamat"} onClose={() => (busy ? undefined : onClose())} width={520}>
       <div className="space-y-3">
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+          <label className="rsa-label">
             Label <span className="text-red-500">*</span>
           </label>
           <input
-            className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-lg text-sm font-semibold text-slate-900"
+            className="rsa-isian penuh"
             value={label}
             maxLength={40}
             onChange={(e) => setLabel(e.target.value)}
@@ -102,7 +102,7 @@ export default function AddressFormModal({
           ) : null}
         </label>
 
-        <p className="text-[11.5px] text-slate-400">
+        <p className="text-[13px] text-slate-500">
           Alamat tersimpan hanya mengisi form pesanan. Mengubahnya tidak memengaruhi pesanan yang sudah dibuat.
         </p>
         {error ? <p className="text-sm text-red-600 font-semibold">{error}</p> : null}
@@ -112,7 +112,7 @@ export default function AddressFormModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-50"
+            className="rsa-tombol"
           >
             Batal
           </button>
@@ -120,7 +120,7 @@ export default function AddressFormModal({
             type="button"
             onClick={submit}
             disabled={busy}
-            className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-1.5"
+            className="rsa-tombol utama"
           >
             {busy ? <Loader2 size={15} /> : null}
             {busy ? "Menyimpan…" : "Simpan alamat"}

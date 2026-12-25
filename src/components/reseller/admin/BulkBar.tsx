@@ -34,15 +34,15 @@ export default function BulkBar({
 
   return (
     <>
-      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur px-4 py-3 shadow-lg">
-        <span className="text-[12.5px] font-bold text-slate-700 mr-1">{selectedIds.length} series dipilih</span>
+      <div className="rsa-massal">
+        <b>{selectedIds.length} series dipilih</b>
         <button
           type="button"
           disabled={busy}
           onClick={() => setDiscountOpen(true)}
-          className="px-3 py-2 rounded-lg text-[12px] font-bold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50"
+          className="rsa-tombol utama"
         >
-          Set diskon…
+          Atur diskon
         </button>
         <button
           type="button"
@@ -53,9 +53,9 @@ export default function BulkBar({
               `Diskon khusus dilepas untuk ${selectedIds.length} series (ikut default).`
             )
           }
-          className="px-3 py-2 rounded-lg text-[12px] font-bold bg-slate-100 hover:bg-slate-200 disabled:opacity-50"
+          className="rsa-tombol"
         >
-          Pakai default
+          Pakai diskon umum
         </button>
         <button
           type="button"
@@ -66,7 +66,7 @@ export default function BulkBar({
               `${selectedIds.length} series dinyalakan untuk reseller.`
             )
           }
-          className="px-3 py-2 rounded-lg text-[12px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="rsa-tombol"
         >
           Nyalakan untuk reseller
         </button>
@@ -79,17 +79,17 @@ export default function BulkBar({
               `${selectedIds.length} series dimatikan untuk reseller.`
             )
           }
-          className="px-3 py-2 rounded-lg text-[12px] font-bold bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
+          className="rsa-tombol bahaya"
         >
           Matikan untuk reseller
         </button>
-        {busy ? <span className="text-[12px] text-slate-400">Menyimpan…</span> : null}
+        {busy ? <span className="text-[13px] text-slate-500">Menyimpan…</span> : null}
       </div>
 
       {discountOpen ? (
-        <Modal title="Set diskon khusus" onClose={() => setDiscountOpen(false)} width={420}>
+        <Modal title="Atur diskon khusus" onClose={() => setDiscountOpen(false)} width={420}>
           <p className="text-[12.5px] text-slate-600">
-            Diskon khusus berlaku untuk {selectedIds.length} series terpilih dan menimpa diskon default.
+            Diskon khusus berlaku untuk {selectedIds.length} series terpilih dan menggantikan diskon umum.
           </p>
           <div className="flex items-center gap-2 mt-3">
             <div className="flex flex-1 items-center rounded-xl border-2 border-slate-200 bg-white px-3 focus-within:border-slate-400">
@@ -107,12 +107,12 @@ export default function BulkBar({
               type="button"
               onClick={applyDiscount}
               disabled={busy}
-              className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+              className="rsa-tombol utama"
             >
               Terapkan
             </button>
           </div>
-          <p className="text-[11px] text-slate-400 mt-2">0–100%. Kosongkan lewat "Pakai default" bila ingin ikut default.</p>
+          <p className="text-[13px] text-slate-500 mt-2">Isi 0 sampai 100. Mau kembali ke diskon umum? Pakai tombol “Pakai diskon umum”.</p>
         </Modal>
       ) : null}
     </>
