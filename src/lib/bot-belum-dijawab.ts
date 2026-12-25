@@ -1,12 +1,9 @@
 /**
- * Customer yang belum dijawab bot, untuk peringatan WA dari `api/cron/bot-watchdog`. Murni supaya bisa diuji.
- * Dilihat dari akibatnya (pesan masih mengantre), jadi apa pun penyebab macetnya tetap ketahuan.
+ * Customer yang belum dijawab bot, untuk lonceng panel admin (`api/ops/belum-dijawab`). Murni supaya bisa diuji.
+ * Dilihat dari akibatnya (pesan belum terbalas), jadi apa pun penyebab macetnya tetap ketahuan.
  */
 
 export const BELUM_DIJAWAB_MS = 5 * 60 * 1000;
-/** Jeda sebelum customer yang sama dikabarkan lagi. */
-export const ULANG_MS = 30 * 60 * 1000;
-const MAKS_BARIS = 5;
 
 export interface PesanMenunggu {
   sender: string;
@@ -24,38 +21,28 @@ export function diLuarJamAdmin(rows: PesanMenunggu[], jamAdmin: Array<{ from: st
 }
 
 /**
- * @param rows pesan yang masih mengantre
- * @param dikabari nomor -> waktu terakhir dikabarkan (ms)
- * @param diteruskan nomor yang kasusnya sudah dikirim ke admin, tidak perlu dikabarkan dua kali
+ * Satu baris per customer (pesan terlama yang belum terbalas), yang paling lama menunggu di atas.
+ *
+ * @param rows pesan yang masih mengantre atau gagal dibalas
+ * @param dibalas balasan admin dan pesan lebih baru yang sudah dijawab bot; pesan sebelum waktu itu dianggap beres
+ * @param ditangani nomor yang sudah dipegang admin atau kasusnya baru diteruskan
  */
 export function pilihBelumDijawab(
   rows: PesanMenunggu[],
-  dikabari: Record<string, number>,
-  diteruskan: Set<string>,
+  dibalas: Array<{ sender: string; created_at: string }>,
+  ditangani: Set<string>,
   now: number,
 ): PesanMenunggu[] {
+  const terakhirDibalas = new Map<string, number>();
+  for (const { sender, created_at } of dibalas) {
+    terakhirDibalas.set(sender, Math.max(terakhirDibalas.get(sender) ?? 0, Date.parse(created_at)));
+  }
   const terlama = new Map<string, PesanMenunggu>();
   for (const row of rows) {
-    if (diteruskan.has(row.sender) || now - Date.parse(row.created_at) < BELUM_DIJAWAB_MS) continue;
+    const at = Date.parse(row.created_at);
+    if (ditangani.has(row.sender) || now - at < BELUM_DIJAWAB_MS || at < (terakhirDibalas.get(row.sender) ?? 0)) continue;
     const ada = terlama.get(row.sender);
-    if (!ada || row.created_at < ada.created_at) terlama.set(row.sender, row);
+    if (!ada || at < Date.parse(ada.created_at)) terlama.set(row.sender, row);
   }
-  return [...terlama.values()]
-    .filter((row) => now - (dikabari[row.sender] ?? 0) >= ULANG_MS)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
-}
-
-export function pesanBelumDijawab(rows: PesanMenunggu[], now: number): string {
-  const baris = rows.slice(0, MAKS_BARIS).map((row) => {
-    const teks = String(row.message || "").replace(/\s+/g, " ").trim();
-    const kutip = teks && teks !== "[lampiran]" ? `"${teks.length > 100 ? `${teks.slice(0, 100)}...` : teks}"` : "(mengirim lampiran)";
-    return `${row.sender_name || "Tanpa nama"}, ${row.sender.replace(/^62/, "0")}\nMenunggu ${Math.floor((now - Date.parse(row.created_at)) / 60_000)} menit: ${kutip}`;
-  });
-  const sisa = rows.length - baris.length;
-  return [
-    `*Bot belum menjawab ${rows.length} customer*`,
-    ...baris,
-    ...(sisa > 0 ? [`dan ${sisa} customer lain`] : []),
-    "Buka WA Inbox untuk ambil alih.",
-  ].join("\n\n");
+  return [...terlama.values()].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }

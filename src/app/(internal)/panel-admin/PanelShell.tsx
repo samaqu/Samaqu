@@ -25,6 +25,7 @@ import { STATUS_CHANGED_EVENT, STATUS_REQUEST_EVENT, STATUS_STYLE, asWorkStatus,
 import { usePendingReviewCount } from "@/lib/use-pending-reviews";
 import { useResellerQueueCount } from "@/lib/use-reseller-queue";
 import { usePendingDraftCount } from "@/lib/use-pending-drafts";
+import { useBelumDijawab } from "@/lib/use-belum-dijawab";
 
 const AVATAR =
   "https://res.cloudinary.com/j4ka1ty6/image/upload/w_96,h_96,c_fill,f_auto,q_auto/v1792158930/Avatar_Hijab_Merah_Muda_dalam_Lencana.png";
@@ -266,6 +267,13 @@ const PANEL_PAGES: Record<string, string> = {
   TambahBarangMasuk: "/panel-admin/produk/barang-masuk",
 };
 
+/** "8 menit" / "3 jam 5 menit" sejak pesan customer masuk. */
+function lamaMenunggu(iso: string): string {
+  const menit = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
+  const jam = Math.floor(menit / 60);
+  return [jam ? `${jam} jam` : "", menit % 60 || !jam ? `${menit % 60} menit` : ""].filter(Boolean).join(" ");
+}
+
 export default function PanelShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const tanggal = useWibLongDate();
@@ -284,6 +292,9 @@ export default function PanelShell({ children }: { children: ReactNode }) {
   const resellerQueue = useResellerQueueCount(authorized);
   /** Draft transaksi menunggu review -> badge menu "Perlu Review". */
   const pendingDrafts = usePendingDraftCount(authorized);
+  /** Customer yang belum dijawab bot -> lonceng header. */
+  const menunggu = useBelumDijawab(authorized);
+  const [bellOpen, setBellOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -912,10 +923,46 @@ export default function PanelShell({ children }: { children: ReactNode }) {
               </>
             ) : null}
           </div>
-          <div className={styles.bell}>
-            <svg viewBox="0 0 24 24">
-              <path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4" />
-            </svg>
+          <div className={styles.themeWrap}>
+            <button
+              type="button"
+              className={`${styles.bell}${menunggu.items.length ? ` ${styles.bellOn}` : ""}`}
+              onClick={() => {
+                if (!bellOpen) void menunggu.refresh();
+                setBellOpen((open) => !open);
+              }}
+              aria-expanded={bellOpen}
+              aria-label={menunggu.items.length ? `Notifikasi: ${menunggu.items.length} customer belum dijawab` : "Notifikasi"}
+              title="Notifikasi"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4" />
+              </svg>
+            </button>
+            {bellOpen ? (
+              <>
+                <button type="button" className={styles.themeScrim} onClick={() => setBellOpen(false)} aria-label="Tutup notifikasi" />
+                <div className={`${styles.themeMenu} ${styles.bellMenu}`}>
+                  <b className={styles.bellHead}>
+                    {menunggu.items.length ? `${menunggu.items.length} customer belum dijawab bot` : "Notifikasi"}
+                  </b>
+                  {menunggu.gagal ? (
+                    <p className={styles.bellNote}>Daftar terbaru gagal dimuat. Tutup lalu buka lagi lonceng ini.</p>
+                  ) : menunggu.items.length === 0 ? (
+                    <p className={styles.bellNote}>Tidak ada customer yang menunggu.</p>
+                  ) : null}
+                  {menunggu.items.map((w) => (
+                    <a key={w.sender} href={`/panel-admin/inbox-wa?chat=${w.sender}`} className={styles.themeOption}>
+                      <span className={`${styles.themeOptionText} ${styles.bellText}`}>
+                        <b>{w.sender_name || "Tanpa nama"}</b>
+                        <small>{w.sender.replace(/^62/, "0")}, menunggu {lamaMenunggu(w.created_at)}</small>
+                        <span>{!w.message || w.message === "[lampiran]" ? "Mengirim lampiran" : w.message}</span>
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </>
+            ) : null}
           </div>
           <div className={styles.user}>
             {me?.isBot ? (

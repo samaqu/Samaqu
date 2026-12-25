@@ -222,10 +222,12 @@
   place-items: center;
   position: relative;
   flex-shrink: 0;
+  padding: 0;
+  color: inherit;
   cursor: pointer;
 }
 .bell::after {
-  content: "";
+  content: none;
   position: absolute;
   top: 9px;
   right: 10px;
@@ -898,6 +900,12 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
   background: #fff;
   box-shadow: 0 18px 40px -20px rgba(42, 26, 34, 0.4);
 }
+.bellOn::after { content: ""; }
+.bellMenu { width: min(320px, calc(100vw - 24px)); max-height: min(420px, 70vh); overflow-y: auto; }
+/* HP: selebar layar, karena lonceng tidak di ujung kanan. */
+@media (max-width: 600px) { .bellMenu { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; } }
+.bellHead { display: block; padding: 8px 10px 6px; font-size: 13px; color: var(--plum); }
+.bellNote { margin: 0; padding: 0 10px 10px; font-size: 12.5px; color: var(--mut); }
 .themeOption {
   width: 100%;
   display: flex;
@@ -914,6 +922,8 @@ svg.heart { display: inline-block; width: 14px; height: 14px; fill: #e46a92; str
 .themeOption:hover { background: #fdf3f7; }
 .themeOptionOn { background: #fdf3f7; }
 .themeOptionText { min-width: 0; }
+.bellText { flex: 1; }
+.bellText > span { display: block; margin-top: 3px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .themeOptionText b { display: block; font-size: 12.5px; font-weight: 700; }
 .themeOptionText small { display: block; margin-top: 1px; font-size: 11px; color: var(--mut); }
 .themeCheck { width: 15px; height: 15px; margin-left: auto; color: var(--pink-d); flex: none; }
