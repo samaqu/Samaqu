@@ -35,7 +35,7 @@ async function withTotals(admin: ReturnType<typeof getSupabaseAdmin>, products: 
   // Jadi stok yang benar-benar bisa dijual = stok produk basisnya.
   const { data: variants } = await admin
     .from("product_variants")
-    .select("product_id, color, size, stock, base_product_id, track_stock, is_sellable");
+    .select("product_id, color, size, stock, base_product_id, track_stock, is_sellable, series_stock");
 
   /*
    * Stok EFEKTIF dihitung database lewat fungsi yang sama dengan checkout:
@@ -58,10 +58,18 @@ async function withTotals(admin: ReturnType<typeof getSupabaseAdmin>, products: 
 
   const ownStock: Record<string, number> = {};
   const baseLink: Record<string, string> = {};
+  /** Stok khusus series turunan (`series_stock`): dijual di atas stok bersama, hanya oleh series itu. */
+  const khusus: Record<string, number> = {};
+  /** Stok efektif series turunan, dijumlah dari ukuran yang benar-benar dimilikinya (bisa lebih sedikit dari induk). */
+  const efektifTurunan: Record<string, number> = {};
   for (const v of variants || []) {
     if (v.is_sellable === false) continue;
     if (v.base_product_id) {
       baseLink[v.product_id] = v.base_product_id;
+      khusus[v.product_id] = (khusus[v.product_id] || 0) + (Number(v.series_stock) || 0);
+      const key = `${v.product_id}|${String(v.color ?? "").trim().toLowerCase()}|${String(v.size ?? "").trim().toLowerCase()}`;
+      const n = effectiveMap.get(key);
+      if (n !== undefined) efektifTurunan[v.product_id] = (efektifTurunan[v.product_id] || 0) + n;
       continue;
     }
     // Varian berkomponen: stoknya milik komponen, jangan dijumlahkan lagi di sini.
@@ -105,7 +113,8 @@ async function withTotals(admin: ReturnType<typeof getSupabaseAdmin>, products: 
     const baseId = baseLink[p.id] as string | undefined;
     // Stok efektif: series turunan memakai stok basis; produk berkomponen memakai stok
     // komponennya; produk biasa memakai stoknya sendiri.
-    const efektif = baseId ? ownStock[baseId] || 0 : total + fromComponents;
+    // Peta database gagal dimuat → stok induk + stok khusus.
+    const efektif = baseId ? efektifTurunan[p.id] ?? (ownStock[baseId] || 0) + (khusus[p.id] || 0) : total + fromComponents;
     const baseProduk = baseId ? products.find((b) => b.id === baseId) : null;
     return {
       id: p.id,
@@ -131,7 +140,8 @@ async function withTotals(admin: ReturnType<typeof getSupabaseAdmin>, products: 
             mengikuti: baseProduk?.series || baseProduk?.name || baseId,
             base_name: baseProduk?.name || baseId,
             series: baseProduk?.series || null,
-            stock: efektif,
+            stock: efektif - (khusus[p.id] || 0),
+            khusus: khusus[p.id] || 0,
           }
         : null,
       /** Jenis kain (relasi `products.jenis_kain_id`) — dipakai kolom & detail di /ops. */

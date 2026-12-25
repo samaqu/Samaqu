@@ -32,10 +32,10 @@
  * `text-slate-900` (teks gelap), jadi kalau dipetakan seluruh teks ikut jadi pink.
  * Yang `dark:bg-slate-900` tidak ikut kena karena nama kelasnya beda (`.dark\:bg-slate-900`). */
 
-.ops-root.panel-ops .bg-slate-900 { background-color: #c2255c; }
-.ops-root.panel-ops .hover\:bg-slate-800:hover { background-color: #9d174d; }
-.ops-root.panel-ops .bg-slate-900\/60 { background-color: rgba(194, 37, 92, 0.6); }
-.ops-root.panel-ops .hover\:bg-slate-900\/50:hover { background-color: rgba(157, 23, 77, 0.5); }
+.ops-root.panel-ops .bg-slate-900 { background-color: var(--il-1, #c2255c); }
+.ops-root.panel-ops .hover\:bg-slate-800:hover { background-color: color-mix(in srgb, var(--il-1, #c2255c) 84%, #000); }
+.ops-root.panel-ops .bg-slate-900\/60 { background-color: color-mix(in srgb, var(--il-1, #c2255c) 60%, transparent); }
+.ops-root.panel-ops .hover\:bg-slate-900\/50:hover { background-color: color-mix(in srgb, var(--il-1, #c2255c) 50%, transparent); }
 
 /* ── Halaman Produk: kotak header gelap → kartu putih ala dashboard ──
  *
@@ -46,68 +46,68 @@
 .ops-root.panel-ops .from-\[\#18181b\] {
   background-image: none;
   background-color: #ffffff;
-  border: 1px solid #f1e6ea;
+  border: 1px solid var(--card-line, #f1e6ea);
   box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
 }
 /* Ornamen lingkaran blur putih — tidak berguna di latar putih. */
 .ops-root.panel-ops .from-\[\#18181b\] .bg-white\/5 { display: none; }
 /* Judul & subjudul. */
-.ops-root.panel-ops .from-\[\#18181b\] h1 { color: #2a1a22; }
-.ops-root.panel-ops .from-\[\#18181b\] .text-blue-100 { color: #8a7d83; }
+.ops-root.panel-ops .from-\[\#18181b\] h1 { color: var(--plum, #2a1a22); }
+.ops-root.panel-ops .from-\[\#18181b\] .text-blue-100 { color: var(--mut, #8a7d83); }
 
 /* Modal Detail Produk memakai gradient yang sama tapi judulnya h2 dan teksnya
  * `text-white`. Karena header di panel sudah dipaksa putih, teks putih itu tidak
  * terbaca. Samakan semua teks header ke warna gelap panel + badge blush. */
 .ops-root.panel-ops .from-\[\#18181b\] h2,
 .ops-root.panel-ops .from-\[\#18181b\] h3,
-.ops-root.panel-ops .from-\[\#18181b\] .text-white { color: #2a1a22; }
+.ops-root.panel-ops .from-\[\#18181b\] .text-white { color: var(--plum, #2a1a22); }
 .ops-root.panel-ops .from-\[\#18181b\] .text-white\/80,
-.ops-root.panel-ops .from-\[\#18181b\] .text-white\/85 { color: #8a7d83; }
+.ops-root.panel-ops .from-\[\#18181b\] .text-white\/85 { color: var(--mut, #8a7d83); }
 .ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15 {
-  background-color: #fdf3f7;
-  border-color: #f7d3e4;
+  background-color: color-mix(in srgb, var(--il-3, #f8d3df) 24%, #fff);
+  border-color: var(--line, #f7d3e4);
 }
-.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15.text-white { color: #c2255c; }
-.ops-root.panel-ops .from-\[\#18181b\] .border-white\/20 { border-color: #f7d3e4; }
+.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/15.text-white { color: var(--il-1, #c2255c); }
+.ops-root.panel-ops .from-\[\#18181b\] .border-white\/20 { border-color: var(--line, #f7d3e4); }
 /* Kotak ikon di judul: kaca putih → blush, ikon berry. */
-.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 { background-color: #fdeaf3; border-color: #f7d3e4; }
-.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 svg { color: #c2255c; }
+.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 { background-color: color-mix(in srgb, var(--il-3, #f8d3df) 50%, #fff); border-color: var(--line, #f7d3e4); }
+.ops-root.panel-ops .from-\[\#18181b\] .w-14.bg-white\/10 svg { color: var(--il-1, #c2255c); }
 /* Tombol kaca putih ("Import", "Tambah Stok") → tombol sekunder panel. */
 .ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-xl {
-  background-color: #f8eef2;
-  border-color: #f7d3e4;
-  color: #c2255c;
+  background-color: color-mix(in srgb, var(--il-3, #f8d3df) 34%, #fff);
+  border-color: var(--line, #f7d3e4);
+  color: var(--il-1, #c2255c);
 }
-.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-xl:hover { background-color: #fbe7ef; }
+.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-xl:hover { background-color: color-mix(in srgb, var(--il-3, #f8d3df) 55%, #fff); }
 /* Kartu statistik: kaca gelap → kartu putih + teks gelap. */
 .ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) {
   background-color: #ffffff;
-  border-color: #f1e6ea;
+  border-color: var(--card-line, #f1e6ea);
   backdrop-filter: none;
 }
-.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14):hover { background-color: #fdf3f7; }
-.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white { color: #817681; }
-.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) p.text-white { color: #2a1a22; }
-.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white\/85 { color: #817681; }
+.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14):hover { background-color: color-mix(in srgb, var(--il-3, #f8d3df) 24%, #fff); }
+.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white { color: var(--mut, #817681); }
+.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) p.text-white { color: var(--plum, #2a1a22); }
+.ops-root.panel-ops .from-\[\#18181b\] .bg-white\/10.rounded-2xl:not(.w-14) .text-white\/85 { color: var(--mut, #817681); }
 
 /* ── Header tabel daftar produk: navy (#1e3a5f) → berry ── */
-.ops-root.panel-ops .bg-\[\#1e3a5f\] { background-color: #c2255c; }
+.ops-root.panel-ops .bg-\[\#1e3a5f\] { background-color: var(--il-1, #c2255c); }
 .ops-root.panel-ops .border-\[\#2d4a6f\] { border-color: rgba(255, 255, 255, 0.25); }
-.ops-root.panel-ops .hover\:bg-\[\#2d4a6f\]:hover { background-color: #9d174d; }
+.ops-root.panel-ops .hover\:bg-\[\#2d4a6f\]:hover { background-color: color-mix(in srgb, var(--il-1, #c2255c) 84%, #000); }
 
 /* ── Tombol hijau "Barang Masuk" (halaman Produk, tab Barang Masuk) → berry ──
  * Hanya hijau SOLID (bg-green-500 + hover green-600) yang diubah; badge status hijau
  * memakai `bg-green-100`/`bg-emerald-100` sehingga tetap hijau (warna semantik). */
-.ops-root.panel-ops .bg-green-500 { background-color: #c2255c; }
-.ops-root.panel-ops .hover\:bg-green-600:hover { background-color: #9d174d; }
+.ops-root.panel-ops .bg-green-500 { background-color: var(--il-1, #c2255c); }
+.ops-root.panel-ops .hover\:bg-green-600:hover { background-color: color-mix(in srgb, var(--il-1, #c2255c) 84%, #000); }
 
 /* ── Tab halaman Produk (Daftar Produk / Laporan Stok / Barang Masuk / Barang Keluar) ──
  * Tab aktif ditandai `bg-[#18181b]` (hitam) — kelas itu di halaman ops hanya dipakai untuk
  * tab aktif, jadi aman dipetakan ke berry. Tab lain: teks muted, hover blush + teks berry. */
-.ops-root.panel-ops .bg-\[\#18181b\] { background-color: #c2255c; }
-.ops-root.panel-ops .focus-visible\:ring-\[\#18181b\]\/40:focus-visible { --tw-ring-color: rgba(194, 37, 92, 0.4); }
-.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\]) { color: #7a6a71; }
+.ops-root.panel-ops .bg-\[\#18181b\] { background-color: var(--il-1, #c2255c); }
+.ops-root.panel-ops .focus-visible\:ring-\[\#18181b\]\/40:focus-visible { --tw-ring-color: color-mix(in srgb, var(--il-1, #c2255c) 40%, transparent); }
+.ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\]) { color: var(--mut, #7a6a71); }
 .ops-root.panel-ops .bg-white\/80.p-1 > div > button:not(.bg-\[\#18181b\]):hover {
-  background-color: #fdf3f7;
-  color: #c2255c;
+  background-color: color-mix(in srgb, var(--il-3, #f8d3df) 24%, #fff);
+  color: var(--il-1, #c2255c);
 }

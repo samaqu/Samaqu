@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/ops/tema-panel.css";
+import "@/components/ops/produk.css";
 import { cocokKata } from "@/lib/cari-kata";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/lib/ops-api";
@@ -58,7 +60,6 @@ import { supabase } from "@/lib/supabase";
 import { usePageUrl } from "@/lib/ops-router";
 import { MetricCardSkeleton } from "@/components/ops/ui/skeleton";
 import { SIZES, stockStatus, varianPensiun, varianKomponen } from "@/lib/ops-variants";
-import { isPaketKategori } from "@/lib/item-label";
 import { IconBoxes, IconLayers, IconCalendarClock, IconPackageX, IconArrowDownToLine, IconAlertTriangle } from "@/components/ops/icons";
 
 /**
@@ -343,6 +344,26 @@ function MultiFilter({ label, options, selected, onChange }) {
   );
 }
 
+/** Kotak stok per ukuran; ukuran yang punya stok khusus series diberi tanda. */
+function UkuranStok({ v }) {
+  const isi = Object.entries(stokMentahMap(v)).sort(([a], [b]) => (SIZES.indexOf(a) + 1 || 99) - (SIZES.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  if (!isi.length) return <p className="pd-kosong">Belum ada ukuran.</p>;
+  return (
+    <ul className="pd-ukuran">
+      {isi.map(([size, n]) => {
+        const khusus = Number(v.series_stock?.[size]) || 0;
+        return (
+          <li key={size} className={khusus ? "ada-khusus" : n === 0 ? "nol" : undefined}>
+            <small>{size}</small>
+            <b>{n}</b>
+            {khusus ? <span className="pd-khusus">{khusus} khusus</span> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function ProductDetailModal({ isOpen, onClose, product, stockIns = [], transactions = [], variants = [], onTogglePublish, publishing = false }) {
   if (!isOpen || !product) return null;
 
@@ -363,15 +384,10 @@ function ProductDetailModal({ isOpen, onClose, product, stockIns = [], transacti
     .filter(varianKomponen)
     .reduce((s, v) => s + stokVarianTotal(v), 0);
   // Stok yang ditampilkan di detail = stok efektif (series turunan menumpang stok basisnya).
-  const stokEfektif = product.stock_efektif ?? totalStock;
+  // Untuk varian berkomponen / tanpa data varian, pakai angka dari API produk.
+  const stokEfektif = totalStock || (product.stock_efektif ?? 0);
   const status = product.status_efektif || stockStatus(stokEfektif);
-  const statusStyle = {
-    habis: "bg-red-100 text-red-700 border-red-200",
-    menipis: "bg-amber-100 text-amber-700 border-amber-200",
-    aman: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  }[status];
   const statusLabel = { habis: "Habis", menipis: "Menipis", aman: "Aman" }[status];
-  const paket = isPaketKategori(product.category);
   // SAMAQU menyimpan warna asli di NAMA produk; `color: "default"` hanyalah sisa
   // struktur varian lama. Yang benar-benar multi-warna tetap ditampilkan.
   const realColorRows = pvAktif.filter((v) => {
@@ -380,34 +396,34 @@ function ProductDetailModal({ isOpen, onClose, product, stockIns = [], transacti
   });
   const hasRealColors = realColorRows.length > 0;
   const isDerived = Boolean(product.base_product_id || product.stok_bersama);
-  const baseLabel = String(product.stok_bersama?.mengikuti || "").trim();
 
-  // Turunan stok bersama: label diambil dari relasi `base_product_id`, bukan hardcode.
-  const childNames = new Map();
-  for (const v of variants || []) {
-    if (String(v.base_product_id || "") !== String(product.id)) continue;
-    if (childNames.has(v.product_id)) continue;
-    const label = String(v.series_name || v.product_name || "").trim();
-    if (label) childNames.set(v.product_id, label);
-  }
-  const sharedNames = [...new Set(childNames.values())];
-  const sharedText =
-    sharedNames.length <= 1
-      ? sharedNames[0] || ""
-      : `${sharedNames.slice(0, -1).join(", ")} dan ${sharedNames[sharedNames.length - 1]}`;
+  // Satu kelompok stok bersama = induk + semua turunannya (relasi `base_product_id`, bukan hardcode).
+  const indukId = String(product.base_product_id || product.id);
+  const kelompok = [...new Map(
+    (variants || [])
+      .filter((v) => v.product_id === indukId || String(v.base_product_id || "") === indukId)
+      .map((v) => [v.product_id, v]),
+  ).values()];
+  const namaSeries = (v) => String(v.series_name || v.product_name || "").trim();
+  const berbagi = kelompok.length > 1;
+  const daftarKelompok = [...new Set(kelompok.map(namaSeries).filter(Boolean))];
+  const teksKelompok = daftarKelompok.length <= 1 ? daftarKelompok[0] || "" : `${daftarKelompok.slice(0, -1).join(", ")} dan ${daftarKelompok.at(-1)}`;
+  /** Stok khusus tiap series di kelompok ini; milik produk yang dibuka tampil duluan. */
+  const stokKhusus = (variants || [])
+    .filter((v) => String(v.base_product_id || "") === indukId && stokKhususTotal(v) > 0)
+    .map((v) => ({
+      id: v.id,
+      milikIni: v.product_id === product.id,
+      nama: namaSeries(v),
+      jumlah: stokKhususTotal(v),
+      ukuran: Object.entries(v.series_stock).map(([size, n]) => `size ${size} ${n} pcs`).join(", "),
+    }))
+    .sort((a, b) => Number(b.milikIni) - Number(a.milikIni));
+  const khususIni = pvAktif.reduce((sum, v) => sum + stokKhususTotal(v), 0);
 
   // Satu baris ukuran untuk produk default; baris per warna hanya kalau warna asli.
   // Varian pensiun tetap ditampilkan di bawah tabel utama, dengan label "Tidak dijual".
   const displayRows = hasRealColors ? realColorRows : pvAktif.slice(0, 1);
-  const detailSizeLayout = {
-    showSizes: displayRows.some(punyaUkuranStandar),
-    showExtra: displayRows.some(punyaUkuranNonStandar),
-  };
-  const detailSizeCount = new Set(displayRows.flatMap((v) => Object.keys(stokMentahMap(v)))).size;
-  const footerVariant = hasRealColors
-    ? `${displayRows.length} ${paket ? "varian" : "warna"}`
-    : `${detailSizeCount} ukuran`;
-
   const productStockIns = (stockIns || []).filter((si) => si.product_id === product.id);
   const productTransactions = (transactions || []).filter((t) => t.product_id === product.id);
   // Penjualan di detail produk = yang sudah dibayar saja (belum bayar & batal dikecualikan).
@@ -423,343 +439,175 @@ function ProductDetailModal({ isOpen, onClose, product, stockIns = [], transacti
   const margin = price > 0 ? Math.round(((price - hpp) / price) * 100) : 0;
   const stockValue = stokEfektif * hpp;
 
-  const Info = ({ label, value, tone = "" }) => (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2.5">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
-      <p className={`mt-0.5 text-[15px] font-bold leading-tight ${tone || "text-slate-900 dark:text-white"}`}>{value}</p>
-    </div>
+  const uang = (n) => `Rp ${Number(n || 0).toLocaleString("id-ID")}`;
+  const Baris = ({ label, ket, nilai, nada = "" }) => (
+    <li>
+      <span>{ket ? <><b>{label}</b><small>{ket}</small></> : label}</span>
+      <b className={nada}>{nilai}</b>
+    </li>
   );
+  const kokoPendek = isDerived && String(product.category || "").toLowerCase() === "koko";
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/45 z-[9998]"
-            onClick={onClose}
-          />
+        <div className="tp">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/45 z-[9998]" onClick={onClose} />
           <motion.aside
             initial={{ x: 60, opacity: 0.5 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 60, opacity: 0 }}
             transition={{ type: "spring", damping: 30, stiffness: 320 }}
-            className="fixed right-0 top-0 bottom-0 w-full sm:w-[540px] bg-white dark:bg-[#141821] z-[9999] shadow-2xl flex flex-col"
+            className="pd-panel"
             role="dialog"
             aria-modal="true"
             aria-label="Detail produk"
           >
-            {/* ── Header ── */}
-            <div className="bg-gradient-to-r from-[#18181b] to-[#27272a] px-5 py-4 shrink-0">
-              <div className="flex items-start gap-3">
-                <div className="w-14 h-14 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                  <Package size={24} className="text-white" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-extrabold text-white leading-tight">{product.name}</h2>
-                  <p className="text-[11px] text-white/80 font-mono mt-0.5">{product.sku}</p>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                    <span className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border ${statusStyle}`}>{statusLabel}</span>
-                    {product.product_type === "free_gift" && (
-                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-pink-100 text-pink-600 border border-pink-200">Free Gift</span>
-                    )}
-                    {product.category && (
-                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-white/15 text-white border border-white/20">{product.category}</span>
-                    )}
-                    {product.series && (
-                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-white/15 text-white border border-white/20">{product.series}</span>
-                    )}
-                  </div>
-                </div>
-                <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/15 shrink-0" aria-label="Tutup">
-                  <X size={18} className="text-white" />
-                </button>
-              </div>
-            </div>
-
-            {/* ── Body ── */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
-              {/* Ringkasan */}
-              <section>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Ringkasan</p>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Info label="Total Stok" value={`${stokEfektif.toLocaleString("id-ID")} unit`} />
-                  <Info label="HPP / unit" value={`Rp ${hpp.toLocaleString("id-ID")}`} />
-                  <Info label="Harga Jual" value={`Rp ${price.toLocaleString("id-ID")}`} />
-                  <Info
-                    label="Margin"
-                    value={`${margin}%`}
-                    tone={margin > 0 ? "text-emerald-600" : margin < 0 ? "text-red-600" : ""}
-                  />
-                  <Info label="Nilai Stok (HPP)" value={`Rp ${stockValue.toLocaleString("id-ID")}`} />
-                </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                  <Info label="Kategori" value={product.category || "-"} />
-                  <Info label="Series" value={product.series || "Belum diatur"} />
-                  <Info label="Jenis Kain" value={product.jenis_kain?.name || "-"} />
-                  {product.stok_bersama ? (
-                    <Info label="Stok Bersama" value={`Mengikuti ${product.stok_bersama.mengikuti}`} />
-                  ) : null}
-                  {product.weight ? <Info label="Berat" value={formatWeightExact(product.weight)} /> : null}
-                  {product.created_at ? (
-                    <Info label="Dibuat" value={format(new Date(product.created_at), "dd MMM yyyy")} />
-                  ) : null}
-                </div>
-              </section>
-
-              {/* Tampil di website.
-                  Produk baru dari panel-admin sengaja disimpan `is_published = false`,
-                  tetapi sakelar publikasinya dulu HANYA ada di dashboard /admin — panel
-                  tidak punya jalan untuk menerbitkannya. Sekarang bisa dari sini. */}
-              {/* Koko: baris turunan = model Lengan Pendek. Dia tampil sebagai pilihan "Pilih Model" di
-                  halaman produk Lengan Panjang, BUKAN kartu sendiri — tombol terbitkan disembunyikan
-                  supaya tidak kepencet (kalau terbit, produknya dobel di katalog). */}
-              {isDerived && String(product.category || "").toLowerCase() === "koko" ? (
-              <section>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Tampilkan di website</p>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2.5">
-                  <p className="text-[13px] font-semibold text-slate-900 dark:text-white">Model Lengan Pendek</p>
-                  <p className="text-[11px] text-slate-500">
-                    Tampil sebagai pilihan model di halaman produk Lengan Panjang, bukan kartu sendiri. Atur lewat Edit produk Lengan Panjang.
-                  </p>
-                </div>
-              </section>
-              ) : (
-              <section>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Tampilkan di website</p>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-slate-900 dark:text-white">Muncul di katalog website</p>
-                    <p className="text-[11px] text-slate-500">
-                      {product.is_published === false
-                        ? "Belum tayang — katalog, Open Order, dan reseller tidak menampilkannya."
-                        : "Tayang — produk bisa dilihat pembeli di katalog website."}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onTogglePublish(product)}
-                    disabled={publishing}
-                    className={`shrink-0 px-3 py-1.5 rounded-full text-[12px] font-bold border transition-colors ${
-                      product.is_published === false
-                        ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
-                        : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                    } disabled:opacity-60`}
-                  >
-                    {publishing ? "Menyimpan…" : product.is_published === false ? "Terbitkan" : "Sembunyikan"}
-                  </button>
-                </div>
-              </section>
-              )}
-
-              {/* Stok per ukuran / warna asli */}
-              <section>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  {hasRealColors ? (paket ? "Stok per Varian" : "Stok per Warna & Ukuran") : "Stok per Ukuran"}
+            <header className="pd-kepala">
+              <span><Package size={22} aria-hidden="true" /></span>
+              <div>
+                <h2>{product.name}</h2>
+                <p>
+                  {[product.series, product.jenis_kain?.name && `kain ${product.jenis_kain.name}`].filter(Boolean).join(", ") || product.category || "Produk"}
+                  {product.product_type === "free_gift" ? ", free gift" : ""}
                 </p>
-                {!isDerived && sharedText ? (
-                  <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-2">
-                    Stok bersama dengan{" "}
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">{sharedText}</span>.
-                  </p>
-                ) : null}
-                {isDerived && baseLabel ? (
-                  <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-2">
-                    Stok efektif dari induk ·{" "}
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">ikut {baseLabel}</span>.
-                  </p>
-                ) : null}
-                {displayRows.length === 0 ? (
-                  <p className="text-sm text-slate-500">Belum ada stok ukuran untuk produk ini.</p>
-                ) : (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse">
-                        <thead>
-                          <tr className="bg-slate-50 dark:bg-slate-900/60">
-                            {hasRealColors ? (
-                              <th className="px-3 py-2 text-left text-[10px] font-bold uppercase text-slate-500">
-                                {paket ? "Varian" : "Warna"}
-                              </th>
-                            ) : null}
-                            {detailSizeLayout.showSizes &&
-                              SIZES.map((s) => (
-                                <th key={s} className="px-2 py-2 text-center text-[10px] font-bold uppercase text-slate-500">{s}</th>
-                              ))}
-                            {detailSizeLayout.showExtra && (
-                              <th className="px-2 py-2 text-center text-[10px] font-bold uppercase text-slate-500" title="Stok ukuran non-standar (mis. ALL SIZE)">
-                                Stok
-                              </th>
-                            )}
-                            <th className="px-3 py-2 text-center text-[10px] font-bold uppercase text-slate-500">Total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {displayRows.map((v, index) => {
-                            const raw = stokMentahMap(v);
-                            // Total = SEMUA ukuran (termasuk ALL SIZE/nama varian non-standar).
-                            const total = stokVarianTotal(v);
-                            const extra = stokNonStandar(v);
-                            const hasExtra = punyaUkuranNonStandar(v);
-                            const extraTitle = Object.entries(raw)
-                              .filter(([size]) => !SIZES.includes(size))
-                              .map(([size, n]) => `${size}: ${n}`)
-                              .join(", ");
-                            return (
-                              <tr key={v.id || index} className="border-t border-slate-100 dark:border-slate-800">
-                                {hasRealColors ? (
-                                  <td className="px-3 py-2 text-[13px] font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                                    {displayVariantColor(v.color, product)}
-                                    {v.series_name ? <span className="block text-[10px] text-slate-400 font-medium">{v.series_name}</span> : null}
-                                    {/* Varian berkomponen: angkanya dari cover + hanger, bukan stok sendiri. */}
-                                    {varianKomponen(v) ? (
-                                      <span className="mt-0.5 inline-block rounded px-1.5 py-0.5 text-[9.5px] font-bold bg-blue-50 text-blue-700 border border-blue-200" title="Stok dihitung dari Cover + Hanger; tidak dijumlahkan ke total gudang">
-                                        dari komponen
-                                      </span>
-                                    ) : null}
-                                  </td>
-                                ) : null}
-                                {detailSizeLayout.showSizes && SIZES.map((sz) => {
-                                  const has = Object.prototype.hasOwnProperty.call(raw, sz);
-                                  const val = has ? raw[sz] : null;
-                                  const cls = !has
-                                    ? "text-gray-400 dark:text-slate-500"
-                                    : val === 0
-                                      ? "text-red-400"
-                                      : "text-slate-700 dark:text-slate-200";
-                                  return (
-                                    <td key={sz} className={`px-2 py-2 text-center text-[13px] font-semibold ${cls}`}>
-                                      {has ? val : "-"}
-                                    </td>
-                                  );
-                                })}
-                                {detailSizeLayout.showExtra && (
-                                  <td
-                                    className={`px-2 py-2 text-center text-[13px] font-semibold ${
-                                      !hasExtra
-                                        ? "text-gray-400 dark:text-slate-500"
-                                        : extra === 0
-                                          ? "text-red-400"
-                                          : "text-slate-700 dark:text-slate-200"
-                                    }`}
-                                    title={extraTitle || undefined}
-                                  >
-                                    {hasExtra ? extra : "-"}
-                                  </td>
-                                )}
-                                <td className="px-3 py-2 text-center text-[13px] font-black text-blue-600 dark:text-blue-400">{total}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
+              </div>
+              <button type="button" onClick={onClose} className="pd-tutup" aria-label="Tutup"><X size={20} /></button>
+            </header>
 
-                {/* Varian yang sudah tidak dijual — ditampilkan supaya admin tahu, TIDAK
-                    dihitung ke total/status/jumlah varian. Datanya tetap ada untuk pesanan lama. */}
-                {pvPensiun.length > 0 && (
-                  <div className="mt-2 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-900/10 px-3 py-2.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                      Tidak dijual ({pvPensiun.length})
-                    </p>
-                    <ul className="mt-1 space-y-1">
-                      {pvPensiun.map((v, i) => (
-                        <li key={v.id || i} className="flex items-center justify-between gap-2 text-[12px] text-amber-900 dark:text-amber-200">
-                          <span className="min-w-0 truncate font-semibold">{displayVariantColor(v.color, product)}</span>
-                          <span className="shrink-0 text-[11px] text-amber-700/80 dark:text-amber-400/80">
-                            stok {stokVarianTotal(v)} · tidak ditawarkan ke customer
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </section>
-
-              {/* Mutasi stok */}
+            <div className="pd-isi">
               <section>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Mutasi Stok</p>
-                <div className="grid grid-cols-3 gap-2.5">
-                  <Info label="Masuk" value={`+${totalIn.toLocaleString("id-ID")}`} tone="text-emerald-600" />
-                  <Info label="Keluar" value={`-${totalOut.toLocaleString("id-ID")}`} tone="text-red-600" />
-                  <Info label="Pencatatan Masuk" value={`${productStockIns.length}x`} />
+                <div className="pd-total">
+                  <div>
+                    <small>{berbagi && product.series ? `Bisa dijual sebagai ${product.series}` : "Stok yang bisa dijual"}</small>
+                    <b>{(stokEfektif || stokKomponen).toLocaleString("id-ID")}<i>pcs</i></b>
+                  </div>
+                  <span className={`pd-cip ${status}`}>{statusLabel}</span>
                 </div>
-              </section>
-
-              {/* Riwayat barang masuk */}
-              <section>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Riwayat Barang Masuk (5 terakhir)</p>
-                {productStockIns.length === 0 ? (
-                  <p className="text-sm text-slate-500">Belum ada pencatatan barang masuk.</p>
+                {displayRows.length === 0 ? (
+                  <p className="pd-kosong">Belum ada stok ukuran untuk produk ini.</p>
                 ) : (
-                  <div className="space-y-2">
-                    {productStockIns.slice(0, 5).map((si) => (
-                      <div key={si.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2">
-                        <div className="min-w-0">
-                          <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{format(new Date(si.date), "dd MMM yyyy")}</p>
-                          <p className="text-[11px] text-slate-500 truncate">
-                            {variantLabel(si.variant_color, si.variant_size, product) || si.notes || "-"}
-                          </p>
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-[13px] font-bold whitespace-nowrap">
-                          +{si.qty}
-                        </span>
-                      </div>
+                  displayRows.map((v, index) => (
+                    <Fragment key={v.id || index}>
+                      {hasRealColors && (displayRows.length > 1 || varianKomponen(v)) ? (
+                        <p className="pd-warna">
+                          {displayVariantColor(v.color, product)}
+                          {/* Varian berkomponen: angkanya dari cover + hanger, bukan stok sendiri. */}
+                          {varianKomponen(v) ? <span> (dihitung dari cover dan hanger)</span> : null}
+                        </p>
+                      ) : null}
+                      <UkuranStok v={v} />
+                    </Fragment>
+                  ))
+                )}
+
+                {berbagi ? (
+                  <ul className="pd-daftar pd-asal">
+                    <Baris label="Stok bersama" ket={`Barang yang sama dipakai ${teksKelompok}.`} nilai={`${stokEfektif - khususIni} pcs`} />
+                    {stokKhusus.map((k) => (
+                      <Baris
+                        key={k.id}
+                        label={`Stok khusus ${k.nama}`}
+                        ket={`${k.ukuran[0].toUpperCase()}${k.ukuran.slice(1)}. ${k.milikIni ? "Hanya dijual sebagai series ini." : `Tidak dihitung di ${product.series || "produk ini"}.`}`}
+                        nilai={`${k.jumlah} pcs`}
+                      />
                     ))}
-                  </div>
-                )}
+                    {stokKhusus.length === 0 ? <Baris label="Stok khusus" ket="Belum ada series yang punya stok sendiri." nilai="0 pcs" /> : null}
+                  </ul>
+                ) : null}
+
+                {/* Varian yang sudah tidak dijual: ditampilkan supaya admin tahu, TIDAK dihitung ke total/status. */}
+                {pvPensiun.length > 0 ? (
+                  <ul className="pd-daftar pd-asal">
+                    {pvPensiun.map((v, i) => (
+                      <Baris key={v.id || i} label={displayVariantColor(v.color, product)} ket="Sudah tidak dijual ke customer." nilai={`${stokVarianTotal(v)} pcs`} />
+                    ))}
+                  </ul>
+                ) : null}
               </section>
 
-              {/* Riwayat penjualan */}
               <section>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Riwayat Penjualan (5 terakhir)</p>
-                {validTransactions.length === 0 ? (
-                  <p className="text-sm text-slate-500">Belum ada penjualan produk ini.</p>
+                <h3>Harga</h3>
+                <ul className="pd-daftar">
+                  <Baris label="Harga jual" nilai={uang(price)} />
+                  <Baris label="HPP per pcs" nilai={uang(hpp)} />
+                  <Baris label="Margin" nilai={`${margin}%`} nada={margin > 0 ? "naik" : margin < 0 ? "turun" : ""} />
+                  <Baris label="Nilai stok (HPP)" nilai={uang(stockValue)} />
+                </ul>
+              </section>
+
+              <section>
+                <h3>Tampil di website</h3>
+                <ul className="pd-daftar">
+                  {/* Koko turunan = model Lengan Pendek: pilihan di halaman Lengan Panjang, bukan kartu sendiri. Tombol terbitkan
+                      disembunyikan supaya produknya tidak dobel di katalog. */}
+                  {kokoPendek ? (
+                    <li><span><b>Model Lengan Pendek</b><small>Tampil sebagai pilihan model di halaman produk Lengan Panjang. Atur lewat Edit produk Lengan Panjang.</small></span></li>
+                  ) : (
+                    <li>
+                      <span>
+                        <b>{product.is_published === false ? "Belum tampil" : "Sudah tampil"}</b>
+                        <small>{product.is_published === false ? "Katalog, Open Order, dan reseller belum menampilkannya." : "Pembeli bisa melihat produk ini di katalog."}</small>
+                      </span>
+                      <button type="button" onClick={() => onTogglePublish(product)} disabled={publishing} className={`pd-saklar${product.is_published === false ? " terbit" : ""}`}>
+                        {publishing ? "Menyimpan…" : product.is_published === false ? "Terbitkan" : "Sembunyikan"}
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </section>
+
+              <section>
+                <h3>Info produk</h3>
+                <ul className="pd-daftar">
+                  <Baris label="SKU" nilai={product.sku || "-"} />
+                  <Baris label="Kategori" nilai={product.category || "-"} />
+                  <Baris label="Series" nilai={product.series || "Belum diatur"} />
+                  <Baris label="Jenis kain" nilai={product.jenis_kain?.name || "-"} />
+                  {product.weight ? <Baris label="Berat" nilai={formatWeightExact(product.weight)} /> : null}
+                  {product.created_at ? <Baris label="Dibuat" nilai={format(new Date(product.created_at), "dd MMM yyyy")} /> : null}
+                </ul>
+              </section>
+
+              <section>
+                <h3>Barang masuk</h3>
+                {productStockIns.length === 0 ? (
+                  <p className="pd-kosong">Belum ada pencatatan barang masuk.</p>
                 ) : (
-                  <>
-                    <div className="space-y-2">
-                      {validTransactions.slice(-5).reverse().map((t) => (
-                        <div key={t.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2">
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{format(new Date(t.date), "dd MMM yyyy")}</p>
-                            <p className="text-[11px] text-slate-500 truncate">
-                              {t.order_id || "-"} · {variantLabel(t.variant_color, t.variant_size, product) || "-"}
-                            </p>
-                          </div>
-                          <div className="text-right whitespace-nowrap">
-                            <p className="text-[13px] font-bold text-slate-900 dark:text-white">-{t.qty}</p>
-                            <p className="text-[11px] text-emerald-600">Rp {Number(t.total || 0).toLocaleString("id-ID")}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                      <Info label="Total Omset" value={`Rp ${revenue.toLocaleString("id-ID")}`} />
-                      <Info label="Estimasi Laba" value={`Rp ${(revenue - hpp * totalOut).toLocaleString("id-ID")}`} tone="text-emerald-600" />
-                    </div>
-                  </>
+                  <ul className="pd-daftar">
+                    <Baris label="Total masuk" ket={`${productStockIns.length} kali dicatat, 5 terakhir di bawah.`} nilai={`+${totalIn.toLocaleString("id-ID")}`} nada="naik" />
+                    {productStockIns.slice(0, 5).map((si) => (
+                      <Baris key={si.id} label={format(new Date(si.date), "dd MMM yyyy")} ket={variantLabel(si.variant_color, si.variant_size, product) || si.notes || "-"} nilai={`+${si.qty}`} nada="naik" />
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section>
+                <h3>Penjualan</h3>
+                {validTransactions.length === 0 ? (
+                  <p className="pd-kosong">Belum ada penjualan produk ini.</p>
+                ) : (
+                  <ul className="pd-daftar">
+                    <Baris label="Total keluar" nilai={`-${totalOut.toLocaleString("id-ID")}`} nada="turun" />
+                    <Baris label="Total omset" nilai={uang(revenue)} />
+                    <Baris label="Perkiraan laba" nilai={uang(revenue - hpp * totalOut)} nada="naik" />
+                    {validTransactions.slice(-5).reverse().map((t) => (
+                      <Baris
+                        key={t.id}
+                        label={format(new Date(t.date), "dd MMM yyyy")}
+                        ket={[t.order_id, variantLabel(t.variant_color, t.variant_size, product)].filter(Boolean).join(", ") || "-"}
+                        nilai={<>-{t.qty}<small>{uang(t.total)}</small></>}
+                      />
+                    ))}
+                  </ul>
                 )}
               </section>
             </div>
 
-            {/* ── Footer ── */}
-            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0 flex items-center justify-between gap-2">
-              <p className="text-[11px] text-slate-400">
-                {footerVariant} · {statusLabel}
-              </p>
-              <button
-                onClick={onClose}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 transition-all"
-              >
-                Tutup
-              </button>
-            </div>
+            <div className="pd-kaki"><button type="button" onClick={onClose}>Tutup</button></div>
           </motion.aside>
-        </>
+        </div>
       )}
     </AnimatePresence>
   );
@@ -1128,20 +976,7 @@ export default function MasterProduk() {
   // Dasarnya stok EFEKTIF (sudah memperhitungkan stok bersama antar-series).
   const renderStockIndicator = (product) => {
     const { nilai, status } = stokProduk(product);
-    const gaya = {
-      habis: { cls: 'bg-red-100 border-red-300 text-red-600', label: 'HABIS' },
-      menipis: { cls: 'bg-amber-100 border-amber-300 text-amber-700', label: 'MENIPIS' },
-      aman: { cls: 'bg-emerald-100 border-emerald-300 text-emerald-700', label: 'AMAN' },
-    }[status] || { cls: 'bg-slate-100 border-slate-300 text-slate-600', label: '—' };
-
-    return (
-      <span
-        className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full border text-[11px] font-bold whitespace-nowrap ${gaya.cls}`}
-        title={`Stok efektif ${nilai} unit`}
-      >
-        {gaya.label}
-      </span>
-    );
+    return <span className={`pd-cip ${status}`} title={`Bisa dijual ${nilai} pcs`}>{STATUS_LABEL[status] || "-"}</span>;
   };
 
   // NEW: Deadstock products (no transactions in last 60 days)
@@ -1578,7 +1413,7 @@ export default function MasterProduk() {
           <div className="grid grid-cols-2 md:flex md:gap-1">
             <button 
               onClick={() => setActiveTab('produk')}
-              className={`flex items-center justify-center gap-2 px-2 md:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
+              className={`flex items-center justify-center gap-2 px-2 xl:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
                 activeTab === 'produk'
                   ? 'bg-[#18181b] text-white shadow-sm dark:bg-white dark:text-[#18181b] font-semibold'
                   : 'text-gray-600 dark:text-slate-300 hover:bg-gray-100/50 dark:hover:bg-slate-700/50 font-medium'
@@ -1590,7 +1425,7 @@ export default function MasterProduk() {
             </button>
             <button 
               onClick={() => setActiveTab('report')}
-              className={`flex items-center justify-center gap-2 px-2 md:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
+              className={`flex items-center justify-center gap-2 px-2 xl:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
                 activeTab === 'report'
                   ? 'bg-[#18181b] text-white shadow-sm dark:bg-white dark:text-[#18181b] font-semibold'
                   : 'text-gray-600 dark:text-slate-300 hover:bg-gray-100/50 dark:hover:bg-slate-700/50 font-medium'
@@ -1602,7 +1437,7 @@ export default function MasterProduk() {
             </button>
             <button 
               onClick={() => setActiveTab('stockin')}
-              className={`flex items-center justify-center gap-2 px-2 md:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
+              className={`flex items-center justify-center gap-2 px-2 xl:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
                 activeTab === 'stockin'
                   ? 'bg-[#18181b] text-white shadow-sm dark:bg-white dark:text-[#18181b] font-semibold'
                   : 'text-gray-600 dark:text-slate-300 hover:bg-gray-100/50 dark:hover:bg-slate-700/50 font-medium'
@@ -1614,7 +1449,7 @@ export default function MasterProduk() {
             </button>
             <button 
               onClick={() => setActiveTab('stockout')}
-              className={`flex items-center justify-center gap-2 px-2 md:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
+              className={`flex items-center justify-center gap-2 px-2 xl:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
                 activeTab === 'stockout'
                   ? 'bg-[#18181b] text-white shadow-sm dark:bg-white dark:text-[#18181b] font-semibold'
                   : 'text-gray-600 dark:text-slate-300 hover:bg-gray-100/50 dark:hover:bg-slate-700/50 font-medium'
@@ -1626,7 +1461,7 @@ export default function MasterProduk() {
             </button>
             <button 
               onClick={() => setActiveTab('edits')}
-              className={`flex items-center justify-center gap-2 px-2 md:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
+              className={`flex items-center justify-center gap-2 px-2 xl:px-6 py-3 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181b]/40 dark:focus-visible:ring-white/60 ${
                 activeTab === 'edits'
                   ? 'bg-[#18181b] text-white shadow-sm dark:bg-white dark:text-[#18181b] font-semibold'
                   : 'text-gray-600 dark:text-slate-300 hover:bg-gray-100/50 dark:hover:bg-slate-700/50 font-medium'
@@ -1675,204 +1510,84 @@ export default function MasterProduk() {
               </div>
 
               {/* DESKTOP: TABLE VIEW */}
-              <div className="hidden md:block bg-white dark:bg-[#1a1d28] rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden min-[1300px]:overflow-visible transition-colors duration-300">
-                <div className="overflow-x-auto min-[1300px]:overflow-visible">
-                  <table className="w-full border-collapse">
-                    <thead className="sticky top-0 z-20">
-                      <tr className="bg-[#1e3a5f]">
-                        <th className="px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f]">Produk</th>
-                        <th className="px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap">Series</th>
-                        <th className="px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap">Jenis Kain</th>
-                        <th className="px-3 py-3.5 text-center font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap">Stok</th>
-                        <th className="px-3 py-3.5 text-center font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap">Website</th>
-                        <th
-                          className="px-3 py-3.5 text-center font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap cursor-pointer select-none hover:bg-[#2d4a6f] transition-colors"
-                          onClick={() => handleSort('stockPercentage')}
-                        >
-                          <span className="inline-flex items-center justify-center gap-1">
-                            Status
-                            <ArrowUpDown className="w-3 h-3 opacity-70" />
-                          </span>
-                        </th>
-                        <th className="px-3 py-3.5 text-center font-inter text-xs font-bold text-white uppercase tracking-wide">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortedProducts.length === 0 ? (
+              <div className="tp hidden md:block">
+                <div className="pd-tabel">
+                  <div>
+                    <table>
+                      <thead>
                         <tr>
-                          <td colSpan="7" className="px-6 py-12 text-center font-inter text-sm text-gray-400 dark:text-slate-500">
-                            Belum ada produk
-                          </td>
+                          <th>Produk</th>
+                          <th>Series</th>
+                          <th>Jenis kain</th>
+                          <th className="tengah">Stok</th>
+                          <th className="tengah">Website</th>
+                          <th className="tengah">
+                            <button type="button" onClick={() => handleSort('stockPercentage')}>Status <ArrowUpDown size={13} aria-hidden="true" /></button>
+                          </th>
+                          <th className="tengah">Aksi</th>
                         </tr>
-                      ) : (
-                        sortedProducts.map((product, index) => {
-                          const rowBg = index % 2 === 0 ? 'bg-white dark:bg-[#16171d]' : 'bg-blue-50/30 dark:bg-[#1a1d28]';
-                          return (
-                           <tr
-                             key={product.id}
-                              className={`${rowBg} hover:bg-blue-100/50 dark:hover:bg-slate-800 transition-colors border-b border-gray-100 dark:border-slate-800/50 ${product.product_type === 'free_gift' ? 'border-l-4 border-l-indigo-400' : ''} ${product.stok_bersama ? 'opacity-60' : ''}`}
-                           >
-                              <td className="px-3 py-3.5 text-left align-middle font-inter text-sm font-semibold text-gray-900 dark:text-white border-r border-gray-100 dark:border-slate-800/50">
-                                <span className="block truncate max-w-[260px]" title={product.name}>{product.name}</span>
-                                {product.stok_bersama ? (
-                                  <span className="block text-[10px] font-medium text-amber-600 dark:text-amber-400" title={`ikut ${product.stok_bersama.mengikuti}`}>
-                                    ikut {product.stok_bersama.mengikuti}
-                                  </span>
-                                ) : null}
+                      </thead>
+                      <tbody>
+                        {sortedProducts.length === 0 ? (
+                          <tr><td colSpan="7" className="tengah redup" style={{ padding: 48 }}>Belum ada produk</td></tr>
+                        ) : (
+                          sortedProducts.map((product) => (
+                            <tr key={product.id}>
+                              <td>
+                                <b>{product.name}</b>
+                                {product.stok_bersama ? <small>stok ikut {product.stok_bersama.mengikuti}</small> : null}
+                                {product.product_type === 'free_gift' ? <small>Free gift</small> : null}
                               </td>
-                              <td className="px-3 py-3.5 text-left align-middle font-inter text-sm text-gray-600 dark:text-slate-300 border-r border-gray-100 dark:border-slate-800/50 whitespace-nowrap">
-                                {product.series || <span className="text-gray-400 dark:text-slate-500">-</span>}
+                              <td>{product.series || <span className="redup">-</span>}</td>
+                              <td>{product.jenis_kain?.name || <span className="redup">Belum diatur</span>}</td>
+                              <td className="tengah">
+                                <span className="pd-angka">{stokProduk(product).nilai}</span>
+                                {product.stok_bersama?.khusus ? <div><span className="pd-khusus">{product.stok_bersama.khusus} khusus</span></div> : null}
                               </td>
-                              <td className="px-3 py-3.5 text-left align-middle font-inter text-sm text-gray-600 dark:text-slate-300 border-r border-gray-100 dark:border-slate-800/50 whitespace-nowrap">
-                                {product.jenis_kain?.name || <span className="text-gray-400 dark:text-slate-500">Belum diatur</span>}
-                              </td>
-                              <td className="px-3 py-3.5 text-center align-middle font-inter text-sm font-black text-gray-900 dark:text-white border-r border-gray-100 dark:border-slate-800/50 whitespace-nowrap" title={product.stok_bersama ? `Stok bersama: mengikuti ${product.stok_bersama.mengikuti}` : undefined}>
-                                {stokProduk(product).nilai}
-                              </td>
-                              <td className="px-3 py-3.5 text-center align-middle border-r border-gray-100 dark:border-slate-800/50">
-                                <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${product.is_published === false ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-900' : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-900'}`}>
-                                  {product.is_published === false ? 'Belum' : 'Tampil'}
-                                </span>
-                              </td>
-                              <td className="px-3 py-3.5 text-center align-middle border-r border-gray-100 dark:border-slate-800/50">
-                                {renderStockIndicator(product)}
-                              </td>
-                              <td className="px-3 py-3.5 text-center align-middle">
-                                <div className="flex items-center justify-center gap-1.5">
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDetailClick(product);
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg transition-colors"
-                                    title="Lihat Detail"
-                                  >
-                                    <Eye size={16} />
-                                  </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      navigate(pageUrl('TambahProduk'), { state: { product } });
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors"
-                                    title="Edit Produk"
-                                  >
-                                    <Edit size={16} />
-                                  </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDeleteClick(product, 'product');
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors"
-                                    title="Hapus Produk"
-                                  >
-                                    <Trash2 size={16} />
-                                  </button>
+                              <td className="tengah"><span className={`pd-cip ${product.is_published === false ? 'menipis' : 'biasa'}`}>{product.is_published === false ? 'Belum tampil' : 'Tampil'}</span></td>
+                              <td className="tengah">{renderStockIndicator(product)}</td>
+                              <td>
+                                <div className="pd-aksi">
+                                  <button type="button" onClick={() => handleDetailClick(product)} title="Lihat detail" aria-label={`Lihat detail ${product.name} ${product.series || ''}`}><Eye size={18} /></button>
+                                  <button type="button" onClick={() => navigate(pageUrl('TambahProduk'), { state: { product } })} title="Edit produk" aria-label={`Edit ${product.name} ${product.series || ''}`}><Edit size={18} /></button>
+                                  <button type="button" className="hapus" onClick={() => handleDeleteClick(product, 'product')} title="Hapus produk" aria-label={`Hapus ${product.name} ${product.series || ''}`}><Trash2 size={18} /></button>
                                 </div>
                               </td>
-                           </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
 
               {/* MOBILE: CARD LIST VIEW */}
-              <div className="md:hidden space-y-3">
+              <div className="tp md:hidden space-y-3">
                 {sortedProducts.length === 0 ? (
-                  <div className="bg-white dark:bg-[#1a1d28] rounded-2xl shadow-sm border border-gray-200 dark:border-slate-800 p-8 text-center transition-colors duration-300">
-                    <p className="font-inter text-gray-400 dark:text-slate-500" style={{ fontSize: '14px', fontWeight: 500, letterSpacing: '0.01em' }}>
-                      Belum ada produk
-                    </p>
-                  </div>
+                  <div className="pd-kartu"><p className="pd-kosong">Belum ada produk</p></div>
                 ) : (
                   sortedProducts.map((product) => (
-                    <motion.div
-                      key={product.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.99 }}
-                      className={`bg-gradient-to-br from-white to-gray-50/50 dark:from-[#2d3748] dark:to-slate-700/50 rounded-2xl shadow-md border border-gray-200/80 dark:border-slate-600 p-4 backdrop-blur-sm transition-colors duration-300 ${product.product_type === 'free_gift' ? 'border-l-4 border-l-indigo-400' : ''} ${product.stok_bersama ? 'opacity-60' : ''}`}
-                      style={{ boxShadow: '0 4px 12px rgba(0, 0, 0, 0.06)' }}
-                    >
-                      <div className="flex items-start justify-between mb-3 pb-3 border-b border-gray-200/60 dark:border-slate-600">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="w-6 h-6 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                              <Package size={14} className="text-white" />
-                            </div>
-                            <p className="font-outfit text-blue-600 dark:text-blue-400" style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.01em' }}>
-                              {product.sku}
-                            </p>
-                          </div>
-                          <p className="font-inter text-gray-900 dark:text-slate-100 truncate whitespace-nowrap" style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '0.01em' }} title={product.name}>
-                            {product.name}
-                          </p>
-                          <p className="font-inter text-gray-500 dark:text-slate-400 truncate whitespace-nowrap mt-0.5" style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.01em' }}>
-                            {[product.jenis_kain?.name, product.series].filter(Boolean).join(' · ') || 'Jenis kain belum diatur'}
-                          </p>
-                          {product.stok_bersama ? (
-                            <p className="font-inter text-amber-600 truncate whitespace-nowrap mt-0.5" style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.01em' }}>
-                              ikut {product.stok_bersama.mengikuti}
-                            </p>
-                          ) : null}
-                          <span className={`mt-1 inline-flex px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${product.is_published === false ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-900' : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-900'}`}>
-                            {product.is_published === false ? 'Belum tampil' : 'Tampil di website'}
-                          </span>
+                    <div key={product.id} className="pd-kartu">
+                      <div className="pd-kartu-atas">
+                        <div className="min-w-0">
+                          <span className="pd-nama">{product.name}</span>
+                          <small>{[product.series, product.jenis_kain?.name && `kain ${product.jenis_kain.name}`].filter(Boolean).join(', ') || 'Jenis kain belum diatur'}</small>
+                          {product.stok_bersama ? <small>stok ikut {product.stok_bersama.mengikuti}</small> : null}
                         </div>
-                        {renderStockIndicator(product)}
-                        </div>
-
-                        <div className="bg-blue-50/50 dark:bg-[#404B5C] rounded-xl p-3 mb-3 border border-blue-100/60 dark:border-slate-600/50 transition-colors duration-300">
-                          <p className="font-inter text-xs text-blue-600 dark:text-blue-400 mb-1 font-semibold">Stok</p>
-                          <p className="font-outfit font-tabular text-blue-600 dark:text-blue-400" style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '0.01em' }} title={product.stok_bersama ? `Stok bersama: mengikuti ${product.stok_bersama.mengikuti}` : undefined}>
-                            {stokProduk(product).nilai}<span className="text-xs font-bold"> unit</span>
-                          </p>
-                        </div>
-
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-200/60 dark:border-slate-600">
-                        <motion.button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDetailClick(product);
-                          }}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-xl transition-all font-inter border border-indigo-100"
-                          style={{ fontSize: '12px', fontWeight: 600 }}
-                          whileTap={{ scale: 0.95 }}
-                        >
-                          <Eye size={15} />
-                          Lihat
-                        </motion.button>
-                        <motion.button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(pageUrl('TambahProduk'), { state: { product } });
-                          }}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl transition-all font-inter border border-blue-100"
-                          style={{ fontSize: '12px', fontWeight: 600 }}
-                          whileTap={{ scale: 0.95 }}
-                        >
-                          <Edit size={15} />
-                          Edit
-                        </motion.button>
-                        <motion.button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteClick(product, 'product');
-                          }}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl transition-all font-inter border border-red-100"
-                          style={{ fontSize: '12px', fontWeight: 600 }}
-                          whileTap={{ scale: 0.95 }}
-                        >
-                          <Trash2 size={15} />
-                          Hapus
-                        </motion.button>
+                        <div className="pd-jml"><b>{stokProduk(product).nilai}</b><small>pcs</small></div>
                       </div>
-                    </motion.div>
+                      <div className="pd-kartu-cip">
+                        {renderStockIndicator(product)}
+                        {product.stok_bersama?.khusus ? <span className="pd-cip biasa">{product.stok_bersama.khusus} khusus</span> : null}
+                        <span className={`pd-cip ${product.is_published === false ? 'menipis' : 'biasa'}`}>{product.is_published === false ? 'Belum tampil' : 'Tampil di website'}</span>
+                      </div>
+                      <div className="pd-kartu-aksi">
+                        <button type="button" onClick={() => handleDetailClick(product)}><Eye size={17} /> Lihat</button>
+                        <button type="button" onClick={() => navigate(pageUrl('TambahProduk'), { state: { product } })}><Edit size={17} /> Edit</button>
+                        <button type="button" className="hapus" onClick={() => handleDeleteClick(product, 'product')} aria-label={`Hapus ${product.name}`}><Trash2 size={17} /></button>
+                      </div>
+                    </div>
                   ))
                 )}
               </div>
@@ -1991,26 +1706,26 @@ export default function MasterProduk() {
               </div>
 
               {/* Desktop: Tabel stok per variant & ukuran */}
-              <div className="hidden md:block bg-white dark:bg-[#1a1d28] rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden min-[1300px]:overflow-visible transition-colors duration-300">
-                <div className="overflow-x-auto min-[1300px]:overflow-visible">
-                  <table className="w-full border-collapse">
-                    <thead className="sticky top-0 z-20">
-                      <tr className="bg-[#1e3a5f]">
-                        <th className="px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f]">Produk</th>
-                        <th className="w-[200px] px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap">SKU</th>
-                        <th className="px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap">Kategori</th>
-                        <th className="px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f] whitespace-nowrap">Jenis Kain</th>
-                        <th className="px-3 py-3.5 text-left font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f]">Series</th>
+              <div className="tp hidden md:block"><div className="pd-tabel padat">
+                <div>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Produk</th>
+                        <th>SKU</th>
+                        <th>Kategori</th>
+                        <th>Jenis kain</th>
+                        <th>Series</th>
                         {reportSizeLayout.showSizes &&
                           SIZES.map((size) => (
-                            <th key={size} className="w-11 px-2 py-3.5 text-center font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f]">{size}</th>
+                            <th key={size} className="tengah">{size}</th>
                           ))}
                         {reportSizeLayout.showExtra && (
-                          <th className="w-16 px-3 py-3.5 text-center font-inter text-xs font-bold text-white uppercase tracking-wide border-r border-[#2d4a6f]" title="Stok ukuran non-standar (mis. ALL SIZE)">
+                          <th className="tengah" title="Stok ukuran non-standar (mis. ALL SIZE)">
                             Stok
                           </th>
                         )}
-                        <th className="w-16 px-3 py-3.5 text-center font-inter text-xs font-bold text-white uppercase tracking-wide">Total</th>
+                        <th className="tengah">Total</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2032,7 +1747,7 @@ export default function MasterProduk() {
                           </td>
                         </tr>
                       ) : (
-                        reportRows.map((v, index) => {
+                        reportRows.map((v) => {
                           const product = products.find(p => p.id === v.product_id);
                           const raw = stokMentahMap(v);
                           const total = stokVarianTotal(v);
@@ -2042,73 +1757,45 @@ export default function MasterProduk() {
                             .filter(([size]) => !SIZES.includes(size))
                             .map(([size, n]) => `${size}: ${n}`)
                             .join(", ");
-                          const rowBg = index % 2 === 0 ? 'bg-white dark:bg-[#16171d]' : 'bg-blue-50/30 dark:bg-[#1a1d28]';
                           return (
-                            <tr key={v.id} className={`${rowBg} hover:bg-blue-100/50 dark:hover:bg-slate-800 transition-colors border-b border-gray-100 dark:border-slate-800/50 ${v.base_product_id ? 'opacity-60' : ''}`}>
-                              <td className="px-3 py-3.5 text-left align-middle font-inter text-sm font-semibold text-gray-900 dark:text-white border-r border-gray-100 dark:border-slate-800/50">
-                                {product?.name || v.product_name || '-'}
-                                <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                                  {displayVariantColor(v.color, product)}
-                                </span>
-                                {(v.base_series_name || v.base_product_name) ? (
-                                  <span className="block text-[10px] font-medium text-amber-600 dark:text-amber-400">
-                                    ikut {v.base_series_name || v.base_product_name}
-                                  </span>
-                                ) : null}
+                            <tr key={v.id}>
+                              <td>
+                                <b>{product?.name || v.product_name || '-'}</b>
+                                <small>{displayVariantColor(v.color, product)}{(v.base_series_name || v.base_product_name) ? `, stok ikut ${v.base_series_name || v.base_product_name}` : ''}</small>
                               </td>
-                              <td className="px-3 py-3.5 text-left align-middle font-inter text-[12px] font-semibold text-slate-700 dark:text-slate-200 border-r border-gray-100 dark:border-slate-800/50 whitespace-nowrap">
+                              <td className="redup" style={{ whiteSpace: 'nowrap', fontSize: 12.5 }}>
                                 {v.sku || product?.sku || '-'}
                               </td>
-                              <td className="px-3 py-3.5 text-left align-middle border-r border-gray-100 dark:border-slate-800/50">
+                              <td>
                                 {varianKategori(v) ? (
-                                  <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600">
-                                    {varianKategori(v)}
-                                  </span>
+                                  varianKategori(v)
                                 ) : (
-                                  <span className="text-gray-400 dark:text-slate-500">-</span>
+                                  <span className="redup">-</span>
                                 )}
                               </td>
-                              <td className="px-3 py-3.5 text-left align-middle font-inter text-sm text-gray-600 dark:text-slate-300 border-r border-gray-100 dark:border-slate-800/50 whitespace-nowrap">
-                                {varianKain(v) || <span className="text-gray-400 dark:text-slate-500">Belum diatur</span>}
+                              <td>
+                                {varianKain(v) || <span className="redup">Belum diatur</span>}
                               </td>
-                              <td className="px-3 py-3.5 text-left align-middle font-inter text-sm text-gray-600 dark:text-slate-300 border-r border-gray-100 dark:border-slate-800/50">
+                              <td>
                                 {varianSeries(v) || '-'}
                               </td>
                               {reportSizeLayout.showSizes && SIZES.map((sz) => {
                                 const has = Object.prototype.hasOwnProperty.call(raw, sz);
                                 const val = has ? raw[sz] : null;
-                                const cls = !has
-                                  ? 'text-gray-400 dark:text-slate-500'
-                                  : val === 0
-                                    ? 'text-red-500 dark:text-red-400'
-                                    : val <= 5
-                                      ? 'text-amber-500 dark:text-amber-400'
-                                      : 'text-gray-800 dark:text-slate-200';
+                                const khusus = Number(v.series_stock?.[sz]) || 0;
                                 return (
-                                  <td key={sz} className={`px-2 py-3.5 text-center align-middle font-inter text-sm font-semibold border-r border-gray-100 dark:border-slate-800/50 ${cls}`}>
-                                    {has ? val : '-'}
+                                  <td key={sz} className="tengah">
+                                    <span className={`pd-angka ${!has ? 'tiada' : val === 0 ? 'nol' : val <= 5 ? 'tipis' : ''}`}>{has ? val : '-'}</span>
+                                    {khusus ? <div><span className="pd-khusus">{khusus} khusus</span></div> : null}
                                   </td>
                                 );
                               })}
                               {reportSizeLayout.showExtra && (
-                                <td
-                                  className={`px-2 py-3.5 text-center align-middle font-inter text-sm font-bold border-r border-gray-100 dark:border-slate-800/50 ${
-                                    !hasExtra
-                                      ? 'text-gray-400 dark:text-slate-500'
-                                      : extra === 0
-                                        ? 'text-red-500 dark:text-red-400'
-                                        : extra <= 5
-                                          ? 'text-amber-500 dark:text-amber-400'
-                                          : 'text-gray-800 dark:text-slate-200'
-                                  }`}
-                                  title={extraTitle || undefined}
-                                >
-                                  {hasExtra ? extra : '-'}
+                                <td className="tengah" title={extraTitle || undefined}>
+                                  <span className={`pd-angka ${!hasExtra ? 'tiada' : extra === 0 ? 'nol' : extra <= 5 ? 'tipis' : ''}`}>{hasExtra ? extra : '-'}</span>
                                 </td>
                               )}
-                              <td className="px-3 py-3.5 text-center align-middle font-inter text-sm font-black text-blue-600 dark:text-blue-400">
-                                {total}
-                              </td>
+                              <td className="tengah"><span className="pd-angka">{total}</span></td>
                             </tr>
                           );
                         })
@@ -2116,104 +1803,30 @@ export default function MasterProduk() {
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </div></div>
 
               {/* Mobile: Card per variant */}
-              <div className="md:hidden space-y-3">
+              <div className="tp md:hidden space-y-3">
                 {reportRows.length === 0 ? (
-                  <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 text-center">
-                    <p className="font-inter text-sm text-gray-400 mb-3">
-                      {hasReportFilter ? 'Tidak ada baris yang cocok dengan pencarian/filter.' : 'Belum ada baris'}
-                    </p>
-                    {hasReportFilter && (
-                      <button
-                        type="button"
-                        onClick={resetReportFilters}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-                      >
-                        Reset filter
-                      </button>
-                    )}
+                  <div className="pd-kartu">
+                    <p className="pd-kosong">{hasReportFilter ? 'Tidak ada baris yang cocok dengan pencarian/filter.' : 'Belum ada baris'}</p>
+                    {hasReportFilter && <button type="button" onClick={resetReportFilters} className="pd-saklar terbit" style={{ marginTop: 12 }}>Reset filter</button>}
                   </div>
                 ) : (
                   reportRows.map((v) => {
                     const product = products.find(p => p.id === v.product_id);
-                    const raw = stokMentahMap(v);
-                    const total = stokVarianTotal(v);
-                    const standardEntries = SIZES.map((sz) => [
-                      sz,
-                      Object.prototype.hasOwnProperty.call(raw, sz) ? raw[sz] : null,
-                    ]);
-                    const extraEntries = Object.entries(raw).filter(([size]) => !SIZES.includes(size));
                     return (
-                      <div key={v.id} className={`bg-white rounded-2xl shadow-md border border-gray-200/80 p-4 ${v.base_product_id ? 'opacity-60' : ''}`}>
-                        <div className="flex items-center justify-between mb-3 pb-3 border-b border-gray-200/60">
-                          <div>
-                            <p className="font-inter text-sm font-semibold text-gray-900">{product?.name || v.product_name || '-'}</p>
-                            <p className="text-[10px] font-medium text-gray-500">{displayVariantColor(v.color, product)}</p>
-                            <p className="text-[10px] font-semibold text-slate-500 break-all">SKU: {v.sku || product?.sku || '-'}</p>
-                            {(v.base_series_name || v.base_product_name) ? (
-                              <p className="text-[10px] font-medium text-amber-600">
-                                ikut {v.base_series_name || v.base_product_name}
-                              </p>
-                            ) : null}
-                            <p className="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap">
-                              {varianKategori(v) ? (
-                                <span className="inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">{varianKategori(v)}</span>
-                              ) : null}
-                              {varianKain(v) ? <span>{varianKain(v)}</span> : null}
-                              {varianSeries(v) ? <span>• {varianSeries(v)}</span> : null}
-                            </p>
+                      <div key={v.id} className="pd-kartu">
+                        <div className="pd-kartu-atas">
+                          <div className="min-w-0">
+                            <span className="pd-nama">{product?.name || v.product_name || '-'}</span>
+                            <small>{[varianSeries(v), varianKain(v) && `kain ${varianKain(v)}`].filter(Boolean).join(', ') || varianKategori(v) || displayVariantColor(v.color, product)}</small>
+                            {(v.base_series_name || v.base_product_name) ? <small>stok ikut {v.base_series_name || v.base_product_name}</small> : null}
+                            <small style={{ overflowWrap: 'anywhere' }}>SKU {v.sku || product?.sku || '-'}</small>
                           </div>
-                          <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-black">{total} pcs</span>
+                          <div className="pd-jml"><b>{stokVarianTotal(v)}</b><small>pcs</small></div>
                         </div>
-                        {standardEntries.some(([, val]) => val !== null) && (
-                          <div className="grid grid-cols-3 gap-2">
-                            {standardEntries.map(([sz, val]) => {
-                              const box = val === null
-                                ? 'bg-gray-50/60 border-gray-200/60'
-                                : val === 0
-                                  ? 'bg-red-50/60 border-red-100'
-                                  : val <= 5
-                                    ? 'bg-amber-50/60 border-amber-100'
-                                    : 'bg-gray-50/60 border-gray-200/60';
-                              const txt = val === null
-                                ? 'text-gray-400'
-                                : val === 0
-                                  ? 'text-red-500'
-                                  : val <= 5
-                                    ? 'text-amber-600'
-                                    : 'text-gray-700';
-                              return (
-                                <div key={sz} className={`rounded-xl p-2 border text-center ${box}`}>
-                                  <p className="text-[10px] font-bold text-gray-500 uppercase">{sz}</p>
-                                  <p className={`text-base font-black ${txt}`}>{val === null ? '-' : val}</p>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                        {extraEntries.length > 0 && (
-                          <div className={`grid gap-2 ${extraEntries.length === 1 ? 'grid-cols-1' : 'grid-cols-3'} ${standardEntries.some(([, val]) => val !== null) ? 'mt-2' : ''}`}>
-                            {extraEntries.map(([size, val]) => {
-                              const box = val === 0
-                                ? 'bg-red-50/60 border-red-100'
-                                : val <= 5
-                                  ? 'bg-amber-50/60 border-amber-100'
-                                  : 'bg-gray-50/60 border-gray-200/60';
-                              const txt = val === 0 ? 'text-red-500' : val <= 5 ? 'text-amber-600' : 'text-gray-700';
-                              return (
-                                <div key={size} className={`rounded-xl p-2 border text-center ${box}`}>
-                                  <p className="text-[9px] font-bold text-gray-500 uppercase leading-tight break-words">{size}</p>
-                                  <p className={`text-base font-black ${txt}`}>{val}</p>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                        {standardEntries.every(([, val]) => val === null) && extraEntries.length === 0 && (
-                          <p className="text-xs font-semibold text-gray-400">Belum ada ukuran.</p>
-                        )}
+                        <div style={{ marginTop: 12 }}><UkuranStok v={v} /></div>
                       </div>
                     );
                   })
