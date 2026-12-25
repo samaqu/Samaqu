@@ -29,9 +29,11 @@ import { usePendingDraftCount } from "@/lib/use-pending-drafts";
 const AVATAR =
   "https://res.cloudinary.com/j4ka1ty6/image/upload/w_96,h_96,c_fill,f_auto,q_auto/v1792158930/Avatar_Hijab_Merah_Muda_dalam_Lencana.png";
 
-/** Akun Surya: foto profil dan tema "Aegean" sendiri. */
+/** Akun Surya: foto profil sendiri. */
 const SURYA_ID = "5d1e89d1-c423-4550-a41f-9f89eb3ff0b7";
 const AVATAR_SURYA = "/images/panel/avatar-surya.svg?v=2";
+/** Tema "Aegean" hanya untuk akun Surya dan Lea. */
+const AEGEAN_IDS = [SURYA_ID, "4756ea6b-fe8e-471a-b39e-23a2fb29f595"];
 
 type PanelTheme = "berry" | "sunflower" | "tropical" | "aegean";
 const THEME_KEY = "samaqu:panel-theme";
@@ -41,7 +43,7 @@ const THEMES: { id: PanelTheme; label: string; hint: string }[] = [
   { id: "berry", label: "Berry", hint: "Tema default SAMAQU" },
   { id: "sunflower", label: "Bunga Matahari", hint: "Hijau daun + kuning kelopak" },
   { id: "tropical", label: "Tropical Beach", hint: "Laguna, koral, krem pantai" },
-  { id: "aegean", label: "Aegean", hint: "Khusus Surya: biru, linen, merah" },
+  { id: "aegean", label: "Aegean", hint: "Biru, linen, merah" },
 ];
 /** Kelas CSS module per tema. Berry = tema dasar (tanpa kelas tambahan). */
 const THEME_APP_CLASS: Record<PanelTheme, string> = {
@@ -290,8 +292,9 @@ export default function PanelShell({ children }: { children: ReactNode }) {
   const [themePilihan, setTheme] = useState<PanelTheme>("berry");
   const [themeOpen, setThemeOpen] = useState(false);
   const milikSurya = me?.userId === SURYA_ID;
-  // Tema tersimpan di browser, bukan di akun: kalau akun lain login di browser yang sama, tema Surya tidak ikut dipakai.
-  const theme: PanelTheme = themePilihan === "aegean" && me && !milikSurya ? "berry" : themePilihan;
+  const bolehAegean = AEGEAN_IDS.includes(me?.userId ?? "");
+  // Tema tersimpan di browser, bukan di akun: kalau akun lain login di browser yang sama, tema Aegean tidak ikut dipakai.
+  const theme: PanelTheme = themePilihan === "aegean" && me && !bolehAegean ? "berry" : themePilihan;
   /**
    * Sidebar terlipat (mode ikon, desktop saja). Nilai asli dibaca dari atribut
    * `data-panel-sidebar` yang dipasang script di layout SEBELUM render pertama, jadi
@@ -881,7 +884,7 @@ export default function PanelShell({ children }: { children: ReactNode }) {
                   aria-label="Tutup pilihan tema"
                 />
                 <div className={styles.themeMenu} role="menu">
-                  {THEMES.filter((option) => option.id !== "aegean" || milikSurya).map((option) => {
+                  {THEMES.filter((option) => option.id !== "aegean" || bolehAegean).map((option) => {
                     const active = theme === option.id;
                     return (
                       <button

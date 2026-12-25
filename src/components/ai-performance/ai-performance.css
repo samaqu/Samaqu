@@ -70,7 +70,8 @@ a.aip-kartu:hover { border-color: var(--ra); }
 .aip-laporan { display: grid; gap: 16px; }
 .aip-laporan > section { border-color: var(--rl); border-radius: 20px; background: var(--kartu); box-shadow: none; }
 .aip-laporan :is(.bg-white, .bg-\[\#F9FAFB\], .bg-\[\#EFEFF1\]:not(section)) { background-color: var(--rs2); box-shadow: none; }
-.aip-laporan button.bg-\[\#EFEFF1\], .aip-laporan :is(.bg-slate-900, .bg-zinc-900, .bg-zinc-800) { background-color: var(--ra); color: #fff; }
+/* `.ops-root.panel-ops` wajib: tema Bunga Matahari dan Tropical mewarnai `.text-slate-900` jadi gelap dengan selektor sekuat itu. */
+.ops-root.panel-ops .aip-laporan :is(button.bg-\[\#EFEFF1\], .bg-slate-900, .bg-zinc-900, .bg-zinc-800) { background-color: var(--ra); color: #fff; }
 .aip-laporan :is(.bg-zinc-100, .bg-zinc-200, .bg-\[\#E4E4E7\], .bg-\[\#F3F4F6\]) { background-color: var(--rs); }
 .aip-laporan :is(.text-\[\#374151\], .text-zinc-900:not(.bg-zinc-900 *), .text-slate-700, .text-zinc-700) { color: var(--ri); }
 .aip-laporan :is(.text-slate-400, .text-slate-500, .text-zinc-500, .text-zinc-400) { color: var(--rm); }
