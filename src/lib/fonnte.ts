@@ -888,7 +888,8 @@ export function buildOrderCancelledMessage(order: OrderCancelledNotification): s
 /** Kirim satu pesan ke customer memakai token jalur customer. Tidak pernah melempar error. */
 async function sendToCustomer(
   customerWhatsapp: string | null | undefined,
-  message: string
+  message: string,
+  opts: { url?: string; filename?: string } = {}
 ): Promise<boolean> {
   const { customer } = await getFonnteConfigs();
   if (!customer.enabled || !customer.token) return false;
@@ -896,7 +897,7 @@ async function sendToCustomer(
   const target = normalizeWhatsappTarget(String(customerWhatsapp ?? ""));
   if (!target) return false;
 
-  return sendFonnteMessage(customer.token, target, message);
+  return sendFonnteMessage(customer.token, target, message, opts);
 }
 
 /**
@@ -954,6 +955,15 @@ export async function notifyCustomerOrderPaid(order: OrderPaidNotification): Pro
       nomor: order.orderNumber,
       total: rupiah(order.total),
     }),
+  );
+}
+
+/** Bubble kedua sesudah "pembayaran diterima": video cara buat password dan pantau pesanan, dengan link akunnya. */
+export async function notifyCustomerAccountVideo(customerWhatsapp: string, activationUrl: string): Promise<boolean> {
+  return sendToCustomer(
+    customerWhatsapp,
+    `Ini cara pantau pesanannya ya Ka. Buat password dulu di sini, cukup sekali (berlaku 7 hari):\n${activationUrl}`,
+    { url: `${SITE_URL}/video/habis-order.mp4`, filename: "habis-order.mp4" },
   );
 }
 
