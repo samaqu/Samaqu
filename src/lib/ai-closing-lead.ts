@@ -12,7 +12,9 @@ import {
   type BestSellerItem,
 } from "@/lib/best-sellers";
 import { OPEN_ORDER_ADDON_TARGET_ID } from "@/lib/open-order-config";
+import { normalizeLeadPhone } from "@/lib/ops-lead-sync";
 import { COVER_PRODUCT_IDS } from "@/lib/promo-fch-report";
+import { orderRevenue } from "@/lib/transaksi";
 
 const PAGE = 1000;
 
@@ -29,6 +31,8 @@ export interface LeadBulan {
   pic: string | null;
   nominal: number | null;
   order_number: string | null;
+  kontak?: string | null;
+  tanggal?: string | null;
 }
 
 /** Semua lead bertanggal di bulan itu (WIB). */
@@ -40,7 +44,7 @@ export async function leadsBulan(
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await admin
       .from("leads")
-      .select("status, pic, nominal, order_number")
+      .select("status, pic, nominal, order_number, kontak, tanggal")
       .gte("tanggal", `${month.value}-01`)
       .lte("tanggal", `${month.value}-${String(month.daysInMonth).padStart(2, "0")}`)
       .order("id")
@@ -59,6 +63,76 @@ export function hitungClosing(rows: LeadBulan[], milik: (pic: string | null) => 
     count: closing.length,
     nominal: closing.reduce((sum, r) => sum + (Number(r.nominal) || 0), 0),
     orderNumbers: [...new Set(closing.map((r) => r.order_number).filter((n): n is string => Boolean(n)))],
+  };
+}
+
+export interface OrderBulan {
+  order_number: string;
+  customer_whatsapp: string | null;
+  created_at: string;
+  status: string | null;
+  total: number | null;
+  shipping_cost: number | null;
+}
+
+/** Pesanan bulan itu yang tidak tersambung ke lead mana pun (calon order ulang). Pesanan reseller tidak ikut. */
+export async function orderTanpaLead(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  month: { startIso: string; endIso: string },
+): Promise<OrderBulan[]> {
+  const orders: OrderBulan[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin
+      .from("orders")
+      .select("order_number, customer_whatsapp, created_at, status, total, shipping_cost")
+      .is("reseller_id", null)
+      .gte("created_at", month.startIso)
+      .lt("created_at", month.endIso)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    orders.push(...((data || []) as OrderBulan[]));
+    if (!data || data.length < PAGE) break;
+  }
+  const terpakai = new Set<string>();
+  const nomor = orders.map((o) => o.order_number);
+  for (let i = 0; i < nomor.length; i += 100) {
+    const { data, error } = await admin.from("leads").select("order_number").in("order_number", nomor.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+    for (const l of data || []) terpakai.add(String(l.order_number));
+  }
+  return orders.filter((o) => isValidSaleOrder(o.status) && !terpakai.has(o.order_number));
+}
+
+const tanggalWib = (iso: string) => new Date(Date.parse(iso) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/**
+ * Order ulang: customer yang lead-nya masuk dan closing di bulan itu, lalu beli lagi di bulan yang sama (satu lead hanya
+ * tersambung ke satu pesanan, jadi pesanan berikutnya dihitung di sini). Ikut bonus admin (Surya, 26 Des 2026).
+ */
+export function hitungOrderUlang(rows: LeadBulan[], orders: OrderBulan[], milik: (pic: string | null) => boolean): ClosingAi {
+  const mulai = new Map<string, string>();
+  // Closing yang belum tersambung ke pesanan: pesanan pertamanya sudah terwakili nominal lead, jangan dihitung dua kali.
+  const belumTersambung = new Map<string, number>();
+  for (const r of rows) {
+    const hp = normalizeLeadPhone(r.kontak);
+    if (r.status !== "closing" || !milik(r.pic) || hp.length < 8 || !r.tanggal) continue;
+    if (!mulai.has(hp) || r.tanggal < mulai.get(hp)!) mulai.set(hp, r.tanggal);
+    if (!r.order_number) belumTersambung.set(hp, (belumTersambung.get(hp) || 0) + 1);
+  }
+  const ulang = [...orders].sort((a, b) => a.created_at.localeCompare(b.created_at)).filter((o) => {
+    const hp = normalizeLeadPhone(o.customer_whatsapp);
+    const sejak = mulai.get(hp);
+    if (sejak === undefined || tanggalWib(o.created_at) < sejak) return false;
+    const sisa = belumTersambung.get(hp) || 0;
+    if (sisa > 0) belumTersambung.set(hp, sisa - 1);
+    return sisa === 0;
+  });
+  return {
+    count: ulang.length,
+    // Harga produk tanpa ongkir, sama dengan nominal lead.
+    nominal: ulang.reduce((sum, o) => sum + orderRevenue({ total: o.total, shipping_cost: o.shipping_cost }), 0),
+    orderNumbers: ulang.map((o) => o.order_number),
   };
 }
 

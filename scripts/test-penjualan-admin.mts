@@ -1,6 +1,6 @@
 /** Jalankan: npx tsx scripts/test-penjualan-admin.mts */
 import assert from "node:assert/strict";
-import { buangCoverGratis, growth, hitungClosing, previousMonth, type LeadBulan } from "../src/lib/ai-closing-lead";
+import { buangCoverGratis, growth, hitungClosing, hitungOrderUlang, previousMonth, type LeadBulan } from "../src/lib/ai-closing-lead";
 import { aggregateBestSellers, allocateOrderDiscounts, type BestSellerItem } from "../src/lib/best-sellers";
 import { isOwnLead } from "../src/lib/lead-guard";
 
@@ -50,4 +50,21 @@ const lama: BestSellerItem[] = [
   { order_id: "o2", product_id: "cover-hanger", quantity: 2, price: 0 },
 ];
 assert.equal(buangCoverGratis(lama, new Map([["o2", 30000]])), 3);
+
+// Order ulang: lead closing bulan itu, nomor sama (format bebas), pesanan sejak tanggal lead.
+const punya = (kontak: string, tanggal: string, pic = "Lea", status = "closing"): LeadBulan => ({ pic, status, nominal: 1, order_number: "X", kontak, tanggal });
+const pesan = (order_number: string, hp: string, created_at: string, total = 400000) => ({ order_number, customer_whatsapp: hp, created_at, status: "diproses", total, shipping_cost: 25000 });
+const leadsUji = [punya("081200000001", "2026-12-10"), punya("081200000002", "2026-12-10", "Agent"), punya("081200000003", "2026-12-10", "Lea", "belum_closing"), punya("@akun_ig", "2026-12-10")];
+const pesananUji = [
+  pesan("U-1", "6281200000001", "2026-12-12T03:00:00Z"),
+  pesan("U-2", "0812-0000-0001", "2026-12-09T18:00:00Z"), // 10 Des 01.00 WIB
+  pesan("U-3", "081200000001", "2026-12-09T10:00:00Z"), // sebelum lead masuk
+  pesan("U-4", "081200000002", "2026-12-12T03:00:00Z"),
+  pesan("U-5", "081200000003", "2026-12-12T03:00:00Z"),
+  pesan("U-6", "", "2026-12-12T03:00:00Z"),
+];
+assert.deepEqual(hitungOrderUlang(leadsUji, pesananUji, lea), { count: 2, nominal: 750000, orderNumbers: ["U-2", "U-1"] });
+// Closing belum tersambung: pesanan pertamanya bukan order ulang.
+assert.deepEqual(hitungOrderUlang([{ ...leadsUji[0], order_number: null }], pesananUji, lea).orderNumbers, ["U-1"]);
+assert.deepEqual(hitungOrderUlang([], pesananUji, lea), { count: 0, nominal: 0, orderNumbers: [] });
 console.log("OK");

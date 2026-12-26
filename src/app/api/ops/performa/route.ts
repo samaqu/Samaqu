@@ -3,7 +3,7 @@ import { forbidden, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { wibDay } from "@/lib/absensi";
 import { coverageCounts, effectiveStartMs, loadEpisodes, loadLeadRows, loadSlaConfig, resolveRange } from "@/lib/performa-data";
-import { growth, hitungClosing, leadsBulan, previousMonth, productsSold } from "@/lib/ai-closing-lead";
+import { growth, hitungClosing, hitungOrderUlang, leadsBulan, orderTanpaLead, previousMonth, productsSold } from "@/lib/ai-closing-lead";
 import { isOwnLead } from "@/lib/lead-guard";
 import type { CatatanNilai, NilaiHari } from "@/lib/nilai-kerja";
 import { jakartaMonthBounds } from "@/lib/ops-followup";
@@ -92,9 +92,12 @@ async function nilaiPerAdmin(db: Db, bulan: string, userIds: string[]) {
 /** Hasil jualan per admin sebulan. Rumus closing dan nominal sama dengan AI Performance (`lib/ai-closing-lead.ts`). */
 async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
   const month = jakartaMonthBounds(value);
-  const [rows, lalu, followup, nilai] = await Promise.all([
+  const bulanLalu = jakartaMonthBounds(previousMonth(month.value));
+  const [rows, lalu, orders, ordersLalu, followup, nilai] = await Promise.all([
     leadsBulan(db, month),
-    leadsBulan(db, jakartaMonthBounds(previousMonth(month.value))),
+    leadsBulan(db, bulanLalu),
+    orderTanpaLead(db, month),
+    orderTanpaLead(db, bulanLalu),
     followupPerAdmin(db, month.startIso, month.endIso),
     nilaiPerAdmin(db, month.value, orang.map((o) => o.userId)),
   ]);
@@ -103,19 +106,23 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
       const milik = (pic: string | null) => isOwnLead({ name: o.name, email: o.email, role: "admin" }, pic);
       const kini = hitungClosing(rows, milik);
       const dulu = hitungClosing(lalu, milik);
+      const ulang = hitungOrderUlang(rows, orders, milik);
+      const nominal = kini.nominal + ulang.nominal;
+      const nominalLalu = dulu.nominal + hitungOrderUlang(lalu, ordersLalu, milik).nominal;
       const tanpaOrder = hitungClosing(rows.filter((r) => !r.order_number), milik);
       return {
         userId: o.userId,
         name: o.name,
         leads: rows.filter((r) => milik(r.pic)).length,
         closing: kini.count,
-        nominal: kini.nominal,
+        nominal,
+        ulang: { count: ulang.count, nominal: ulang.nominal },
         tanpaOrder: { closing: tanpaOrder.count, nominal: tanpaOrder.nominal },
-        growth: { closing: growth(kini.count, dulu.count), nominal: growth(kini.nominal, dulu.nominal) },
+        growth: { closing: growth(kini.count, dulu.count), nominal: growth(nominal, nominalLalu) },
         nilai: nilai(o.userId),
         followup: followup.get(o.email.toLowerCase())?.size || 0,
         // Daftar produk gagal dimuat = bagian itu kosong, angka lain tetap tampil.
-        produk: await productsSold(db, kini.orderNumbers, true).catch((error) => {
+        produk: await productsSold(db, [...kini.orderNumbers, ...ulang.orderNumbers], true).catch((error) => {
           console.error("[PERFORMA] Gagal menghitung produk terjual:", error instanceof Error ? error.message : error);
           return null;
         }),

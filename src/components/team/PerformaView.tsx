@@ -63,7 +63,10 @@ interface Jual {
   name: string;
   leads: number;
   closing: number;
+  /** Closing dari lead + order ulang (dasar bonus). */
   nominal: number;
+  /** Customer dari lead bulan itu yang beli lagi di bulan yang sama. */
+  ulang: { count: number; nominal: number };
   /** Closing yang belum punya nomor pesanan: masuk penjualan, tapi barangnya tidak diketahui. */
   tanpaOrder: { closing: number; nominal: number };
   growth: { closing: number | null; nominal: number | null };
@@ -291,7 +294,7 @@ export default function PerformaView() {
           <div className="aip-hasil">
             <small>Penjualan {jual.name}</small>
             <strong><CountUp value={jual.nominal} format={rp} duration={1000} /></strong>
-            <p>{jual.closing ? `${bulat(jual.closing)} closing, rata-rata ${rp(jual.nominal / jual.closing)}. ` : "Belum ada closing di bulan ini. "}<span>{beda(jual.growth.nominal)}</span></p>
+            <p>{jual.closing ? `${bulat(jual.closing)} closing${jual.ulang.count ? ` + ${bulat(jual.ulang.count)} order ulang` : ""}, rata-rata ${rp(jual.nominal / (jual.closing + jual.ulang.count))}. ` : "Belum ada closing di bulan ini. "}<span>{beda(jual.growth.nominal)}</span></p>
           </div>
         ) : null}
         {data && cfg ? (
@@ -376,6 +379,10 @@ function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: numb
         </KpiCard>
       </div>
 
+      {jual.ulang.count ? (
+        <p className="prf-info"><b>Termasuk {jual.ulang.count} order ulang, {rp(jual.ulang.nominal)}.</b> Customer yang lead-nya masuk {periode} lalu beli lagi di bulan yang sama. Ikut dihitung ke bonus.</p>
+      ) : null}
+
       <div className="aip-laporan">
         <ProdukTerjualAi data={jual.produk} periode={periode} penjual={jual.name} />
       </div>
@@ -388,7 +395,7 @@ function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: numb
 
       <details className="aip-catatan">
         <summary>Cara angka ini dihitung</summary>
-        Lead dan closing dihitung dari lead yang PIC-nya {jual.name}, menurut tanggal lead masuk. Rumusnya sama dengan AI Performance. Penjualan hanya harga produk, tanpa ongkir, dan bonus adalah 1% dari angka itu dikali persen nilai kerja (lihat tab Nilai kerja). Follow-up dihitung satu kali per customer.
+        Lead dan closing dihitung dari lead yang PIC-nya {jual.name}, menurut tanggal lead masuk. Kalau customer itu beli lagi di bulan yang sama, order ulangnya ikut dihitung. Penjualan hanya harga produk, tanpa ongkir, dan bonus adalah 1% dari angka itu dikali persen nilai kerja (lihat tab Nilai kerja). Follow-up dihitung satu kali per customer.
       </details>
     </>
   );
