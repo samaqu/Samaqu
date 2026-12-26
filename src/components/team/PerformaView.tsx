@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle, FileDown, Gauge, Loader2, MessageSquare, RefreshCw, Timer, UserPlus, Users, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle, FileDown, Gauge, Loader2, MessageSquare, RefreshCw, Timer, UserPlus, Users, Zap, Wallet } from "lucide-react";
 import CountUp from "@/components/admin/CountUp";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
@@ -431,13 +431,19 @@ export default function PerformaView() {
   );
 }
 
+/** Bonus admin: 1% dari nominal closing, menurut bulan lead masuk (keputusan Surya, 26 Des 2026). */
+const BONUS = 0.01;
+
 /** Hasil jualan satu admin sebulan, susunannya sama dengan AI Performance. */
 function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: number; periode: string }) {
   const porsiLead = totalLeads ? (jual.leads / totalLeads) * 100 : 0;
   const angka = (v: number) => <CountUp value={v} format={bulat} />;
   return (
     <>
-      <div className="aip-kpi prf-tiga">
+      <div className="aip-kpi">
+        <KpiCard label="Bonus" value={<CountUp value={jual.nominal * BONUS} format={rp} />} icon={<Wallet size={18} />}>
+          1% dari penjualan {rp(jual.nominal)}
+        </KpiCard>
         <KpiCard label="Lead dicatat" value={angka(jual.leads)} icon={<UserPlus size={18} />} porsi={porsiLead}>
           {id(porsiLead)}% dari {bulat(totalLeads)} lead baru
         </KpiCard>
@@ -459,7 +465,7 @@ function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: numb
 
       <details className="aip-catatan">
         <summary>Cara angka ini dihitung</summary>
-        Lead dan closing dihitung dari lead yang PIC-nya {jual.name}, menurut tanggal lead masuk. Rumusnya sama dengan AI Performance. Penjualan hanya harga produk, tanpa ongkir. Follow-up dihitung satu kali per customer.
+        Lead dan closing dihitung dari lead yang PIC-nya {jual.name}, menurut tanggal lead masuk. Rumusnya sama dengan AI Performance. Penjualan hanya harga produk, tanpa ongkir, dan bonus adalah 1% dari angka itu. Follow-up dihitung satu kali per customer.
       </details>
     </>
   );
