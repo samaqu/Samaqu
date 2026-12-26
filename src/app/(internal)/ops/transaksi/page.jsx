@@ -547,6 +547,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
       list.filter((o) => SALE_STATUSES.includes(o.status) && cocok(o.date_wib)).reduce((sum, o) => sum + orderRevenue(o), 0);
     let dulu;
     let label;
+    let penuh = null; // bulan berjalan: total bulan lalu sebulan penuh, supaya tidak disangka itu pembandingnya
     if (selectedDate) {
       const kemarin = new Date(Date.parse(`${selectedDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
       dulu = omset(kemarin >= start ? orders : ordersLalu, (d) => d === kemarin);
@@ -556,9 +557,10 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
       const berjalan = start.slice(0, 7) === hariIni.slice(0, 7);
       const sampai = berjalan ? Math.min(Number(hariIni.slice(8)), bulanLalu.getUTCDate()) : 31;
       dulu = omset(ordersLalu, (d) => Number(String(d).slice(8)) <= sampai);
+      if (berjalan) penuh = { nama: MONTHS[bulanLalu.getUTCMonth()], omset: omset(ordersLalu, () => true) };
       label = berjalan ? `1 sampai ${sampai} ${namaBulan}` : MONTHS[bulanLalu.getUTCMonth()];
     }
-    return dulu > 0 ? { omset: dulu, persen: ((panelKpis.revenue - dulu) / dulu) * 100, label } : null;
+    return dulu > 0 ? { omset: dulu, persen: ((panelKpis.revenue - dulu) / dulu) * 100, label, penuh } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- bulanLalu ditentukan oleh year + month (lewat start)
   }, [ordersLalu, orders, selectedDate, start, panelKpis.revenue]);
 
@@ -837,7 +839,19 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         )}
         {!isPoPage ? (
           <p className="ks-ket">
-            {!isLoading && pembanding ? <span>Omset {pembanding.label} <b>Rp {formatRupiah(pembanding.omset)}</b></span> : null}
+            {!isLoading && pembanding ? (
+              <span>
+                {pembanding.persen >= 0 ? "Naik" : "Turun"} dibanding {pembanding.label}: <b>Rp {formatRupiah(pembanding.omset)}</b>
+              </span>
+            ) : null}
+            {!isLoading && pembanding?.penuh ? (
+              <span>
+                {pembanding.penuh.nama} sebulan penuh: <b>Rp {formatRupiah(pembanding.penuh.omset)}</b>,{" "}
+                {panelKpis.revenue < pembanding.penuh.omset
+                  ? `kurang Rp ${formatRupiah(pembanding.penuh.omset - panelKpis.revenue)} lagi`
+                  : `sudah lewat Rp ${formatRupiah(panelKpis.revenue - pembanding.penuh.omset)}`}
+              </span>
+            ) : null}
             {/* Aturan hitung omset (sama dengan AI Performance): produk saja, tanpa ongkir, tanpa batal. */}
             <span>Harga produk saja, tanpa ongkir dan pesanan batal</span>
           </p>
