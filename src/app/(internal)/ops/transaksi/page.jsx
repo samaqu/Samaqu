@@ -40,7 +40,6 @@ import { isResellerOrderNumber } from "@/lib/reseller/order-number";
 import StageIcon from "@/components/ops/transaksi/StageIcon";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import CountUp from "@/components/admin/CountUp";
-import IlustrasiKartu from "@/components/ops/transaksi/IlustrasiKartu";
 import { MONTHS, SOURCE_STYLES, formatRupiah, formatTanggalSingkatID, itemVariantText, pad } from "@/components/ops/transaksi/transaksi-format";
 import { useToast } from "@/components/ops/ui/use-toast";
 import "@/app/(internal)/panel-admin/panel-transaksi.css";
@@ -530,6 +529,39 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     };
   }, [orders, selectedDate]);
 
+  // Naik turun omset. Bulan berjalan dibandingkan dengan tanggal yang SAMA bulan lalu (1-26 Des vs 1-26 Nov), satu tanggal
+  // dibandingkan dengan hari sebelumnya. Rumus omsetnya sama dengan kartu.
+  const bulanLalu = new Date(Date.UTC(year, month, 0)); // hari terakhir bulan lalu
+  const kunciLalu = bulanLalu.toISOString().slice(0, 7);
+  const { data: ordersLalu } = useQuery({
+    queryKey: ["transaksi", "orders", `${kunciLalu}-01`, bulanLalu.toISOString().slice(0, 10)],
+    queryFn: () => base44.entities.Transaction.orders({ start: `${kunciLalu}-01`, end: bulanLalu.toISOString().slice(0, 10) }),
+    enabled: !isPoPage,
+    staleTime: 10 * 60_000,
+  });
+  const pembanding = useMemo(() => {
+    if (!ordersLalu) return null;
+    const hariIni = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    if (start > hariIni) return null;
+    const omset = (list, cocok) =>
+      list.filter((o) => SALE_STATUSES.includes(o.status) && cocok(o.date_wib)).reduce((sum, o) => sum + orderRevenue(o), 0);
+    let dulu;
+    let label;
+    if (selectedDate) {
+      const kemarin = new Date(Date.parse(`${selectedDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+      dulu = omset(kemarin >= start ? orders : ordersLalu, (d) => d === kemarin);
+      label = "dari hari sebelumnya,";
+    } else {
+      const namaBulan = MONTHS[bulanLalu.getUTCMonth()].slice(0, 3);
+      const berjalan = start.slice(0, 7) === hariIni.slice(0, 7);
+      const sampai = berjalan ? Math.min(Number(hariIni.slice(8)), bulanLalu.getUTCDate()) : 31;
+      dulu = omset(ordersLalu, (d) => Number(String(d).slice(8)) <= sampai);
+      label = berjalan ? `dari 1 sampai ${sampai} ${namaBulan},` : `dari ${MONTHS[bulanLalu.getUTCMonth()]},`;
+    }
+    return dulu > 0 ? { omset: dulu, persen: ((panelKpis.revenue - dulu) / dulu) * 100, label } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bulanLalu ditentukan oleh year + month (lewat start)
+  }, [ordersLalu, orders, selectedDate, start, panelKpis.revenue]);
+
   // Tab = TAHAP resmi aplikasi (`ORDER_STAGE_TABS_VISIBLE` order-flow — SAMA dengan halaman
   // Pesanan admin). "Belum di Packing" SENGAJA tidak jadi tab: ia sub-status dari `diproses`
   // dan tampil sebagai chip filter di baris filter (lihat `belumDipacking` di bawah).
@@ -771,7 +803,6 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         ) : (
         <section className={isPanel ? "ks ks-tx" : "ks"}>
           <div className="card k">
-            {isPanel ? <IlustrasiKartu jenis="transaksi" /> : null}
             <small>Total transaksi</small>
             <b><CountUp value={isLoading ? 0 : panelKpis.total} format={angkaBulat} duration={1200} /></b>
             {/* Keterangan kartu (permintaan pemilik 2026-10-24): angka besar = transaksi diakui
@@ -782,9 +813,16 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             <i>{SALE_BASIS_NOTE}</i>
           </div>
           <div className="card k">
-            {isPanel ? <IlustrasiKartu jenis="omset" /> : null}
             <small>{selectedDate ? "Omset tanggal ini" : "Omset bulan ini"}</small>
             <b><CountUp value={isLoading ? 0 : panelKpis.revenue} format={(n) => `Rp ${formatRupiah(Math.round(n))}`} duration={1200} /></b>
+            {!isLoading && pembanding ? (
+              <p className="k-banding">
+                <span className={pembanding.persen >= 0 ? "naik" : "turun"}>
+                  {pembanding.persen >= 0 ? "Naik" : "Turun"} {Math.abs(pembanding.persen).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
+                </span>
+                {pembanding.label} Rp {formatRupiah(pembanding.omset)}
+              </p>
+            ) : null}
             {/* Aturan hitung omset (sama dengan AI Performance): produk saja, tanpa ongkir, tanpa batal. */}
             {isPanel ? (
               <i>Harga produk saja, tanpa ongkir dan batal</i>
@@ -797,13 +835,11 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             )}
           </div>
           <div className="card k">
-            {isPanel ? <IlustrasiKartu jenis="bayar" /> : null}
             <small>Belum bayar</small>
             <b style={{ color: "#c76f00" }}><CountUp value={isLoading ? 0 : panelKpis.unpaid} format={angkaBulat} duration={1200} /></b>
             <i>Perlu follow-up</i>
           </div>
           <div className="card k">
-            {isPanel ? <IlustrasiKartu jenis="proses" /> : null}
             <small>Perlu diproses</small>
             <b style={{ color: "#2e64c9" }}><CountUp value={isLoading ? 0 : panelKpis.toProcess} format={angkaBulat} duration={1200} /></b>
             <i>Packing + siap kirim</i>

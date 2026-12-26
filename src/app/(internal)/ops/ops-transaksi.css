@@ -26,6 +26,10 @@
 .ops-tx .k small { color: #64748b; font-size: 12px; font-weight: 600; }
 .ops-tx .k b { display: block; font-size: 24px; margin-top: 6px; font-weight: 800; }
 .ops-tx .k i { font-style: normal; font-size: 11px; color: #64748b; }
+.ops-tx .k-banding { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: #475569; }
+.ops-tx .k-banding span { padding: 3px 10px; border-radius: 999px; font-weight: 800; white-space: nowrap; }
+.ops-tx .k-banding .naik { background: #e2f5ea; color: #17714a; }
+.ops-tx .k-banding .turun { background: #fde8e8; color: #a32018; }
 .ops-tx .k .k-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ops-tx .k .k-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .ops-tx .k .k-chip svg { flex: none; }
