@@ -1,6 +1,6 @@
 /** Jalankan: npx tsx scripts/test-penjualan-admin.mts */
 import assert from "node:assert/strict";
-import { growth, hitungClosing, previousMonth, type LeadBulan } from "../src/lib/ai-closing-lead";
+import { buangCoverGratis, growth, hitungClosing, previousMonth, type LeadBulan } from "../src/lib/ai-closing-lead";
 import { aggregateBestSellers, allocateOrderDiscounts, type BestSellerItem } from "../src/lib/best-sellers";
 import { isOwnLead } from "../src/lib/lead-guard";
 
@@ -32,12 +32,22 @@ const barang: BestSellerItem[] = [
   { order_id: "o1", product_id: "cover-hanger", product_name: "Cover & Hanger", color: "Cover Thobe + Hanger", quantity: 2, price: 35000 },
   { order_id: "o1", product_id: "jasa-potong-panjang", product_name: "Jasa Potong Panjang", quantity: 1, price: 35000 },
 ];
-allocateOrderDiscounts(barang, new Map([["o1", 35000]]));
+// Diskon Rp35.000 = 1 dari 2 cover gratis: unitnya hilang, total rupiahnya tetap.
+const diskon = new Map([["o1", 35000]]);
+assert.equal(buangCoverGratis(barang, diskon), 1);
+assert.equal(diskon.get("o1"), 0);
+allocateOrderDiscounts(barang, diskon);
 const lengkap = aggregateBestSellers(barang, katalog, true).series;
 assert.equal(lengkap.totals.revenue, 748000 + 70000 + 35000 - 35000);
 assert.deepEqual(lengkap.rows.map((r) => r.name).sort(), ["Cover Hanger", "Jasa Potong Panjang", "Thobe Hitam"]);
 const biasa = aggregateBestSellers(barang, katalog);
 assert.deepEqual(biasa.series.rows.map((r) => r.name), ["Thobe Hitam"]);
-assert.equal(biasa.cover.units, 2);
+assert.equal(biasa.cover.units, 1);
 assert.equal(biasa.layanan.units, 1);
+// Harga cover lama Rp30.000 yang tertutup diskon, dan cover Rp0, sama-sama gratis.
+const lama: BestSellerItem[] = [
+  { order_id: "o2", product_id: "cover-hanger", quantity: 1, price: 30000 },
+  { order_id: "o2", product_id: "cover-hanger", quantity: 2, price: 0 },
+];
+assert.equal(buangCoverGratis(lama, new Map([["o2", 30000]])), 3);
 console.log("OK");

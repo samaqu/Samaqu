@@ -33,18 +33,16 @@ const AVATAR =
 /** Akun Surya: foto profil sendiri. */
 const SURYA_ID = "5d1e89d1-c423-4550-a41f-9f89eb3ff0b7";
 const AVATAR_SURYA = "/images/panel/avatar-surya.svg?v=2";
-/** Tema "Aegean" hanya untuk akun Surya dan Lea. */
-const AEGEAN_IDS = [SURYA_ID, "4756ea6b-fe8e-471a-b39e-23a2fb29f595"];
 
 type PanelTheme = "berry" | "sunflower" | "tropical" | "aegean";
 const THEME_KEY = "samaqu:panel-theme";
 /** Status lipat sidebar (dipakai lagi saat halaman dibuka ulang / pindah halaman). */
 const SIDEBAR_KEY = "samaqu:panel-sidebar";
 const THEMES: { id: PanelTheme; label: string; hint: string }[] = [
+  { id: "aegean", label: "Aegean", hint: "Biru, linen, merah" },
   { id: "berry", label: "Berry", hint: "Mulberry, raspberry, hijau daun" },
   { id: "sunflower", label: "Bunga Matahari", hint: "Hijau daun + kuning kelopak" },
   { id: "tropical", label: "Tropical Beach", hint: "Laguna, koral, krem pantai" },
-  { id: "aegean", label: "Aegean", hint: "Biru, linen, merah" },
 ];
 /** Kelas CSS module per tema. */
 const THEME_APP_CLASS: Record<PanelTheme, string> = {
@@ -60,7 +58,7 @@ const THEME_SWATCH_CLASS: Record<PanelTheme, string> = {
   tropical: styles.themeSwatchTropical,
   aegean: styles.themeSwatchAegean,
 };
-const themeLabel = (id: PanelTheme) => THEMES.find((option) => option.id === id)?.label ?? "Berry";
+const themeLabel = (id: PanelTheme) => THEMES.find((option) => option.id === id)?.label ?? "Aegean";
 
 type IconName = "home" | "card" | "box" | "users" | "spark" | "return" | "star" | "reseller" | "tag" | "alert" | "clock" | "clipboard" | "dashboard" | "chat" | "logout";
 
@@ -300,12 +298,9 @@ export default function PanelShell({ children }: { children: ReactNode }) {
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [themePilihan, setTheme] = useState<PanelTheme>("berry");
+  const [theme, setTheme] = useState<PanelTheme>("aegean");
   const [themeOpen, setThemeOpen] = useState(false);
   const milikSurya = me?.userId === SURYA_ID;
-  const bolehAegean = AEGEAN_IDS.includes(me?.userId ?? "");
-  // Tema tersimpan di browser, bukan di akun: kalau akun lain login di browser yang sama, tema Aegean tidak ikut dipakai.
-  const theme: PanelTheme = themePilihan === "aegean" && me && !bolehAegean ? "berry" : themePilihan;
   /**
    * Sidebar terlipat (mode ikon, desktop saja). Nilai asli dibaca dari atribut
    * `data-panel-sidebar` yang dipasang script di layout SEBELUM render pertama, jadi
@@ -895,7 +890,7 @@ export default function PanelShell({ children }: { children: ReactNode }) {
                   aria-label="Tutup pilihan tema"
                 />
                 <div className={styles.themeMenu} role="menu">
-                  {THEMES.filter((option) => option.id !== "aegean" || bolehAegean).map((option) => {
+                  {THEMES.map((option) => {
                     const active = theme === option.id;
                     return (
                       <button

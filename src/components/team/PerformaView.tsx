@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle, FileDown, Gauge, Loader2, MessageSquare, RefreshCw, Timer, UserPlus, Users, Zap, Wallet } from "lucide-react";
 import CountUp from "@/components/admin/CountUp";
-import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
+import BarangTerjual, { type BarangData } from "./BarangTerjual";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import { supabase } from "@/lib/supabase";
 import { wibDay } from "@/lib/absensi";
@@ -75,7 +75,7 @@ interface Jual {
   tanpaOrder: { closing: number; nominal: number };
   growth: { closing: number | null; nominal: number | null };
   followup: number;
-  produk: ProdukTerjualData | null;
+  produk: BarangData | null;
 }
 /** Jawaban per bulan (tab Penjualan). */
 interface DataJual {
@@ -457,14 +457,7 @@ function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: numb
         </KpiCard>
       </div>
 
-      <div className="aip-laporan">
-        <ProdukTerjualAi data={jual.produk} periode={periode} penjual={jual.name} />
-      </div>
-      {jual.produk && jual.tanpaOrder.closing > 0 ? (
-        <p className="prf-info">
-          Barang di atas {rp(jual.produk.modes.series.totals.revenue)}, ditambah {rp(jual.tanpaOrder.nominal)} dari {jual.tanpaOrder.closing} closing yang belum punya nomor pesanan. <b>Total penjualan {rp(jual.nominal)}.</b>
-        </p>
-      ) : null}
+      <BarangTerjual data={jual.produk} nama={jual.name} periode={periode} nominal={jual.nominal} tanpaOrder={jual.tanpaOrder} />
 
       <details className="aip-catatan">
         <summary>Cara angka ini dihitung</summary>

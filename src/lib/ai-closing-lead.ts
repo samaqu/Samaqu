@@ -12,6 +12,8 @@ import {
   type BestSellerItem,
 } from "@/lib/best-sellers";
 import { OPEN_ORDER_ADDON_TARGET_ID } from "@/lib/open-order-config";
+import { isVideoUrl } from "@/lib/product-thumbnail";
+import { COVER_PRODUCT_IDS } from "@/lib/promo-fch-report";
 
 const PAGE = 1000;
 
@@ -80,9 +82,32 @@ export function growth(current: number, previous: number): number | null {
 }
 
 /**
+ * Buang unit cover gratis (harga Rp0, atau seharga penuh tertutup diskon pesanan) beserta diskon yang menggratiskannya, jadi total
+ * rupiah pesanan tidak berubah. Mengubah `items` dan `discountByOrder` di tempat; hasil = jumlah unit gratis.
+ */
+export function buangCoverGratis(items: BestSellerItem[], discountByOrder: Map<string, number>): number {
+  let gratis = 0;
+  for (const [orderId, discount] of discountByOrder) {
+    let sisa = discount;
+    for (const item of items) {
+      if (String(item.order_id) !== orderId || !(COVER_PRODUCT_IDS as readonly string[]).includes(String(item.product_id))) continue;
+      const qty = Number(item.quantity) || 0;
+      const harga = Number(item.price) || 0;
+      const free = harga > 0 ? Math.min(qty, Math.floor(sisa / harga)) : qty;
+      gratis += free;
+      sisa -= free * harga;
+      item.quantity = qty - free;
+    }
+    discountByOrder.set(orderId, sisa);
+  }
+  return gratis;
+}
+
+/**
  * Produk yang terjual: barang di order dari closing yang dihitung (order sah saja), dipakai bot dan per admin.
  * Pakai agregator yang sama dengan Produk Terlaris (semua series satu baris; cover & layanan tidak
- * ikut peringkat kecuali `semua`), omzet sudah dipotong porsi diskon pesanan. Hanya membaca.
+ * ikut peringkat), omzet sudah dipotong porsi diskon pesanan. Hanya membaca.
+ * `semua` (Performa Admin): cover yang dibayar dan jasa ikut jadi barang, cover gratis dihitung di `gratis`, foto disertakan.
  */
 export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNumbers: string[], semua = false) {
   const numbers = [...new Set(orderNumbers)];
@@ -112,19 +137,25 @@ export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, o
     if (error) throw new Error(error.message);
     items.push(...((data || []) as BestSellerItem[]));
   }
+  const gratis = semua ? buangCoverGratis(items, discountByOrder) : 0;
   allocateOrderDiscounts(items, discountByOrder);
 
   const productIds = [
     ...new Set([...items.map((item) => String(item.product_id || "")), OPEN_ORDER_ADDON_TARGET_ID].filter(Boolean)),
   ];
   const catalog: BestSellerCatalogRow[] = [];
+  const foto: Record<string, string> = {};
   for (let i = 0; i < productIds.length; i += CHUNK) {
     const { data, error } = await admin
       .from("products")
-      .select("id, name, category, series, kain, jenis_kain(name)")
+      .select("id, name, category, series, kain, jenis_kain(name), image, images")
       .in("id", productIds.slice(i, i + CHUNK));
     if (error) throw new Error(error.message);
     catalog.push(...((data || []) as unknown as BestSellerCatalogRow[]));
+    for (const row of data || []) {
+      const url = [row.image, ...(Array.isArray(row.images) ? row.images : [])].find((u) => u && !isVideoUrl(String(u)));
+      if (url) foto[String(row.id)] = String(url);
+    }
   }
 
   const aggregate = aggregateBestSellers(items, catalog, semua);
@@ -151,6 +182,7 @@ export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, o
 
   return {
     orders: orderIds.length,
+    ...(semua ? { gratis, foto } : {}),
     modes: { series: shape(aggregate.series), product: shape(aggregate.product) },
   };
 }
