@@ -14,7 +14,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, SlidersHorizontal, XCircle } from "lucide-react";
+import { Check, Plus, SlidersHorizontal } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { base44 } from "@/lib/ops-api";
 import { SALE_BASIS_NOTE, SALE_STATUSES, orderRevenue, saleCount } from "@/lib/transaksi";
@@ -550,13 +550,13 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     if (selectedDate) {
       const kemarin = new Date(Date.parse(`${selectedDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
       dulu = omset(kemarin >= start ? orders : ordersLalu, (d) => d === kemarin);
-      label = "dari hari sebelumnya,";
+      label = "hari sebelumnya";
     } else {
       const namaBulan = MONTHS[bulanLalu.getUTCMonth()].slice(0, 3);
       const berjalan = start.slice(0, 7) === hariIni.slice(0, 7);
       const sampai = berjalan ? Math.min(Number(hariIni.slice(8)), bulanLalu.getUTCDate()) : 31;
       dulu = omset(ordersLalu, (d) => Number(String(d).slice(8)) <= sampai);
-      label = berjalan ? `dari 1 sampai ${sampai} ${namaBulan},` : `dari ${MONTHS[bulanLalu.getUTCMonth()]},`;
+      label = berjalan ? `1 sampai ${sampai} ${namaBulan}` : MONTHS[bulanLalu.getUTCMonth()];
     }
     return dulu > 0 ? { omset: dulu, persen: ((panelKpis.revenue - dulu) / dulu) * 100, label } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- bulanLalu ditentukan oleh year + month (lewat start)
@@ -813,26 +813,15 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             <i>{SALE_BASIS_NOTE}</i>
           </div>
           <div className="card k">
-            <small>{selectedDate ? "Omset tanggal ini" : "Omset bulan ini"}</small>
-            <b><CountUp value={isLoading ? 0 : panelKpis.revenue} format={(n) => `Rp ${formatRupiah(Math.round(n))}`} duration={1200} /></b>
-            {!isLoading && pembanding ? (
-              <p className="k-banding">
-                <span className={pembanding.persen >= 0 ? "naik" : "turun"}>
+            <div className="k-atas">
+              <small>{selectedDate ? "Omset tanggal ini" : "Omset bulan ini"}</small>
+              {!isLoading && pembanding ? (
+                <span className={`k-persen ${pembanding.persen >= 0 ? "naik" : "turun"}`}>
                   {pembanding.persen >= 0 ? "Naik" : "Turun"} {Math.abs(pembanding.persen).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
                 </span>
-                {pembanding.label} Rp {formatRupiah(pembanding.omset)}
-              </p>
-            ) : null}
-            {/* Aturan hitung omset (sama dengan AI Performance): produk saja, tanpa ongkir, tanpa batal. */}
-            {isPanel ? (
-              <i>Harga produk saja, tanpa ongkir dan batal</i>
-            ) : (
-              <div className="k-chips">
-                <span className="k-chip ok"><Check size={11} />Harga produk saja</span>
-                <span className="k-chip info"><XCircle size={11} />Tanpa ongkir</span>
-                <span className="k-chip no"><XCircle size={11} />Tanpa batal</span>
-              </div>
-            )}
+              ) : null}
+            </div>
+            <b><CountUp value={isLoading ? 0 : panelKpis.revenue} format={(n) => `Rp ${formatRupiah(Math.round(n))}`} duration={1200} /></b>
           </div>
           <div className="card k">
             <small>Belum bayar</small>
@@ -846,6 +835,13 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
           </div>
         </section>
         )}
+        {!isPoPage ? (
+          <p className="ks-ket">
+            {!isLoading && pembanding ? <span>Omset {pembanding.label} <b>Rp {formatRupiah(pembanding.omset)}</b></span> : null}
+            {/* Aturan hitung omset (sama dengan AI Performance): produk saja, tanpa ongkir, tanpa batal. */}
+            <span>Harga produk saja, tanpa ongkir dan pesanan batal</span>
+          </p>
+        ) : null}
 
         <div className="bar">
           <div className="tabs">
