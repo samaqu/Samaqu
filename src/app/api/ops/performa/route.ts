@@ -3,6 +3,9 @@ import { forbidden, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { wibDay } from "@/lib/absensi";
 import { coverageCounts, effectiveStartMs, loadEpisodes, loadLeadRows, loadSlaConfig, resolveRange } from "@/lib/performa-data";
+import { growth, hitungClosing, leadsBulan, previousMonth, productsSold } from "@/lib/ai-closing-lead";
+import { isOwnLead } from "@/lib/lead-guard";
+import { jakartaMonthBounds } from "@/lib/ops-followup";
 import { countBot, countMine, countTeam, countUnassigned } from "@/lib/lead-stats";
 import { summarizeAdmin, summarizeBot, summarizeTeam, validateSlaInput, type Episode } from "@/lib/sla";
 
@@ -15,6 +18,8 @@ import { summarizeAdmin, summarizeBot, summarizeTeam, validateSlaInput, type Epi
  *      chat yang menunggu). Data admin lain tidak pernah dikirim.
  *    - Owner/Leader tambahan: ringkasan GABUNGAN Bot vs Admin (tanpa nama per orang) untuk dibawa ke Ardo, dan
  *      `comparison.admins` = rincian PER ADMIN (hanya untuk layar Owner/Leader; PDF tetap tanpa nama).
+ *  GET /api/ops/performa?month=YYYY-MM   → rentangnya sebulan penuh, ditambah `penjualan`: closing, nominal, follow-up, dan
+ *      produk terjual per admin. Admin biasa hanya menerima miliknya sendiri; Owner/Leader menerima semua admin aktif.
  *  PUT /api/ops/performa   → simpan pengaturan SLA (hanya Owner/Leader; divalidasi ketat).
  *
  * Hanya MEMBACA wa_inbox / wa_admin_replies / wa_chat_owner; satu-satunya tulisan adalah baris pengaturan wa_sla_config.
@@ -24,12 +29,76 @@ export const runtime = "nodejs";
 
 const noStore = { "Cache-Control": "no-store, private" };
 
+type Db = ReturnType<typeof getSupabaseAdmin>;
+type Orang = { userId: string; name: string; email: string };
+
+/** Customer berbeda yang hasil follow-up-nya dicatat tiap admin (kunci = email huruf kecil). */
+async function followupPerAdmin(db: Db, startIso: string, endIso: string): Promise<Map<string, Set<string>>> {
+  const hasil = new Map<string, Set<string>>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from("lead_activities")
+      .select("actor, lead_id")
+      .eq("action", "result")
+      .gte("created_at", startIso)
+      .lt("created_at", endIso)
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    for (const r of data || []) {
+      const key = String(r.actor || "").toLowerCase();
+      if (!hasil.has(key)) hasil.set(key, new Set());
+      hasil.get(key)!.add(String(r.lead_id));
+    }
+    if (!data || data.length < 1000) return hasil;
+  }
+}
+
+/** Hasil jualan per admin sebulan. Rumus closing dan nominal sama dengan AI Performance (`lib/ai-closing-lead.ts`). */
+async function penjualanBulan(db: Db, value: string, orang: Orang[]) {
+  const month = jakartaMonthBounds(value);
+  const [rows, lalu, followup] = await Promise.all([
+    leadsBulan(db, month),
+    leadsBulan(db, jakartaMonthBounds(previousMonth(month.value))),
+    followupPerAdmin(db, month.startIso, month.endIso),
+  ]);
+  const admins = await Promise.all(
+    orang.map(async (o) => {
+      const milik = (pic: string | null) => isOwnLead({ name: o.name, email: o.email, role: "admin" }, pic);
+      const kini = hitungClosing(rows, milik);
+      const dulu = hitungClosing(lalu, milik);
+      return {
+        userId: o.userId,
+        name: o.name,
+        leads: rows.filter((r) => milik(r.pic)).length,
+        closing: kini.count,
+        nominal: kini.nominal,
+        tanpaOrder: rows.filter((r) => r.status === "closing" && milik(r.pic) && !r.order_number).length,
+        growth: { closing: growth(kini.count, dulu.count), nominal: growth(kini.nominal, dulu.nominal) },
+        followup: followup.get(o.email.toLowerCase())?.size || 0,
+        // Daftar produk gagal dimuat = bagian itu kosong, angka lain tetap tampil.
+        produk: await productsSold(db, kini.orderNumbers).catch((error) => {
+          console.error("[PERFORMA] Gagal menghitung produk terjual:", error instanceof Error ? error.message : error);
+          return null;
+        }),
+      };
+    }),
+  );
+  return { label: month.label, totalLeads: rows.length, admins: admins.sort((a, b) => b.nominal - a.nominal || a.name.localeCompare(b.name)) };
+}
+
 export async function GET(req: NextRequest) {
   const me = await opsIdentity(req);
   if (!me) return unauthorized();
 
   const nowMs = Date.now();
-  const range = resolveRange(new URL(req.url).searchParams, nowMs);
+  const params = new URL(req.url).searchParams;
+  const bulan = params.has("month") ? jakartaMonthBounds(params.get("month")) : null;
+  if (bulan) {
+    params.set("from", `${bulan.value}-01`);
+    params.set("to", `${bulan.value}-${bulan.daysInMonth}`);
+  }
+  const range = resolveRange(params, nowMs);
   const canManage = me.role === "owner" || me.role === "leader";
   const db = getSupabaseAdmin();
   const cfg = await loadSlaConfig(db);
@@ -101,6 +170,7 @@ export async function GET(req: NextRequest) {
   // Rincian PER ADMIN: hanya Owner/Leader (penanggung jawab tim). Memakai rumus yang sama dengan "Performa saya"
   // (summarizeAdmin) dan hitungan lead yang sama (countMine), jadi angkanya identik dengan yang dilihat admin itu sendiri.
   let perAdmin: { userId: string; name: string; perf: ReturnType<typeof summarizeAdmin>; leads: ReturnType<typeof countMine> | null }[] | null = null;
+  let orang: Orang[] = [identity];
   if (canManage) {
     const { data: adminRows } = await db.from("admins").select("user_id, display_name, email, active, is_bot");
     const ownerOf = new Map<string, string>();
@@ -109,13 +179,15 @@ export async function GET(req: NextRequest) {
       for (const r of page || []) ownerOf.set(String(r.sender), String(r.owner_user_id));
       if (!page || page.length < 1000) break;
     }
-    perAdmin = (adminRows || [])
+    orang = (adminRows || [])
       .filter((a) => a.is_bot !== true && a.active !== false)
       .map((a) => {
         const email = String(a.email || "");
-        const name = String(a.display_name || "").trim() || email.split("@")[0];
-        const userId = String(a.user_id);
-        const who = { email, name, userId };
+        return { email, name: String(a.display_name || "").trim() || email.split("@")[0], userId: String(a.user_id) };
+      });
+    perAdmin = orang
+      .map((who) => {
+        const { email, name, userId } = who;
         return {
           userId,
           name,
@@ -138,8 +210,19 @@ export async function GET(req: NextRequest) {
       }
     : null;
 
+  let penjualan: Awaited<ReturnType<typeof penjualanBulan>> | null = null;
+  if (bulan) {
+    try {
+      penjualan = await penjualanBulan(db, bulan.value, orang);
+    } catch (error) {
+      console.error("[PERFORMA] Gagal menghitung penjualan admin:", error instanceof Error ? error.message : error);
+      return NextResponse.json({ error: "Gagal memuat penjualan admin. Coba muat ulang." }, { status: 500, headers: noStore });
+    }
+  }
+
   return NextResponse.json(
     {
+      penjualan,
       range: { from: range.from, to: range.to },
       config: cfg,
       canManage,

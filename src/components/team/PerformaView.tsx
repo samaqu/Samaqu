@@ -4,14 +4,16 @@
  * Halaman "Performa Admin": kecepatan respons chat WhatsApp + SLA.
  * Desainnya satu keluarga dengan AI Performance: memakai kelas `.aip-*` (`ai-performance.css`) dan warna `.tp`;
  * yang khusus halaman ini ada di `performa.css`.
+ *  - Tab "Penjualan": closing dan nominal sebulan; admin biasa hanya miliknya, Owner/Leader bisa memilih admin.
  *  - Tab "Performa saya": SETIAP peran hanya melihat data dirinya sendiri (dijaga di server, /api/ops/performa).
  *  - Tab "Bot vs Admin" dan "Pengaturan SLA": hanya Owner dan Leader (ringkasan gabungan tanpa nama per orang).
  * Rumus ada di lib/sla.ts.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, FileDown, Gauge, Loader2, MessageSquare, RefreshCw, Timer, UserPlus, Users, Zap } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ArrowRight, CheckCircle, FileDown, Gauge, Loader2, MessageSquare, RefreshCw, Timer, UserPlus, Users, Zap } from "lucide-react";
 import CountUp from "@/components/admin/CountUp";
+import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import { supabase } from "@/lib/supabase";
 import { wibDay } from "@/lib/absensi";
@@ -63,7 +65,20 @@ interface Waiting {
   inHours: boolean;
   level: "ok" | "warning" | "late" | "luar-jam";
 }
+interface Jual {
+  userId: string;
+  name: string;
+  leads: number;
+  closing: number;
+  nominal: number;
+  tanpaOrder: number;
+  growth: { closing: number | null; nominal: number | null };
+  followup: number;
+  produk: ProdukTerjualData | null;
+}
 interface Data {
+  /** Hanya ada kalau diminta per bulan (tab Penjualan). */
+  penjualan: { label: string; totalLeads: number; admins: Jual[] } | null;
   range: { from: string; to: string };
   config: Config;
   canManage: boolean;
@@ -89,6 +104,10 @@ const DAY_LONG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 const id = (v: number, d = 1) => v.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
+const rp = (v: number) => `Rp${Math.round(v).toLocaleString("id-ID")}`;
+const bulat = (v: number) => Math.round(v).toLocaleString("id-ID");
+/** "Naik 12,5% dari bulan lalu"; kosong kalau tidak ada pembanding. */
+const beda = (v: number | null) => (v === null ? "" : v === 0 ? "Sama dengan bulan lalu" : `${v > 0 ? "Naik" : "Turun"} ${id(Math.abs(v))}% dari bulan lalu`);
 /** Menit → kalimat singkat: "40 detik", "3,2 menit", "1 jam 05 menit". */
 function fmtMin(v: number | null): string {
   if (v === null) return "Belum ada";
@@ -194,35 +213,43 @@ export default function PerformaView() {
   const today = useMemo(() => wibDay(Date.now()), []);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
-  const [tab, setTab] = useState<"saya" | "bot" | "sla">("saya");
-  const [data, setData] = useState<Data | null>(null);
+  const [tab, setTab] = useState<"jual" | "saya" | "bot" | "sla">("jual");
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [pilih, setPilih] = useState("");
+  const [raw, setData] = useState<Data | null>(null);
+  // Tab Penjualan memakai data sebulan, tab lain memakai rentang tanggal: data milik tab lain tidak ditampilkan.
+  const data = raw && (tab === "jual") === Boolean(raw.penjualan) ? raw : null;
+  const query = tab === "jual" ? `month=${month}` : `from=${from}&to=${to}`;
+  const terakhir = useRef(query);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async (f: string, t: string) => {
+  const load = useCallback(async (q: string) => {
+    terakhir.current = q;
     setLoading(true);
     try {
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
-      const res = await fetch(`/api/ops/performa?from=${f}&to=${t}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" });
+      const res = await fetch(`/api/ops/performa?${q}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error || `Gagal (HTTP ${res.status})`);
+      if (terakhir.current !== q) return; // jawaban lama, pilihan sudah berganti
       setData(json as Data);
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal memuat performa.");
+      if (terakhir.current === q) setError(e instanceof Error ? e.message : "Gagal memuat performa.");
     } finally {
-      setLoading(false);
+      if (terakhir.current === q) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load(from, to);
+    void load(query);
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void load(from, to);
+      if (document.visibilityState === "visible") void load(query);
     }, 120_000);
     return () => clearInterval(timer);
-  }, [from, to, load]);
+  }, [query, load]);
 
   const preset = (days: number | "month") => {
     setTo(today);
@@ -232,9 +259,11 @@ export default function PerformaView() {
 
   const cfg = data?.config;
   const perf = data?.perf;
-  const canManage = data?.canManage === true;
+  const canManage = raw?.canManage === true;
+  const penjual = data?.penjualan?.admins;
+  const jual = penjual?.find((a) => a.userId === pilih) || penjual?.[0];
   const hoursText = cfg ? `${daysText(cfg.opDays)} ${cfg.openTime.replace(":", ".")} sampai ${cfg.closeTime.replace(":", ".")}` : "";
-  const tabs: [typeof tab, string][] = [["saya", "Performa saya"], ...(canManage ? ([["bot", "Bot dan admin"], ["sla", "Atur target"]] as [typeof tab, string][]) : [])];
+  const tabs: [typeof tab, string][] = [["jual", "Penjualan"], ["saya", "Performa saya"], ...(canManage ? ([["bot", "Bot dan admin"], ["sla", "Atur target"]] as [typeof tab, string][]) : [])];
   const team = data?.comparison?.team;
   const botStats = data?.comparison?.bot;
 
@@ -247,17 +276,19 @@ export default function PerformaView() {
             <span><Gauge size={22} aria-hidden="true" /></span>
             <div>
               <h1>Performa Admin</h1>
-              <p>{tab === "sla" ? "Target balas chat WhatsApp" : periodLabel(from, to)}</p>
+              <p>{tab === "sla" ? "Target balas chat WhatsApp" : tab === "jual" ? `Hasil penjualan, ${data?.penjualan?.label || month}` : periodLabel(from, to)}</p>
             </div>
           </div>
           {tab !== "sla" ? (
             <div className="aip-alat">
+              {tab === "jual" ? <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => setMonth(e.target.value || today.slice(0, 7))} aria-label="Pilih bulan" /> : (
               <div className="prf-rentang" role="group" aria-label="Rentang waktu">
                 {([["1", "Hari ini", 1], ["7", "7 hari", 7], ["30", "30 hari", 30], ["month", "Bulan ini", "month"]] as const).map(([key, text, value]) => (
                   <button key={key} type="button" aria-pressed={activePreset === key} onClick={() => preset(value as number | "month")}>{text}</button>
                 ))}
               </div>
-              <button type="button" onClick={() => void load(from, to)} disabled={loading} aria-label="Muat ulang" title="Muat ulang">
+              )}
+              <button type="button" onClick={() => void load(query)} disabled={loading} aria-label="Muat ulang" title="Muat ulang">
                 <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
               </button>
             </div>
@@ -265,7 +296,15 @@ export default function PerformaView() {
         </div>
         {data && cfg && perf ? (
           <div className="aip-hasil">
-            {tab === "saya" ? (
+            {tab === "jual" ? (
+              jual ? (
+                <>
+                  <small>Penjualan {jual.name}</small>
+                  <strong><CountUp value={jual.nominal} format={rp} duration={1000} /></strong>
+                  <p>{jual.closing ? `${bulat(jual.closing)} closing, rata-rata ${rp(jual.nominal / jual.closing)}. ` : "Belum ada closing di bulan ini. "}<span>{beda(jual.growth.nominal)}</span></p>
+                </>
+              ) : null
+            ) : tab === "saya" ? (
               <>
                 <small>{data.me.name ? `${data.me.name}, chat yang kamu balas tepat waktu` : "Chat yang kamu balas tepat waktu"}</small>
                 <strong>{perf.slaPct === null ? "Belum ada" : <CountUp value={perf.slaPct} format={(n) => `${id(n)}%`} duration={1000} />}</strong>
@@ -296,7 +335,12 @@ export default function PerformaView() {
             {tabs.map(([key, text]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{text}</button>)}
           </div>
         ) : null}
-        {tab !== "sla" ? (
+        {tab === "jual" && penjual && penjual.length > 1 ? (
+          <div className="aip-tab prf-pilih" role="group" aria-label="Pilih admin">
+            {penjual.map((a) => <button key={a.userId} type="button" aria-pressed={a.userId === jual?.userId} onClick={() => setPilih(a.userId)}>{a.name}</button>)}
+          </div>
+        ) : null}
+        {tab === "saya" || tab === "bot" ? (
           <div className="prf-tanggal">
             <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} aria-label="Dari tanggal" />
             <span>sampai</span>
@@ -306,6 +350,10 @@ export default function PerformaView() {
       </div>
 
       {!data && loading ? <div className="aip-muat"><Loader2 className="animate-spin" size={18} /> Memuat performa…</div> : null}
+
+      {data?.penjualan && cfg && perf && jual ? (
+        <Penjualan key={jual.userId} jual={jual} perf={data.comparison?.admins?.find((a) => a.userId === jual.userId)?.perf || perf} totalLeads={data.penjualan.totalLeads} periode={data.range.from.startsWith(today.slice(0, 7)) ? "bulan ini" : data.penjualan.label} mulai={cfg.effectiveFrom} />
+      ) : null}
 
       {data && cfg && perf && tab === "saya" ? (
         <>
@@ -375,8 +423,49 @@ export default function PerformaView() {
       ) : null}
 
       {data && cfg && tab === "bot" && data.comparison ? <BotVsAdmin data={data} cfg={cfg} from={from} to={to} /> : null}
-      {data && cfg && tab === "sla" && canManage ? <SlaSettings cfg={cfg} onSaved={() => void load(from, to)} /> : null}
+      {data && cfg && tab === "sla" && canManage ? <SlaSettings cfg={cfg} onSaved={() => void load(query)} /> : null}
     </section>
+  );
+}
+
+/** Di bawah ini persen tepat waktu menyesatkan (sebagian besar balasan lewat HP tidak tercatat jamnya). */
+const MIN_CHAT = 20;
+
+/** Hasil jualan satu admin sebulan, susunannya sama dengan AI Performance. */
+function Penjualan({ jual, perf, totalLeads, periode, mulai }: { jual: Jual; perf: Perf; totalLeads: number; periode: string; mulai: string }) {
+  const porsiLead = totalLeads ? (jual.leads / totalLeads) * 100 : 0;
+  const tepat = perf.measured >= MIN_CHAT ? perf.slaPct : null;
+  const angka = (v: number) => <CountUp value={v} format={bulat} />;
+  return (
+    <>
+      <div className="aip-kpi">
+        <KpiCard label="Lead dipegang" value={angka(jual.leads)} icon={<UserPlus size={18} />} porsi={porsiLead}>
+          {id(porsiLead)}% dari {bulat(totalLeads)} lead baru
+        </KpiCard>
+        <KpiCard label="Berhasil closing" value={angka(jual.closing)} icon={<CheckCircle size={18} />} porsi={jual.leads ? (jual.closing / jual.leads) * 100 : 0}>
+          {jual.leads ? `${id((jual.closing / jual.leads) * 100)}% dari lead yang dipegang` : "Belum ada lead"}
+          {jual.growth.closing !== null ? <><br /><span className={jual.growth.closing > 0 ? "naik" : jual.growth.closing < 0 ? "turun" : undefined}>{beda(jual.growth.closing)}</span></> : null}
+        </KpiCard>
+        <KpiCard label="Customer di-follow-up" value={angka(jual.followup)} icon={<MessageSquare size={18} />}>
+          Yang hasilnya sudah dicatat
+        </KpiCard>
+        <KpiCard label="Chat dibalas tepat waktu" value={tepat === null ? "Belum cukup data" : `${id(tepat)}%`} icon={<Timer size={18} />} porsi={tepat ?? undefined}>
+          {tepat === null ? `Baru ${perf.measured} chat yang jam balasnya tercatat, minimal ${MIN_CHAT}` : `Dari ${bulat(perf.measured)} chat yang jam balasnya tercatat`}
+        </KpiCard>
+      </div>
+
+      <div className="aip-laporan">
+        <ProdukTerjualAi data={jual.produk} periode={periode} penjual={jual.name} />
+      </div>
+      {jual.tanpaOrder > 0 ? (
+        <p className="prf-info"><b>{jual.tanpaOrder} closing belum tersambung ke nomor pesanan.</b> Penjualannya tetap dihitung, tapi barangnya tidak ada di daftar produk.</p>
+      ) : null}
+
+      <details className="aip-catatan">
+        <summary>Cara angka ini dihitung</summary>
+        Lead dan closing dihitung dari lead yang PIC-nya {jual.name}, menurut tanggal lead masuk. Rumusnya sama dengan AI Performance. Penjualan hanya harga produk, tanpa ongkir. Follow-up dihitung satu kali per customer. Chat tepat waktu dihitung mulai {fullDay(mulai)}, dan balasan dari HP tidak ikut karena jamnya tidak tercatat.
+      </details>
+    </>
   );
 }
 

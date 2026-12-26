@@ -76,10 +76,13 @@ function BreakdownColumn({ title, items, accent }: { title: string; items: Break
 export default function ProdukTerjualAi({
   data,
   periode = "bulan ini",
+  penjual = "bot",
 }: {
   data?: ProdukTerjualData | null;
   /** "bulan ini" untuk bulan berjalan, selain itu nama bulan (mis. "Oktober 2026"). */
   periode?: string;
+  /** Siapa yang menjual: "bot" atau nama admin (dipakai Performa Admin). */
+  penjual?: string;
 }) {
   const [sortMode, setSortMode] = useState<"units" | "revenue">("units");
   const [groupMode, setGroupMode] = useState<"series" | "product">("series");
@@ -106,9 +109,9 @@ export default function ProdukTerjualAi({
           <ArrowUpRight size={18} strokeWidth={1.9} />
         </span>
         <div>
-          <h2 className="text-lg font-black tracking-tight text-[#374151]">Produk terlaris lewat bot</h2>
+          <h2 className="text-lg font-black tracking-tight text-[#374151]">Produk terlaris lewat {penjual}</h2>
           <p className="text-xs font-medium text-slate-500">
-            Penjualan bot {periode === "bulan ini" ? periode : `pada ${periode}`}. Klik baris untuk melihat ukurannya.
+            Penjualan {penjual} {periode === "bulan ini" ? periode : `pada ${periode}`}. Klik baris untuk melihat ukurannya.
           </p>
         </div>
       </div>
@@ -120,7 +123,7 @@ export default function ProdukTerjualAi({
         </div>
       ) : sorted.length === 0 ? (
         <div className="mt-5 grid place-items-center rounded-2xl bg-[#F9FAFB] px-4 py-10 text-center">
-          <p className="text-sm font-bold text-slate-700">Belum ada produk terjual lewat AI di periode ini</p>
+          <p className="text-sm font-bold text-slate-700">Belum ada produk terjual lewat {penjual} di periode ini</p>
           <p className="mt-1 text-xs text-slate-500">Pilih bulan lain untuk melihat riwayatnya.</p>
         </div>
       ) : (

@@ -11,16 +11,9 @@ import {
   type PromoItem,
   type PromoOrder,
 } from "@/lib/promo-fch-report";
-import { closingAiDariLead } from "@/lib/ai-closing-lead";
+import { closingAiDariLead, growth, previousMonth, productsSold } from "@/lib/ai-closing-lead";
 import { getAiConversationMetrics, type EscalationRef } from "@/lib/ai-performance-metrics";
-import {
-  aggregateBestSellers,
-  allocateOrderDiscounts,
-  isValidSaleOrder,
-  type BestSellerCatalogRow,
-  type BestSellerItem,
-} from "@/lib/best-sellers";
-import { OPEN_ORDER_ADDON_TARGET_ID } from "@/lib/open-order-config";
+import { isValidSaleOrder } from "@/lib/best-sellers";
 
 /**
  * AI Performance Center.
@@ -38,17 +31,6 @@ import { OPEN_ORDER_ADDON_TARGET_ID } from "@/lib/open-order-config";
  */
 
 const PAGE = 1000;
-
-function previousMonth(value: string): string {
-  const [year, month] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 2, 1));
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function growth(current: number, previous: number): number | null {
-  if (previous <= 0) return current > 0 ? null : 0;
-  return Math.round(((current - previous) / previous) * 1000) / 10;
-}
 
 async function inboxRows(
   admin: ReturnType<typeof getSupabaseAdmin>,
@@ -99,82 +81,6 @@ async function escalationRows(
   if (created.error) throw new Error(created.error.message);
   if (replied.error) throw new Error(replied.error.message);
   return [...(created.data || []), ...(replied.data || [])];
-}
-
-/**
- * Produk yang terjual lewat AI: barang di order dari closing bot yang dihitung (order sah saja).
- * Pakai agregator yang sama dengan Produk Terlaris (semua series satu baris; cover & layanan tidak
- * ikut peringkat), omzet sudah dipotong porsi diskon pesanan. Hanya membaca.
- */
-async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNumbers: string[]) {
-  const numbers = [...new Set(orderNumbers)];
-  const CHUNK = 100;
-
-  const orderIds: string[] = [];
-  const discountByOrder = new Map<string, number>();
-  for (let i = 0; i < numbers.length; i += CHUNK) {
-    const { data, error } = await admin
-      .from("orders")
-      .select("id, status, discount")
-      .in("order_number", numbers.slice(i, i + CHUNK));
-    if (error) throw new Error(error.message);
-    for (const row of data || []) {
-      if (!isValidSaleOrder(row.status)) continue;
-      orderIds.push(String(row.id));
-      discountByOrder.set(String(row.id), Number(row.discount) || 0);
-    }
-  }
-
-  const items: BestSellerItem[] = [];
-  for (let i = 0; i < orderIds.length; i += CHUNK) {
-    const { data, error } = await admin
-      .from("order_items")
-      .select("order_id, product_id, product_name, color, size, kain, series, quantity, price, customer_price")
-      .in("order_id", orderIds.slice(i, i + CHUNK));
-    if (error) throw new Error(error.message);
-    items.push(...((data || []) as BestSellerItem[]));
-  }
-  allocateOrderDiscounts(items, discountByOrder);
-
-  const productIds = [
-    ...new Set([...items.map((item) => String(item.product_id || "")), OPEN_ORDER_ADDON_TARGET_ID].filter(Boolean)),
-  ];
-  const catalog: BestSellerCatalogRow[] = [];
-  for (let i = 0; i < productIds.length; i += CHUNK) {
-    const { data, error } = await admin
-      .from("products")
-      .select("id, name, category, series, kain, jenis_kain(name)")
-      .in("id", productIds.slice(i, i + CHUNK));
-    if (error) throw new Error(error.message);
-    catalog.push(...((data || []) as unknown as BestSellerCatalogRow[]));
-  }
-
-  const aggregate = aggregateBestSellers(items, catalog);
-
-  // Dua mode seperti Produk Terlaris di Laporan: per series (default) dan per produk (semua series digabung).
-  const shape = <T extends { key: string; name: string; subname: string; units: number; revenue: number; fallback: boolean; addonUnits: number; sizes: { label: string; units: number }[] }>(
-    mode: { rows: T[]; totals: { units: number; revenue: number; products: number } },
-  ) => ({
-    totals: { units: mode.totals.units, revenue: mode.totals.revenue, products: mode.totals.products },
-    rows: mode.rows.map((row) => ({
-      key: row.key,
-      name: row.name,
-      subname: row.subname,
-      units: row.units,
-      revenue: row.revenue,
-      share: mode.totals.units > 0 ? (row.units / mode.totals.units) * 100 : 0,
-      fallback: row.fallback,
-      addonUnits: row.addonUnits,
-      sizes: row.sizes,
-      // Hanya mode produk yang punya rincian per series.
-      seriesBreakdown: (row as unknown as { seriesBreakdown?: unknown[] }).seriesBreakdown ?? [],
-    })),
-  });
-
-  return {
-    orders: orderIds.length,
-    modes: { series: shape(aggregate.series), product: shape(aggregate.product) },
-  };
 }
 
 /**
