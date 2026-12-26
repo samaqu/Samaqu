@@ -1,11 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { cancelOrderCompletely, type CancelableOrder } from "@/lib/cancel-order";
 import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, RESELLER_SOURCE_KEY, usesWebsiteStyle, hasManualPrice, itemSummary, manualPrice, orderSourceKey, orderSourceLabel, sourceKey, statusLabel } from "@/lib/transaksi";
 import { saveCustomerAddress } from "@/lib/customer-address";
-import { notifyCustomerInvoice, notifyCustomerOrderProcessing, notifyCustomerPreorderCreated } from "@/lib/fonnte";
-import { accountNote } from "@/lib/customer-activation";
+import { notifyCustomerAccountVideo, notifyCustomerInvoice, notifyCustomerOrderProcessing, notifyCustomerPreorderCreated } from "@/lib/fonnte";
+import { accountNote, tautanAktivasiDi } from "@/lib/customer-activation";
 import { recordCreatedNotifyStatus, sendOnce } from "@/lib/order-notify";
 import {
   PREORDER_MUST_BE_PAID_MESSAGE,
@@ -1335,6 +1335,14 @@ export async function POST(req: NextRequest) {
     }
 
     if (waResults.length) await recordCreatedNotifyStatus(order.id, waResults.every(Boolean));
+
+    // Bubble kedua: video cara buat password, sama dengan pesanan website. Belum bayar = menunggu WA lunas.
+    const tautanAkun = tautanAktivasiDi(footer);
+    if (tautanAkun && (paid || dpAmount > 0) && waResults.length && waResults.every(Boolean)) {
+      after(async () => {
+        if (!(await notifyCustomerAccountVideo(customerWhatsapp, tautanAkun))) console.error("[OPS] video akun tidak terkirim:", order!.order_number);
+      });
+    }
 
     return NextResponse.json({
       order_number: order.order_number,

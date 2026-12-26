@@ -24,12 +24,7 @@ export async function kabariPembayaranDiterima(admin: SupabaseClient, orderId: s
     .eq("id", orderId)
     .maybeSingle();
   if (error) console.error("[PEMBAYARAN] data pre-order gagal dibaca, memakai pesan biasa:", dasar.orderNumber, error.message);
-  if (!data?.is_preorder) {
-    const terkirim = await notifyCustomerOrderPaid(dasar);
-    if (terkirim) await kirimVideoAkun(dasar.customerWhatsapp);
-    return terkirim;
-  }
-  return notifyCustomerPreorderPaid({
+  const terkirim = !data?.is_preorder ? await notifyCustomerOrderPaid(dasar) : await notifyCustomerPreorderPaid({
     ...dasar,
     items: (data.order_items || []).map((item) => ({
       name: item.product_name,
@@ -42,4 +37,6 @@ export async function kabariPembayaranDiterima(admin: SupabaseClient, orderId: s
     })),
     estimate: normalizePreorderEstimate(data.preorder_estimate),
   });
+  if (terkirim) await kirimVideoAkun(dasar.customerWhatsapp);
+  return terkirim;
 }

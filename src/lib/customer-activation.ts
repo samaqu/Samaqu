@@ -82,6 +82,9 @@ export async function resolveGuestCustomer(name: string, whatsapp: string): Prom
 
 const link = (token: string) => `${SITE}/id/akun/aktivasi?t=${token}`;
 
+/** Tautan buat password di dalam teks WA (mis. hasil `accountNote`); null = pembeli sudah punya password. */
+export const tautanAktivasiDi = (teks: string): string | null => /https?:\/\/\S+\/akun\/aktivasi\?t=[\w-]+/.exec(teks)?.[0] ?? null;
+
 /** Akun nomor WA yang password-nya BELUM pernah dibuat → tautan baru. Selain itu null. */
 export async function activationLinkIfPending(whatsapp: string): Promise<string | null> {
   const digits = phoneDigits(whatsapp);

@@ -61,5 +61,13 @@ assert.equal(kirim.length, 1, "WA lunas gagal: video tidak dikirim");
 fonnteGagal = false;
 preorder = true;
 assert.equal(await jalan(), true);
-assert.equal(kirim.length, 1, "Pre-Order: tanpa video");
+assert.equal(kirim.length, 2, "Pre-Order: teks lalu video");
+assert.match(kirim[0].get("message")!, /pre-order/i);
+
+const { accountNote, tautanAktivasiDi } = await import("../src/lib/customer-activation");
+const catatan = await accountNote("Bilal", "081234567890");
+assert.match(tautanAktivasiDi(catatan)!, /\/id\/akun\/aktivasi\?t=\S{20,}$/, "input admin: link diambil dari catatan akun");
+sudahMasuk = true;
+assert.equal(tautanAktivasiDi(await accountNote("Bilal", "081234567890")), null, "sudah punya password: tanpa video");
+assert.equal(tautanAktivasiDi(""), null);
 console.log("OK");
