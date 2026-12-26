@@ -4,11 +4,11 @@
  * Hari yang belum dinilai tidak ikut rata-rata. Rata-rata sebulan menentukan persen bonus yang cair.
  */
 export const ATURAN = [
-  { key: "balas", nama: "Balas chat cepat", poin: 25 },
-  { key: "ingatkan", nama: "Ingatkan yang belum bayar", poin: 20 },
-  { key: "catatan", nama: "Catatan rapi", poin: 20 },
-  { key: "komplain", nama: "Urus komplain", poin: 20 },
-  { key: "tugas", nama: "Tugas harian dan laporan", poin: 15 },
+  { key: "balas", nama: "Balas chat cepat", poin: 25, isi: "Balas pembeli paling lama 10 menit. Kalau sedang sibuk, kabari Surya." },
+  { key: "ingatkan", nama: "Ingatkan yang belum bayar", poin: 20, isi: "Ingatkan 2 jam setelah tagihan dikirim, lalu sekali lagi besoknya. Cukup 2 kali, jangan memaksa." },
+  { key: "catatan", nama: "Catatan rapi", poin: 20, isi: "Setiap pembeli yang chat dicatat, chat diberi tanda sebelum pulang, pesanan dicatat hari itu juga." },
+  { key: "komplain", nama: "Urus komplain", poin: 20, isi: "Lapor ke kurir dulu, baru jawab pembeli. Kabari pembeli paling lama 3 jam. Masalah besar langsung ke Surya. Tidak ada komplain = poin penuh." },
+  { key: "tugas", nama: "Tugas harian dan laporan", poin: 15, isi: "Kerjakan tugas pagi dari Surya lebih dulu, dan laporkan hasil kerja tanpa harus ditanya. Termasuk koordinasi: lagi apa, kapan selesai, chat dipegang siapa." },
 ] as const;
 
 /** `info` = dicatat saja, tidak mengurangi poin (misalnya datang terlambat). */

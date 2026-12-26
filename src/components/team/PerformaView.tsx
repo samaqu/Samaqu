@@ -6,6 +6,7 @@
  * yang khusus halaman ini ada di `performa.css`.
  *  - Tab "Penjualan": closing dan nominal sebulan; admin biasa hanya miliknya, Owner/Leader bisa memilih admin.
  *  - Tab "Nilai kerja": admin hanya membaca nilainya sendiri, Owner/Leader mengisi. Rumus di lib/nilai-kerja.ts.
+ *  - Tab "Panduan": cara bonus dihitung, aturan kerja, dan cara koordinasi (PanduanBonus.tsx).
  *  - Tab "Bot vs Admin" dan "Pengaturan SLA": hanya Owner dan Leader (ringkasan gabungan tanpa nama per orang).
  * Rumus ada di lib/sla.ts.
  */
@@ -15,6 +16,7 @@ import { CheckCircle, ChevronDown, FileDown, Gauge, Loader2, MessageSquare, Penc
 import CountUp from "@/components/admin/CountUp";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
+import PanduanBonus from "@/components/team/PanduanBonus";
 import { supabase } from "@/lib/supabase";
 import { wibDay } from "@/lib/absensi";
 import { ATURAN, hitungBonus, nilaiHari, persenBonus, poinAturan, rataNilai, type CatatanNilai, type NilaiHari, type Tingkat } from "@/lib/nilai-kerja";
@@ -200,12 +202,12 @@ export default function PerformaView() {
   const today = useMemo(() => wibDay(Date.now()), []);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
-  const [tab, setTab] = useState<"jual" | "nilai" | "bot" | "sla">("jual");
+  const [tab, setTab] = useState<"jual" | "nilai" | "panduan" | "bot" | "sla">("jual");
   const [month, setMonth] = useState(today.slice(0, 7));
   const [pilih, setPilih] = useState("");
   const [raw, setData] = useState<Data | DataJual | null>(null);
-  // Penjualan dan Nilai kerja memakai data sebulan, tab lain memakai rentang tanggal: data milik tab lain tidak ditampilkan.
-  const bulanan = tab === "jual" || tab === "nilai";
+  // Penjualan, Nilai kerja, dan Panduan memakai data sebulan, tab lain memakai rentang tanggal: data milik tab lain tidak ditampilkan.
+  const bulanan = tab === "jual" || tab === "nilai" || tab === "panduan";
   const penjualan = bulanan && raw && "penjualan" in raw ? raw.penjualan : null;
   const data = !bulanan && raw && "config" in raw ? raw : null;
   const query = bulanan ? `month=${month}` : `from=${from}&to=${to}`;
@@ -251,7 +253,7 @@ export default function PerformaView() {
   const penjual = penjualan?.admins;
   const jual = penjual?.find((a) => a.userId === pilih) || penjual?.[0];
   const hoursText = cfg ? `${daysText(cfg.opDays)} ${cfg.openTime.replace(":", ".")} sampai ${cfg.closeTime.replace(":", ".")}` : "";
-  const tabs: [typeof tab, string][] = [["jual", "Penjualan"], ["nilai", "Nilai kerja"], ...(canManage ? ([["bot", "Bot dan admin"], ["sla", "Atur target"]] as [typeof tab, string][]) : [])];
+  const tabs: [typeof tab, string][] = [["jual", "Penjualan"], ["nilai", "Nilai kerja"], ["panduan", "Panduan"], ...(canManage ? ([["bot", "Bot dan admin"], ["sla", "Atur target"]] as [typeof tab, string][]) : [])];
   const rata = jual ? rataNilai(jual.nilai.hari) : null;
   const team = data?.comparison?.team;
   const botStats = data?.comparison?.bot;
@@ -265,7 +267,7 @@ export default function PerformaView() {
             <span><Gauge size={22} aria-hidden="true" /></span>
             <div>
               <h1>Performa Admin</h1>
-              <p>{tab === "sla" ? "Target balas chat WhatsApp" : bulanan ? `${tab === "jual" ? "Hasil penjualan" : "Nilai kerja"}, ${penjualan?.label || month}` : periodLabel(from, to)}</p>
+              <p>{tab === "sla" ? "Target balas chat WhatsApp" : bulanan ? `${tab === "jual" ? "Hasil penjualan" : tab === "nilai" ? "Nilai kerja" : "Panduan bonus"}, ${penjualan?.label || month}` : periodLabel(from, to)}</p>
             </div>
           </div>
           {tab !== "sla" ? (
@@ -288,6 +290,13 @@ export default function PerformaView() {
             <small>Rata-rata nilai kerja {jual.name}</small>
             <strong>{rata === null ? "Belum ada" : <CountUp value={rata} format={skor} duration={1000} />}</strong>
             <p>{rata === null ? "Belum ada hari yang dinilai di bulan ini." : <>Bonus cair {persenBonus(rata)}%. <span>Dari {jual.nilai.hari.length} hari kerja yang sudah dinilai.</span></>}</p>
+          </div>
+        ) : null}
+        {jual && tab === "panduan" ? (
+          <div className="aip-hasil">
+            <small>Bonus {jual.name} sejauh ini</small>
+            <strong><CountUp value={hitungBonus(jual.nominal, rata)} format={rp} duration={1000} /></strong>
+            <p>{rata === null ? "Perkiraan, nilai kerja belum diisi." : `1% dari penjualan, cair ${persenBonus(rata)}%.`}</p>
           </div>
         ) : null}
         {jual && tab === "jual" ? (
@@ -346,6 +355,10 @@ export default function PerformaView() {
 
       {penjualan && jual && tab === "nilai" ? (
         <NilaiKerja key={`${jual.userId}-${penjualan.bulan}`} jual={jual} bulan={penjualan.bulan} today={today} bisaIsi={canManage} onSaved={() => load(query)} />
+      ) : null}
+
+      {penjualan && jual && tab === "panduan" ? (
+        <PanduanBonus nominal={jual.nominal} rata={rata} periode={penjualan.bulan === today.slice(0, 7) ? "bulan ini" : penjualan.label} />
       ) : null}
 
       {data && cfg && tab === "bot" && data.comparison ? <BotVsAdmin data={data} cfg={cfg} from={from} to={to} /> : null}

@@ -100,7 +100,56 @@
 .prf-hariini dd { margin: 0; font-size: 14px; line-height: 1.65; white-space: pre-line; }
 .prf-hariini dd::first-letter { text-transform: uppercase; }
 
+/* Panduan */
+.prf-panduan { display: grid; gap: 16px; }
+.prf-panduan .rumus { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.prf-panduan .rumus > div { flex: 1; min-width: 0; padding: 14px 16px; border-radius: 14px; background: var(--rs2); }
+.prf-panduan .rumus > span { font-size: 20px; font-weight: 700; color: var(--rm); }
+.prf-panduan .rumus small { display: block; font-size: 13px; color: var(--rm); }
+.prf-panduan .rumus b { display: block; margin-top: 3px; font-size: 21px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.prf-panduan .rumus .hasil { background: var(--ra); color: #fff; }
+.prf-panduan .rumus .hasil small { color: #fff; }
+.prf-panduan ul, .prf-panduan ol { margin: 0; padding: 0; list-style: none; }
+.prf-panduan .cair { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.prf-panduan .cair li { padding: 12px 16px; border: 1.5px solid var(--rl); border-radius: 14px; }
+.prf-panduan .cair li.kini { border-color: var(--ra); }
+.prf-panduan .cair b, .prf-panduan .cair span, .prf-panduan .cair em { display: block; }
+.prf-panduan .cair b { font-size: 15.5px; font-weight: 800; }
+.prf-panduan .cair span { margin-top: 2px; font-size: 13px; color: var(--rm); }
+.prf-panduan .cair em { margin-top: 5px; font-size: 13px; font-style: normal; font-weight: 700; color: var(--ra); }
+.prf-panduan .baris { margin: 10px 0 0; }
+.prf-panduan .baris > div { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 4px 24px; padding: 13px 0; border-top: 1px solid var(--rl); }
+.prf-panduan .baris > div:first-child { border-top: 0; }
+.prf-panduan .poin > div { grid-template-columns: 240px minmax(0, 1fr) auto; }
+.prf-panduan .baris dt { font-size: 14px; font-weight: 700; line-height: 1.55; }
+.prf-panduan .baris dd { max-width: 78ch; margin: 0; font-size: 14px; line-height: 1.55; }
+.prf-panduan .nilai { white-space: nowrap; color: var(--rm); }
+.prf-panduan .nilai b { color: var(--ri); font-size: 16px; font-weight: 800; }
+.prf-panduan .kurang { margin-top: 10px; }
+.prf-panduan .kurang li { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--rl); font-size: 14px; line-height: 1.5; }
+.prf-panduan .kurang li:first-child { border-top: 0; }
+.prf-panduan .kaki { margin-top: 10px; }
+.prf-panduan .langkah { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; counter-reset: langkah; }
+.prf-panduan .langkah li { padding: 16px; border-radius: 14px; background: var(--rs2); counter-increment: langkah; }
+.prf-panduan .langkah li::before { content: counter(langkah); display: grid; place-items: center; width: 28px; height: 28px; margin-bottom: 10px; border-radius: 50%; background: var(--ra); color: #fff; font-size: 14px; font-weight: 800; }
+.prf-panduan .langkah b { display: block; font-size: 14.5px; font-weight: 800; }
+.prf-panduan .langkah span { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.5; color: var(--rm); }
+
+@media (max-width: 1100px) {
+  .prf-panduan .langkah { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 760px) {
+  .prf-bar .aip-tab button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .prf-panduan .rumus { display: grid; gap: 6px; }
+  .prf-panduan .rumus > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .prf-panduan .rumus b { margin: 0; font-size: 18px; }
+  .prf-panduan .rumus > span { text-align: center; font-size: 16px; line-height: 1; }
+  .prf-panduan .cair { grid-template-columns: 1fr 1fr; }
+  .prf-panduan .langkah, .prf-panduan .baris > div { grid-template-columns: minmax(0, 1fr); }
+  .prf-panduan .poin > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .prf-panduan .poin .nilai { grid-column: 2; grid-row: 1; }
+  .prf-panduan .poin dd:not(.nilai) { grid-column: 1 / -1; }
+  .prf-panduan .kurang li { display: grid; justify-items: start; }
   .prf-isian.isi { grid-template-columns: minmax(0, 1fr); }
   /* Di HP cukup nilai hari itu dan aturan yang poinnya berkurang. */
   .prf .prf-harian td:not(:has(b, button, .prf-label)) { display: none; }
