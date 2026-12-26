@@ -41,6 +41,7 @@ assert.equal(await jalan(), true);
 assert.equal(kirim.length, 2, "belum buat password: teks lalu video");
 assert.equal(kirim[0].get("url"), null);
 assert.match(kirim[0].get("message")!, /SMQ-1/);
+assert.match(kirim[1].get("message")!, /^Ini cara pantau pesanannya/);
 assert.match(kirim[1].get("url")!, /\/video\/habis-order\.mp4$/);
 assert.match(kirim[1].get("message")!, /\/id\/akun\/aktivasi\?t=\S{20,}/);
 
@@ -63,6 +64,7 @@ preorder = true;
 assert.equal(await jalan(), true);
 assert.equal(kirim.length, 2, "Pre-Order: teks lalu video");
 assert.match(kirim[0].get("message")!, /pre-order/i);
+assert.match(kirim[1].get("message")!, /^Ini cara pantau pre-ordernya/);
 
 const { accountNote, tautanAktivasiDi } = await import("../src/lib/customer-activation");
 const catatan = await accountNote("Bilal", "081234567890");

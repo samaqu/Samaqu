@@ -1061,7 +1061,7 @@ function RowStat({ label, value, sub, hint, big = false, strong = false }) {
  * Closing, Nominal, Leads, Konversi, Rata-rata. Tiap angka punya label sendiri, jadi tetap terbaca saat baris
  * melipat di layar sempit.
  */
-function GroupRow({ title, caption, color, icon, data, shareClosing, shareNominal, heroLabel = "Closing" }) {
+function GroupRow({ title, caption, color, icon, data, shareClosing, shareNominal, ulang, heroLabel = "Closing" }) {
   return (
     <div className="lp-row" style={{ "--c": color }}>
       <div className="lp-row-id">
@@ -1085,6 +1085,11 @@ function GroupRow({ title, caption, color, icon, data, shareClosing, shareNomina
       <RowStat label="Leads" value={nfmt(data.leads)} />
       <RowStat label="Konversi" value={pct(convOf(data))} hint="Closing dibagi leads" />
       <RowStat label="Rata-rata" value={data.closing ? rp(avgOf(data)) : "—"} hint="Nominal dibagi jumlah closing" />
+      {ulang ? (
+        <p className="lp-row-ulang tabular-nums">
+          <b>+ {nfmt(ulang.count)} order ulang, {rp(ulang.nominal)}.</b> Total dengan order ulang {rp(data.nominal + ulang.nominal)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -1123,7 +1128,7 @@ function ShareBar({ items, totalNominal }) {
   );
 }
 
-function AgentAdminSection({ data }) {
+function AgentAdminSection({ data, orderUlang }) {
   const { agent, admins } = data;
   const totalClosing = agent.closing + admins.reduce((s, a) => s + a.closing, 0);
   const totalNominal = agent.nominal + admins.reduce((s, a) => s + a.nominal, 0);
@@ -1144,6 +1149,7 @@ function AgentAdminSection({ data }) {
           color={AGENT_COLOR}
           icon={<Bot size={24} />}
           data={agent}
+          ulang={orderUlang?.agent}
           shareClosing={share(agent.closing, totalClosing)}
           shareNominal={share(agent.nominal, totalNominal)}
         />
@@ -1155,6 +1161,7 @@ function AgentAdminSection({ data }) {
             color={a.color}
             icon={<UserCog size={24} />}
             data={a}
+            ulang={orderUlang?.[a.name.toLowerCase()]}
             shareClosing={share(a.closing, totalClosing)}
             shareNominal={share(a.nominal, totalNominal)}
           />
@@ -1173,6 +1180,10 @@ function AgentAdminSection({ data }) {
           </li>
           <li>
             <b style={{ color: COLORS.ink }}>Admin</b>: dihitung dari kolom PIC lead. Admin baru muncul otomatis.
+          </li>
+          <li>
+            <b style={{ color: COLORS.ink }}>Order ulang</b>: customer yang lead-nya masuk dan closing bulan ini, lalu beli lagi di bulan yang sama.
+            Ditulis terpisah dan belum termasuk di Nominal, porsi, dan total halaman. Di Performa Admin, order ulang ikut dihitung ke bonus.
           </li>
           <li>Konversi = closing dibagi leads pada baris itu. Satu closing hanya dihitung di satu baris.</li>
         </ul>
@@ -1440,6 +1451,19 @@ export default function LaporanLeads() {
     queryFn: async () => {
       const page = await base44.entities.Lead.filter({ tanggal: { $gte: prevStart, $lte: prevCompareEnd } }, { sort: "tanggal", limit: 1000 });
       return page.items || [];
+    },
+    throwOnError: false,
+  });
+
+  // Order ulang per PIC (rumus yang sama dengan bonus di Performa Admin). Gagal = barisnya disembunyikan.
+  const { data: orderUlang } = useQuery({
+    queryKey: ["leads_order_ulang", monthKey],
+    queryFn: async () => {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess.session?.access_token;
+      const res = await fetch(`/api/ops/leads/order-ulang?bulan=${monthKey}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error(`Gagal (${res.status})`);
+      return (await res.json()).items;
     },
     throwOnError: false,
   });
@@ -1728,7 +1752,10 @@ export default function LaporanLeads() {
         .lp-page .lp-stat-value { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: #374151; white-space: nowrap; letter-spacing: -0.01em; }
         .lp-page .lp-stat-value.big { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
         .lp-page .lp-stat-sub { margin: 3px 0 0; font-size: 12px; color: #6B7280; white-space: nowrap; }
+        .lp-page .lp-row-ulang { grid-column: 2 / -1; margin: 0; padding-top: 11px; border-top: 1px solid #EEF0F3; font-size: 13px; line-height: 1.5; color: #6B7280; }
+        .lp-page .lp-row-ulang b { color: #111827; font-weight: 700; }
         @media (max-width: 1180px) {
+          .lp-page .lp-row-ulang { grid-column: 1 / -1; }
           .lp-page .lp-row { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); }
           .lp-page .lp-row-id { grid-column: 1 / -1; }
         }
@@ -1853,7 +1880,7 @@ export default function LaporanLeads() {
             {/* AGENT VS ADMIN: menurut PIC lead */}
             <Panel delay={0.1}>
               <PanelHead title="Agent dan Admin" subtitle="Dihitung dari PIC lead." />
-              <AgentAdminSection data={agentVsRest} />
+              <AgentAdminSection data={agentVsRest} orderUlang={orderUlang} />
             </Panel>
 
             {/* INSIGHT + KONTRIBUSI */}

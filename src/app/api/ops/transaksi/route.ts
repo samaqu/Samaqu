@@ -1340,7 +1340,7 @@ export async function POST(req: NextRequest) {
     const tautanAkun = tautanAktivasiDi(footer);
     if (tautanAkun && (paid || dpAmount > 0) && waResults.length && waResults.every(Boolean)) {
       after(async () => {
-        if (!(await notifyCustomerAccountVideo(customerWhatsapp, tautanAkun))) console.error("[OPS] video akun tidak terkirim:", order!.order_number);
+        if (!(await notifyCustomerAccountVideo(customerWhatsapp, tautanAkun, wantsPreorder))) console.error("[OPS] video akun tidak terkirim:", order!.order_number);
       });
     }
 

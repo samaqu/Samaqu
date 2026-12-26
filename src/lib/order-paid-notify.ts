@@ -4,10 +4,10 @@ import { notifyCustomerAccountVideo, notifyCustomerOrderPaid, notifyCustomerPreo
 import { normalizePreorderEstimate } from "@/lib/preorder";
 
 /** Hanya untuk pembeli yang belum pernah membuat password. Gagal = dicatat saja, WA pembayaran tetap dianggap terkirim. */
-async function kirimVideoAkun(whatsapp: string): Promise<void> {
+async function kirimVideoAkun(whatsapp: string, preorder: boolean): Promise<void> {
   try {
     const url = await activationLinkIfPending(whatsapp);
-    if (url && !(await notifyCustomerAccountVideo(whatsapp, url))) console.error("[PEMBAYARAN] video akun tidak terkirim");
+    if (url && !(await notifyCustomerAccountVideo(whatsapp, url, preorder))) console.error("[PEMBAYARAN] video akun tidak terkirim");
   } catch (error) {
     console.error("[PEMBAYARAN] video akun gagal:", error instanceof Error ? error.message : error);
   }
@@ -37,6 +37,6 @@ export async function kabariPembayaranDiterima(admin: SupabaseClient, orderId: s
     })),
     estimate: normalizePreorderEstimate(data.preorder_estimate),
   });
-  if (terkirim) await kirimVideoAkun(dasar.customerWhatsapp);
+  if (terkirim) await kirimVideoAkun(dasar.customerWhatsapp, data?.is_preorder === true);
   return terkirim;
 }

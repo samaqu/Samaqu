@@ -959,10 +959,13 @@ export async function notifyCustomerOrderPaid(order: OrderPaidNotification): Pro
 }
 
 /** Bubble kedua sesudah "pembayaran diterima": video cara buat password dan pantau pesanan, dengan link akunnya. */
-export async function notifyCustomerAccountVideo(customerWhatsapp: string, activationUrl: string): Promise<boolean> {
+export async function notifyCustomerAccountVideo(customerWhatsapp: string, activationUrl: string, preorder = false): Promise<boolean> {
+  const pembuka = preorder
+    ? "Ini cara pantau pre-ordernya ya Ka, dari barangnya disiapkan sampai dikirim."
+    : "Ini cara pantau pesanannya ya Ka.";
   return sendToCustomer(
     customerWhatsapp,
-    `Ini cara pantau pesanannya ya Ka. Buat password dulu di sini, cukup sekali (berlaku 7 hari):\n${activationUrl}`,
+    `${pembuka} Buat password dulu di sini, cukup sekali (berlaku 7 hari):\n${activationUrl}`,
     { url: `${SITE_URL}/video/habis-order.mp4`, filename: "habis-order.mp4" },
   );
 }
