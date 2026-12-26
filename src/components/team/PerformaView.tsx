@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle, FileDown, Gauge, Loader2, MessageSquare, Pencil, Plus, RefreshCw, Trash2, UserPlus, Users, Zap, Wallet } from "lucide-react";
+import { CheckCircle, ChevronDown, FileDown, Gauge, Loader2, MessageSquare, Pencil, Plus, RefreshCw, Trash2, UserPlus, Users, Zap, Wallet } from "lucide-react";
 import CountUp from "@/components/admin/CountUp";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
@@ -463,22 +463,9 @@ function NilaiKerja({ jual, bulan, today, bisaIsi, onSaved }: { jual: Jual; bula
       {bercatatan.length ? (
         <section className="aip-blok">
           <h2>Catatan per tanggal</h2>
-          <ul className="prf-catatan">
-            {bercatatan.map((h) => (
-              <li key={h.tanggal}>
-                <h3>{fmtDay(h.tanggal)}</h3>
-                {h.bagus ? <p><b>Sudah bagus:</b> {h.bagus}</p> : null}
-                {h.catatan.map((c, i) => (
-                  <div key={i}>
-                    <p><b>{c.judul}</b> <span className={`prf-label ${TINGKAT[c.tingkat].warna}`}>{TINGKAT[c.tingkat].nama}</span></p>
-                    {c.aturan ? <p className="redup">{namaAturan(c.aturan)}, {TINGKAT[c.tingkat].arti}</p> : null}
-                    {c.kejadian ? <p>{c.kejadian}</p> : null}
-                    {c.arahan ? <p><b>Arahan:</b> {c.arahan}</p> : null}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <div className="prf-catatan">
+            {bercatatan.map((h, i) => <CatatanHari key={h.tanggal} hari={h} buka={i === 0} />)}
+          </div>
         </section>
       ) : null}
 
@@ -487,6 +474,46 @@ function NilaiKerja({ jual, bulan, today, bisaIsi, onSaved }: { jual: Jual; bula
         Tiap hari kerja mulai dari 100 poin. Catatan Ringan membuat poin aturan itu tinggal setengah, catatan Sedang membuatnya nol. Kalau hari itu tidak ada komplain, poin Urus komplain tetap penuh. Hari yang belum dinilai tidak ikut dihitung. Rata-rata sebulan menentukan bonus: 90 ke atas cair 100%, 80 ke atas cair 85%, 70 ke atas cair 70%, di bawah 70 tidak cair.
       </details>
     </>
+  );
+}
+
+/** Pecah isi catatan menjadi baris berlabel; baris yang diawali "Dampak:" atau "Contoh kalimat:" jadi bagian sendiri. */
+function bagianCatatan(c: CatatanNilai): [string, string][] {
+  const hasil: [string, string][] = [];
+  for (const [label, teks] of [["Kejadian", c.kejadian], ["Arahan", c.arahan]]) {
+    let kini = label;
+    for (const baris of teks.split("\n")) {
+      const cocok = /^(Dampak|Contoh)(?: kalimat)?:\s*(.*)$/i.exec(baris);
+      if (cocok) kini = cocok[1][0].toUpperCase() + cocok[1].slice(1).toLowerCase();
+      const isi = cocok ? cocok[2] : baris;
+      const akhir = hasil[hasil.length - 1];
+      if (akhir?.[0] === kini) akhir[1] += `\n${isi}`;
+      else if (isi.trim()) hasil.push([kini, isi]);
+    }
+  }
+  return hasil;
+}
+
+/** Satu tanggal: ringkasannya selalu terlihat, rincian catatan dibuka dengan klik. */
+function CatatanHari({ hari: h, buka }: { hari: NilaiHari; buka: boolean }) {
+  const ringkas = (
+    <>
+      <span className="isi"><b>{fmtDay(h.tanggal)}</b>{h.bagus ? <small><CheckCircle size={15} aria-label="Sudah bagus" /> {h.bagus}</small> : null}</span>
+      <span className="skor"><small>Nilai</small><b>{skor(nilaiHari(h.catatan))}</b></span>
+    </>
+  );
+  if (!h.catatan.length) return <div className="prf-hariini"><div className="kepala">{ringkas}</div></div>;
+  return (
+    <details className="prf-hariini" open={buka}>
+      <summary className="kepala">{ringkas}<span className="buka">{h.catatan.length} catatan <ChevronDown size={16} aria-hidden="true" /></span></summary>
+      {h.catatan.map((c, i) => (
+        <article key={i} className={TINGKAT[c.tingkat].warna}>
+          <h3>{c.judul}</h3>
+          <p className="ket"><span className={`prf-label ${TINGKAT[c.tingkat].warna}`}>{TINGKAT[c.tingkat].nama}</span> {c.aturan ? `${namaAturan(c.aturan)}, ${TINGKAT[c.tingkat].arti}` : "Poin tidak berkurang"}</p>
+          <dl>{bagianCatatan(c).map(([label, isi], n) => <div key={n}><dt>{label}</dt><dd>{isi}</dd></div>)}</dl>
+        </article>
+      ))}
+    </details>
   );
 }
 
@@ -587,8 +614,8 @@ function NilaiForm({ userId, nama, tanggal, min, maks, awal, onTanggal, onSaved 
           </div>
           <div className="prf-isian satu">
             <label><span>Judul</span><input value={c.judul} maxLength={160} placeholder="Contoh: Lead telat dicatat" onChange={(e) => ganti(i, { judul: e.target.value })} /></label>
-            <label><span>Kejadian</span><textarea rows={3} maxLength={2000} value={c.kejadian} onChange={(e) => ganti(i, { kejadian: e.target.value })} /></label>
-            <label><span>Arahan (boleh kosong)</span><textarea rows={2} maxLength={1000} value={c.arahan} onChange={(e) => ganti(i, { arahan: e.target.value })} /></label>
+            <label><span>Kejadian</span><textarea rows={3} maxLength={2000} placeholder="Apa yang terjadi. Akibatnya tulis di baris baru: Dampak: ..." value={c.kejadian} onChange={(e) => ganti(i, { kejadian: e.target.value })} /></label>
+            <label><span>Arahan (boleh kosong)</span><textarea rows={2} maxLength={1000} placeholder="Yang harus dilakukan. Contohnya di baris baru: Contoh kalimat: ..." value={c.arahan} onChange={(e) => ganti(i, { arahan: e.target.value })} /></label>
           </div>
           <button type="button" className="prf-kecil" onClick={() => { setMsg(null); setCatatan(catatan.filter((_, n) => n !== i)); }}><Trash2 size={14} aria-hidden="true" /> Buang catatan ini</button>
         </fieldset>
