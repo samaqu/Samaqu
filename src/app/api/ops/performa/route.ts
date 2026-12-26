@@ -5,6 +5,7 @@ import { wibDay } from "@/lib/absensi";
 import { coverageCounts, effectiveStartMs, loadEpisodes, loadLeadRows, loadSlaConfig, resolveRange } from "@/lib/performa-data";
 import { growth, hitungClosing, leadsBulan, previousMonth, productsSold } from "@/lib/ai-closing-lead";
 import { isOwnLead } from "@/lib/lead-guard";
+import type { CatatanNilai, NilaiHari } from "@/lib/nilai-kerja";
 import { jakartaMonthBounds } from "@/lib/ops-followup";
 import { countBot, countMine, countTeam, countUnassigned } from "@/lib/lead-stats";
 import { summarizeAdmin, summarizeBot, summarizeTeam, validateSlaInput, type Episode } from "@/lib/sla";
@@ -19,7 +20,7 @@ import { summarizeAdmin, summarizeBot, summarizeTeam, validateSlaInput, type Epi
  *    - Owner/Leader tambahan: ringkasan GABUNGAN Bot vs Admin (tanpa nama per orang) untuk dibawa ke Ardo, dan
  *      `comparison.admins` = rincian PER ADMIN (hanya untuk layar Owner/Leader; PDF tetap tanpa nama).
  *  GET /api/ops/performa?month=YYYY-MM   → hanya `penjualan` sebulan: lead, closing, nominal, follow-up, dan
- *      produk terjual per admin. Admin biasa hanya menerima miliknya sendiri; Owner/Leader menerima semua admin aktif.
+ *      produk terjual, nilai kerja harian, dan pesan bulanan per admin (penulisannya di `nilai/route.ts`). Admin biasa hanya menerima miliknya sendiri; Owner/Leader menerima semua admin aktif.
  *  PUT /api/ops/performa   → simpan pengaturan SLA (hanya Owner/Leader; divalidasi ketat).
  *
  * Hanya MEMBACA wa_inbox / wa_admin_replies / wa_chat_owner; satu-satunya tulisan adalah baris pengaturan wa_sla_config.
@@ -31,6 +32,9 @@ const noStore = { "Cache-Control": "no-store, private" };
 
 type Db = ReturnType<typeof getSupabaseAdmin>;
 type Orang = { userId: string; name: string; email: string };
+
+/** "2026-12" → "2026-12-31" */
+const akhirBulan = (bulan: string) => new Date(Date.UTC(Number(bulan.slice(0, 4)), Number(bulan.slice(5)), 0)).toISOString().slice(0, 10);
 
 /** Admin manusia yang masih aktif. */
 async function adminAktif(db: Db): Promise<Orang[]> {
@@ -66,13 +70,33 @@ async function followupPerAdmin(db: Db, startIso: string, endIso: string): Promi
   }
 }
 
+/** Nilai kerja harian (tanggal terbaru dulu) dan pesan bulan itu, hanya untuk admin yang diminta. */
+async function nilaiPerAdmin(db: Db, bulan: string, userIds: string[]) {
+  const [nilai, pesan] = await Promise.all([
+    db.from("admin_nilai_harian").select("user_id, tanggal, catatan, bagus").in("user_id", userIds).gte("tanggal", `${bulan}-01`).lte("tanggal", akhirBulan(bulan)).order("tanggal", { ascending: false }),
+    db.from("admin_pesan_bulanan").select("user_id, pesan, dari").in("user_id", userIds).eq("bulan", bulan),
+  ]);
+  const error = nilai.error || pesan.error;
+  if (error) throw new Error(error.message);
+  return (userId: string) => {
+    const p = (pesan.data || []).find((r) => r.user_id === userId);
+    return {
+      hari: (nilai.data || [])
+        .filter((r) => r.user_id === userId)
+        .map((r): NilaiHari => ({ tanggal: String(r.tanggal), catatan: r.catatan as CatatanNilai[], bagus: String(r.bagus) })),
+      pesan: p?.pesan ? { isi: String(p.pesan), dari: String(p.dari) } : null,
+    };
+  };
+}
+
 /** Hasil jualan per admin sebulan. Rumus closing dan nominal sama dengan AI Performance (`lib/ai-closing-lead.ts`). */
 async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
   const month = jakartaMonthBounds(value);
-  const [rows, lalu, followup] = await Promise.all([
+  const [rows, lalu, followup, nilai] = await Promise.all([
     leadsBulan(db, month),
     leadsBulan(db, jakartaMonthBounds(previousMonth(month.value))),
     followupPerAdmin(db, month.startIso, month.endIso),
+    nilaiPerAdmin(db, month.value, orang.map((o) => o.userId)),
   ]);
   const admins = await Promise.all(
     orang.map(async (o) => {
@@ -88,6 +112,7 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
         nominal: kini.nominal,
         tanpaOrder: { closing: tanpaOrder.count, nominal: tanpaOrder.nominal },
         growth: { closing: growth(kini.count, dulu.count), nominal: growth(kini.nominal, dulu.nominal) },
+        nilai: nilai(o.userId),
         followup: followup.get(o.email.toLowerCase())?.size || 0,
         // Daftar produk gagal dimuat = bagian itu kosong, angka lain tetap tampil.
         produk: await productsSold(db, kini.orderNumbers, true).catch((error) => {
@@ -186,7 +211,7 @@ export async function GET(req: NextRequest) {
       level: !e.startedInHours ? "luar-jam" : e.bizMin > cfg.lateMin ? "late" : e.bizMin > cfg.warningMin ? "warning" : "ok",
     }));
 
-  // Rincian PER ADMIN: hanya Owner/Leader (penanggung jawab tim). Memakai rumus yang sama dengan "Performa saya"
+  // Rincian PER ADMIN: hanya Owner/Leader (penanggung jawab tim). Memakai rumus yang sama dengan ringkasan diri sendiri
   // (summarizeAdmin) dan hitungan lead yang sama (countMine), jadi angkanya identik dengan yang dilihat admin itu sendiri.
   let perAdmin: { userId: string; name: string; perf: ReturnType<typeof summarizeAdmin>; leads: ReturnType<typeof countMine> | null }[] | null = null;
   if (canManage) {

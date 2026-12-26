@@ -1,22 +1,23 @@
 "use client";
 
 /**
- * Halaman "Performa Admin": kecepatan respons chat WhatsApp + SLA.
+ * Halaman "Performa Admin": penjualan dan nilai kerja admin (dasar bonus), plus kecepatan respons chat WhatsApp + SLA.
  * Desainnya satu keluarga dengan AI Performance: memakai kelas `.aip-*` (`ai-performance.css`) dan warna `.tp`;
  * yang khusus halaman ini ada di `performa.css`.
  *  - Tab "Penjualan": closing dan nominal sebulan; admin biasa hanya miliknya, Owner/Leader bisa memilih admin.
- *  - Tab "Performa saya": SETIAP peran hanya melihat data dirinya sendiri (dijaga di server, /api/ops/performa).
+ *  - Tab "Nilai kerja": admin hanya membaca nilainya sendiri, Owner/Leader mengisi. Rumus di lib/nilai-kerja.ts.
  *  - Tab "Bot vs Admin" dan "Pengaturan SLA": hanya Owner dan Leader (ringkasan gabungan tanpa nama per orang).
  * Rumus ada di lib/sla.ts.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle, FileDown, Gauge, Loader2, MessageSquare, RefreshCw, Timer, UserPlus, Users, Zap, Wallet } from "lucide-react";
+import { CheckCircle, FileDown, Gauge, Loader2, MessageSquare, Pencil, Plus, RefreshCw, Trash2, UserPlus, Users, Zap, Wallet } from "lucide-react";
 import CountUp from "@/components/admin/CountUp";
 import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import { supabase } from "@/lib/supabase";
 import { wibDay } from "@/lib/absensi";
+import { ATURAN, hitungBonus, nilaiHari, persenBonus, poinAturan, rataNilai, type CatatanNilai, type NilaiHari, type Tingkat } from "@/lib/nilai-kerja";
 import "@/components/ops/tema-panel.css";
 import "@/components/ai-performance/ai-performance.css";
 import "./performa.css";
@@ -57,14 +58,6 @@ interface LeadCount {
   total: number;
   closing: number;
 }
-interface Waiting {
-  sender: string;
-  name: string;
-  startAt: string;
-  waitMin: number;
-  inHours: boolean;
-  level: "ok" | "warning" | "late" | "luar-jam";
-}
 interface Jual {
   userId: string;
   name: string;
@@ -75,6 +68,7 @@ interface Jual {
   tanpaOrder: { closing: number; nominal: number };
   growth: { closing: number | null; nominal: number | null };
   followup: number;
+  nilai: { hari: NilaiHari[]; pesan: { isi: string; dari: string } | null };
   produk: ProdukTerjualData | null;
 }
 /** Jawaban per bulan (tab Penjualan). */
@@ -86,12 +80,6 @@ interface Data {
   range: { from: string; to: string };
   config: Config;
   canManage: boolean;
-  me: { name: string; email: string };
-  perf: Perf;
-  /** Lead yang PIC-nya pemanggil (null = gagal dibaca). */
-  leads: LeadCount | null;
-  daily: { day: string; perf: Perf }[];
-  waiting: Waiting[];
   comparison: {
     bot: Stats;
     team: Stats & { viaPhone: number; slaPct: number | null };
@@ -109,6 +97,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "
 
 const id = (v: number, d = 1) => v.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
 const rp = (v: number) => `Rp${Math.round(v).toLocaleString("id-ID")}`;
+/** Nilai kerja: "96,4" atau "100". */
+const skor = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const bulat = (v: number) => Math.round(v).toLocaleString("id-ID");
 /** "Naik 12,5% dari bulan lalu"; kosong kalau tidak ada pembanding. */
 const beda = (v: number | null) => (v === null ? "" : v === 0 ? "Sama dengan bulan lalu" : `${v > 0 ? "Naik" : "Turun"} ${id(Math.abs(v))}% dari bulan lalu`);
@@ -140,16 +130,6 @@ const periodLabel = (from: string, to: string) => {
 };
 const daysText = (days: number[]) => (days.length === 7 ? "setiap hari" : days.map((d) => DAY_NAMES[d]).join(", "));
 const shiftDay = (day: string, delta: number) => new Date(Date.parse(`${day}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
-const shortTime = (value: string) =>
-  new Date(value).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
-
-/** 6281234567890 → 0812-3456-7890 */
-function fmtPhone(s: string): string {
-  const digits = String(s).replace(/\D/g, "");
-  const local = digits.startsWith("62") ? `0${digits.slice(2)}` : digits;
-  return local.length > 8 ? `${local.slice(0, 4)}-${local.slice(4, 8)}-${local.slice(8)}` : local;
-}
-
 /** Warna capaian: 80% ke atas baik, 50% ke atas perlu perhatian, sisanya kurang. */
 const nada = (pct: number | null) => (pct === null ? "" : pct >= 80 ? "baik" : pct >= 50 ? "ingat" : "buruk");
 
@@ -217,14 +197,15 @@ export default function PerformaView() {
   const today = useMemo(() => wibDay(Date.now()), []);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
-  const [tab, setTab] = useState<"jual" | "saya" | "bot" | "sla">("jual");
+  const [tab, setTab] = useState<"jual" | "nilai" | "bot" | "sla">("jual");
   const [month, setMonth] = useState(today.slice(0, 7));
   const [pilih, setPilih] = useState("");
   const [raw, setData] = useState<Data | DataJual | null>(null);
-  // Tab Penjualan memakai data sebulan, tab lain memakai rentang tanggal: data milik tab lain tidak ditampilkan.
-  const penjualan = tab === "jual" && raw && "penjualan" in raw ? raw.penjualan : null;
-  const data = tab !== "jual" && raw && "perf" in raw ? raw : null;
-  const query = tab === "jual" ? `month=${month}` : `from=${from}&to=${to}`;
+  // Penjualan dan Nilai kerja memakai data sebulan, tab lain memakai rentang tanggal: data milik tab lain tidak ditampilkan.
+  const bulanan = tab === "jual" || tab === "nilai";
+  const penjualan = bulanan && raw && "penjualan" in raw ? raw.penjualan : null;
+  const data = !bulanan && raw && "config" in raw ? raw : null;
+  const query = bulanan ? `month=${month}` : `from=${from}&to=${to}`;
   const terakhir = useRef(query);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -263,12 +244,12 @@ export default function PerformaView() {
   const activePreset = to === today ? (from === today ? "1" : from === shiftDay(today, -6) ? "7" : from === shiftDay(today, -29) ? "30" : from === `${today.slice(0, 7)}-01` ? "month" : "") : "";
 
   const cfg = data?.config;
-  const perf = data?.perf;
   const canManage = raw?.canManage === true;
   const penjual = penjualan?.admins;
   const jual = penjual?.find((a) => a.userId === pilih) || penjual?.[0];
   const hoursText = cfg ? `${daysText(cfg.opDays)} ${cfg.openTime.replace(":", ".")} sampai ${cfg.closeTime.replace(":", ".")}` : "";
-  const tabs: [typeof tab, string][] = [["jual", "Penjualan"], ["saya", "Performa saya"], ...(canManage ? ([["bot", "Bot dan admin"], ["sla", "Atur target"]] as [typeof tab, string][]) : [])];
+  const tabs: [typeof tab, string][] = [["jual", "Penjualan"], ["nilai", "Nilai kerja"], ...(canManage ? ([["bot", "Bot dan admin"], ["sla", "Atur target"]] as [typeof tab, string][]) : [])];
+  const rata = jual ? rataNilai(jual.nilai.hari) : null;
   const team = data?.comparison?.team;
   const botStats = data?.comparison?.bot;
 
@@ -281,12 +262,12 @@ export default function PerformaView() {
             <span><Gauge size={22} aria-hidden="true" /></span>
             <div>
               <h1>Performa Admin</h1>
-              <p>{tab === "sla" ? "Target balas chat WhatsApp" : tab === "jual" ? `Hasil penjualan, ${penjualan?.label || month}` : periodLabel(from, to)}</p>
+              <p>{tab === "sla" ? "Target balas chat WhatsApp" : bulanan ? `${tab === "jual" ? "Hasil penjualan" : "Nilai kerja"}, ${penjualan?.label || month}` : periodLabel(from, to)}</p>
             </div>
           </div>
           {tab !== "sla" ? (
             <div className="aip-alat">
-              {tab === "jual" ? <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => setMonth(e.target.value || today.slice(0, 7))} aria-label="Pilih bulan" /> : (
+              {bulanan ? <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => setMonth(e.target.value || today.slice(0, 7))} aria-label="Pilih bulan" /> : (
               <div className="prf-rentang" role="group" aria-label="Rentang waktu">
                 {([["1", "Hari ini", 1], ["7", "7 hari", 7], ["30", "30 hari", 30], ["month", "Bulan ini", "month"]] as const).map(([key, text, value]) => (
                   <button key={key} type="button" aria-pressed={activePreset === key} onClick={() => preset(value as number | "month")}>{text}</button>
@@ -299,22 +280,23 @@ export default function PerformaView() {
             </div>
           ) : null}
         </div>
-        {jual ? (
+        {jual && tab === "nilai" ? (
+          <div className="aip-hasil">
+            <small>Rata-rata nilai kerja {jual.name}</small>
+            <strong>{rata === null ? "Belum ada" : <CountUp value={rata} format={skor} duration={1000} />}</strong>
+            <p>{rata === null ? "Belum ada hari yang dinilai di bulan ini." : <>Bonus cair {persenBonus(rata)}%. <span>Dari {jual.nilai.hari.length} hari kerja yang sudah dinilai.</span></>}</p>
+          </div>
+        ) : null}
+        {jual && tab === "jual" ? (
           <div className="aip-hasil">
             <small>Penjualan {jual.name}</small>
             <strong><CountUp value={jual.nominal} format={rp} duration={1000} /></strong>
             <p>{jual.closing ? `${bulat(jual.closing)} closing, rata-rata ${rp(jual.nominal / jual.closing)}. ` : "Belum ada closing di bulan ini. "}<span>{beda(jual.growth.nominal)}</span></p>
           </div>
         ) : null}
-        {data && cfg && perf ? (
+        {data && cfg ? (
           <div className="aip-hasil">
-            {tab === "saya" ? (
-              <>
-                <small>{data.me.name ? `${data.me.name}, chat yang kamu balas tepat waktu` : "Chat yang kamu balas tepat waktu"}</small>
-                <strong>{perf.slaPct === null ? "Belum ada" : <CountUp value={perf.slaPct} format={(n) => `${id(n)}%`} duration={1000} />}</strong>
-                <p>{perf.measured ? `Dari ${perf.measured} chat yang waktunya tercatat. ` : "Belum ada chat yang waktunya tercatat. "}<span>Target dibalas dalam {cfg.targetResponseMin} menit.</span></p>
-              </>
-            ) : tab === "bot" && team && botStats ? (
+            {tab === "bot" && team && botStats ? (
               <>
                 <small>Admin biasanya membalas dalam</small>
                 <strong>{fmtMin(team.medianMin)}</strong>
@@ -339,12 +321,12 @@ export default function PerformaView() {
             {tabs.map(([key, text]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{text}</button>)}
           </div>
         ) : null}
-        {tab === "jual" && penjual && penjual.length > 1 ? (
+        {penjual && penjual.length > 1 ? (
           <div className="aip-tab prf-pilih" role="group" aria-label="Pilih admin">
             {penjual.map((a) => <button key={a.userId} type="button" aria-pressed={a.userId === jual?.userId} onClick={() => setPilih(a.userId)}>{a.name}</button>)}
           </div>
         ) : null}
-        {tab === "saya" || tab === "bot" ? (
+        {tab === "bot" ? (
           <div className="prf-tanggal">
             <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} aria-label="Dari tanggal" />
             <span>sampai</span>
@@ -355,75 +337,12 @@ export default function PerformaView() {
 
       {!data && !penjualan && loading ? <div className="aip-muat"><Loader2 className="animate-spin" size={18} /> Memuat performa…</div> : null}
 
-      {penjualan && jual ? (
+      {penjualan && jual && tab === "jual" ? (
         <Penjualan key={jual.userId} jual={jual} totalLeads={penjualan.totalLeads} periode={penjualan.bulan === today.slice(0, 7) ? "bulan ini" : penjualan.label} />
       ) : null}
 
-      {data && cfg && perf && tab === "saya" ? (
-        <>
-          {today < cfg.effectiveFrom ? (
-            <p className="prf-info">Hitungan performa admin <b>mulai {fullDay(cfg.effectiveFrom)}</b>. Chat sebelum tanggal itu tidak dihitung, jadi angkanya masih kosong.</p>
-          ) : null}
-          <div className="aip-kpi">
-            <KpiCard label="Chat ditangani" value={<CountUp value={perf.handled} format={(n) => String(Math.round(n))} />} icon={<MessageSquare size={18} />} porsi={perf.handled ? (perf.finished / perf.handled) * 100 : 0}>
-              {perf.finished} sudah dibalas, {perf.pending} menunggu
-            </KpiCard>
-            <KpiCard label="Rata-rata balas" value={fmtMin(perf.avgResponseMin)} icon={<Timer size={18} />}>
-              {perf.viaPhone > 0 ? `${perf.viaPhone} chat dibalas lewat HP, waktunya tidak tercatat` : "Dari balasan lewat panel"}
-            </KpiCard>
-            <KpiCard label="Terlambat" value={<span className={perf.late > 0 ? "turun" : undefined}>{perf.late}</span>} icon={<AlertTriangle size={18} />}>
-              Lewat {cfg.lateMin} menit. {perf.warning} lagi hampir terlambat
-            </KpiCard>
-            {data.leads ? (
-              <KpiCard label="Lead dicatat" value={<CountUp value={data.leads.total} format={(n) => String(Math.round(n))} />} icon={<UserPlus size={18} />} porsi={data.leads.total ? (data.leads.closing / data.leads.total) * 100 : 0}>
-                {data.leads.closing} jadi closing{data.leads.total ? ` (${id((data.leads.closing / data.leads.total) * 100)}%)` : ""}
-              </KpiCard>
-            ) : null}
-          </div>
-
-          {data.waiting.length > 0 ? (
-            <section className="aip-blok">
-              <h2>{data.waiting.length} chat menunggu balasan kamu</h2>
-              <p>Yang paling lama ada di atas. Sudah dijawab dari HP? Buka chatnya, lalu tekan <b>Sudah dibalas di HP</b>.</p>
-              <ul className="prf-tunggu">
-                {data.waiting.map((w) => (
-                  <li key={`${w.sender}-${w.startAt}`}>
-                    <a href={`/panel-admin/inbox-wa?chat=${w.sender}`}>
-                      <span className="foto" aria-hidden="true">{(w.name || "?").slice(0, 1).toUpperCase()}</span>
-                      <span className="nama"><b>{w.name || "Tanpa nama"}</b><small>{fmtPhone(w.sender)}, masuk {shortTime(w.startAt)}</small></span>
-                      <span className={`prf-label ${w.level === "late" ? "buruk" : w.level === "warning" ? "ingat" : w.level === "ok" ? "baik" : ""}`}>
-                        {w.level === "luar-jam" ? "Di luar jam kerja" : `Menunggu ${fmtMin(w.waitMin)}`}
-                      </span>
-                      <ArrowRight size={17} aria-hidden="true" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {data.daily.length > 0 ? <Trend daily={data.daily} /> : null}
-
-          <section className="aip-blok">
-            <h2>Rincian per hari</h2>
-            {data.daily.length === 0 ? (
-              <p>Belum ada chat yang kamu tangani di rentang tanggal ini.</p>
-            ) : (
-              <Tabel
-                kolom={["Tanggal", "Ditangani", "Dibalas", "Lewat HP", "Rata-rata balas", "Terlambat", "Tepat waktu"]}
-                baris={data.daily.map((d) => ({
-                  key: d.day,
-                  sel: [fmtDay(d.day), d.perf.handled, d.perf.finished, d.perf.viaPhone, fmtMin(d.perf.avgResponseMin), <Terlambat key="t" n={d.perf.late} />, <Capaian key="c" pct={d.perf.slaPct} />],
-                }))}
-              />
-            )}
-          </section>
-
-          <details className="aip-catatan">
-            <summary>Cara angka ini dihitung</summary>
-            Tepat waktu hanya dihitung untuk chat yang masuk di jam operasional ({hoursText}), dan waktu tunggunya memakai menit kerja. Chat di luar jam itu tetap tercatat, tapi tidak masuk hitungan. Balasan dari HP (lewat tombol &quot;Sudah dibalas di HP&quot;) dihitung sudah dibalas, tapi jamnya tidak diketahui sehingga tidak masuk rata-rata dan tepat waktu. Beberapa pesan beruntun dari pelanggan dihitung satu kali. Chat yang menunggu lebih dari 24 jam dianggap tidak perlu dibalas. Aturan ini berlaku mulai {fullDay(cfg.effectiveFrom)}.
-          </details>
-        </>
+      {penjualan && jual && tab === "nilai" ? (
+        <NilaiKerja key={`${jual.userId}-${penjualan.bulan}`} jual={jual} bulan={penjualan.bulan} today={today} bisaIsi={canManage} onSaved={() => load(query)} />
       ) : null}
 
       {data && cfg && tab === "bot" && data.comparison ? <BotVsAdmin data={data} cfg={cfg} from={from} to={to} /> : null}
@@ -432,18 +351,18 @@ export default function PerformaView() {
   );
 }
 
-/** Bonus admin: 1% dari nominal closing, menurut bulan lead masuk (keputusan Surya, 26 Des 2026). */
-const BONUS = 0.01;
-
 /** Hasil jualan satu admin sebulan, susunannya sama dengan AI Performance. */
 function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: number; periode: string }) {
   const porsiLead = totalLeads ? (jual.leads / totalLeads) * 100 : 0;
+  // Bonus = 1% dari nominal closing (menurut bulan lead masuk) x persen nilai kerja.
+  const rata = rataNilai(jual.nilai.hari);
   const angka = (v: number) => <CountUp value={v} format={bulat} />;
   return (
     <>
       <div className="aip-kpi">
-        <KpiCard label="Bonus" value={<CountUp value={jual.nominal * BONUS} format={rp} />} icon={<Wallet size={18} />}>
+        <KpiCard label="Bonus" value={<CountUp value={hitungBonus(jual.nominal, rata)} format={rp} />} icon={<Wallet size={18} />}>
           1% dari penjualan {rp(jual.nominal)}
+          <br />{rata === null ? "Perkiraan, nilai kerja belum diisi" : `Nilai kerja ${skor(rata)}, cair ${persenBonus(rata)}%`}
         </KpiCard>
         <KpiCard label="Lead dicatat" value={angka(jual.leads)} icon={<UserPlus size={18} />} porsi={porsiLead}>
           {id(porsiLead)}% dari {bulat(totalLeads)} lead baru
@@ -469,35 +388,219 @@ function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: numb
 
       <details className="aip-catatan">
         <summary>Cara angka ini dihitung</summary>
-        Lead dan closing dihitung dari lead yang PIC-nya {jual.name}, menurut tanggal lead masuk. Rumusnya sama dengan AI Performance. Penjualan hanya harga produk, tanpa ongkir, dan bonus adalah 1% dari angka itu. Follow-up dihitung satu kali per customer.
+        Lead dan closing dihitung dari lead yang PIC-nya {jual.name}, menurut tanggal lead masuk. Rumusnya sama dengan AI Performance. Penjualan hanya harga produk, tanpa ongkir, dan bonus adalah 1% dari angka itu dikali persen nilai kerja (lihat tab Nilai kerja). Follow-up dihitung satu kali per customer.
       </details>
     </>
   );
 }
 
-/** Diagram batang per hari: tinggi = chat ditangani, bagian merah = terlambat. */
-function Trend({ daily }: { daily: Data["daily"] }) {
-  const rows = [...daily].reverse().slice(-14);
-  const max = Math.max(1, ...rows.map((d) => d.perf.handled));
+/* ───────────── Nilai kerja (dasar persen bonus) ───────────── */
+
+const TINGKAT: Record<Tingkat, { nama: string; warna: string; arti: string }> = {
+  ringan: { nama: "Ringan", warna: "ingat", arti: "poin tinggal setengah" },
+  sedang: { nama: "Sedang", warna: "buruk", arti: "poin jadi nol" },
+  info: { nama: "Dicatat saja", warna: "", arti: "poin tidak berkurang" },
+};
+const namaAturan = (key: string) => ATURAN.find((a) => a.key === key)?.nama;
+
+async function kirimNilai(method: "PUT" | "DELETE", url: string, body?: object) {
+  const { data: session } = await supabase.auth.getSession();
+  const token = session.session?.access_token;
+  const res = await fetch(url, {
+    method,
+    headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error || `Gagal (HTTP ${res.status})`);
+}
+
+function NilaiKerja({ jual, bulan, today, bisaIsi, onSaved }: { jual: Jual; bulan: string; today: string; bisaIsi: boolean; onSaved: () => Promise<void> }) {
+  const { hari, pesan } = jual.nilai;
+  const akhir = new Date(Date.UTC(Number(bulan.slice(0, 4)), Number(bulan.slice(5)), 0)).toISOString().slice(0, 10);
+  const maks = akhir < today ? akhir : today;
+  const [tanggal, setTanggal] = useState(maks);
+  const form = useRef<HTMLDivElement>(null);
+  const bercatatan = hari.filter((h) => h.catatan.length || h.bagus);
+  const ubah = (t: string) => {
+    setTanggal(t);
+    form.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <>
+      {bisaIsi ? <PesanForm userId={jual.userId} nama={jual.name} bulan={bulan} awal={pesan?.isi || ""} onSaved={onSaved} /> : pesan ? (
+        <section className="aip-blok prf-pesan"><h2>Pesan dari {pesan.dari}</h2><p>{pesan.isi}</p></section>
+      ) : null}
+
+      {bisaIsi ? (
+        <div ref={form} className="prf-form">
+          <NilaiForm key={tanggal} userId={jual.userId} nama={jual.name} tanggal={tanggal} min={`${bulan}-01`} maks={maks} awal={hari.find((h) => h.tanggal === tanggal)} onTanggal={setTanggal} onSaved={onSaved} />
+        </div>
+      ) : null}
+
+      <section className="aip-blok prf-harian">
+        <h2>Nilai per tanggal</h2>
+        {hari.length === 0 ? <p>Belum ada hari yang dinilai di bulan ini.</p> : (
+          <Tabel
+            kolom={["Tanggal", "Nilai", ...ATURAN.map((a) => `${a.nama} (${a.poin})`), ...(bisaIsi ? ["Aksi"] : [])]}
+            baris={hari.map((h) => ({
+              key: h.tanggal,
+              sel: [
+                fmtDay(h.tanggal),
+                <b key="n">{skor(nilaiHari(h.catatan))}</b>,
+                ...ATURAN.map((a) => {
+                  const poin = poinAturan(h.catatan, a.key);
+                  return poin < a.poin ? <span key={a.key} className={`prf-label ${poin ? "ingat" : "buruk"}`}>{skor(poin)}</span> : skor(poin);
+                }),
+                ...(bisaIsi ? [<button key="u" type="button" className="prf-kecil" onClick={() => ubah(h.tanggal)} aria-label={`Ubah nilai ${fmtDay(h.tanggal)}`}><Pencil size={14} aria-hidden="true" /> Ubah</button>] : []),
+              ],
+            }))}
+          />
+        )}
+      </section>
+
+      {bercatatan.length ? (
+        <section className="aip-blok">
+          <h2>Catatan per tanggal</h2>
+          <ul className="prf-catatan">
+            {bercatatan.map((h) => (
+              <li key={h.tanggal}>
+                <h3>{fmtDay(h.tanggal)}</h3>
+                {h.bagus ? <p><b>Sudah bagus:</b> {h.bagus}</p> : null}
+                {h.catatan.map((c, i) => (
+                  <div key={i}>
+                    <p><b>{c.judul}</b> <span className={`prf-label ${TINGKAT[c.tingkat].warna}`}>{TINGKAT[c.tingkat].nama}</span></p>
+                    {c.aturan ? <p className="redup">{namaAturan(c.aturan)}, {TINGKAT[c.tingkat].arti}</p> : null}
+                    {c.kejadian ? <p>{c.kejadian}</p> : null}
+                    {c.arahan ? <p><b>Arahan:</b> {c.arahan}</p> : null}
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <details className="aip-catatan">
+        <summary>Cara nilai ini dihitung</summary>
+        Tiap hari kerja mulai dari 100 poin. Catatan Ringan membuat poin aturan itu tinggal setengah, catatan Sedang membuatnya nol. Kalau hari itu tidak ada komplain, poin Urus komplain tetap penuh. Hari yang belum dinilai tidak ikut dihitung. Rata-rata sebulan menentukan bonus: 90 ke atas cair 100%, 80 ke atas cair 85%, 70 ke atas cair 70%, di bawah 70 tidak cair.
+      </details>
+    </>
+  );
+}
+
+/** Status simpan yang dipakai dua form di bawah. */
+function useSimpan(onSaved: () => Promise<void>) {
+  const [sibuk, setSibuk] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const jalan = async (kerja: () => Promise<void>, sukses: string) => {
+    setSibuk(true);
+    setMsg(null);
+    try {
+      await kerja();
+      setMsg({ ok: true, text: sukses });
+      void onSaved();
+      return true;
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "Gagal menyimpan." });
+      return false;
+    } finally {
+      setSibuk(false);
+    }
+  };
+  return { sibuk, msg, setMsg, jalan };
+}
+
+function PesanForm({ userId, nama, bulan, awal, onSaved }: { userId: string; nama: string; bulan: string; awal: string; onSaved: () => Promise<void> }) {
+  const [pesan, setPesan] = useState(awal);
+  const { sibuk, msg, jalan } = useSimpan(onSaved);
+  return (
+    <section className="aip-blok">
+      <h2>Pesan untuk {nama}</h2>
+      <p>Tampil paling atas di layar {nama} selama bulan ini. Kosongkan kalau tidak perlu.</p>
+      <div className="prf-isian satu">
+        <textarea rows={3} maxLength={1000} value={pesan} onChange={(e) => setPesan(e.target.value)} aria-label={`Pesan untuk ${nama}`} />
+      </div>
+      <div className="prf-simpan">
+        <button type="button" className="prf-utama" disabled={sibuk || pesan.trim() === awal} onClick={() => void jalan(() => kirimNilai("PUT", "/api/ops/performa/nilai", { userId, bulan, pesan }), "Pesan tersimpan.")}>Simpan pesan</button>
+        <span role="status" className={msg ? (msg.ok ? "naik" : "turun") : undefined}>{msg?.text}</span>
+      </div>
+    </section>
+  );
+}
+
+/** Isi nilai satu hari: tanpa catatan = 100, tiap catatan mengurangi poin aturannya. */
+function NilaiForm({ userId, nama, tanggal, min, maks, awal, onTanggal, onSaved }: { userId: string; nama: string; tanggal: string; min: string; maks: string; awal?: NilaiHari; onTanggal: (t: string) => void; onSaved: () => Promise<void> }) {
+  const [catatan, setCatatan] = useState<CatatanNilai[]>(awal?.catatan || []);
+  const [bagus, setBagus] = useState(awal?.bagus || "");
+  const { sibuk, msg, setMsg, jalan } = useSimpan(onSaved);
+  const ganti = (i: number, isi: Partial<CatatanNilai>) => {
+    setMsg(null);
+    setCatatan(catatan.map((c, n) => (n === i ? { ...c, ...isi } : c)));
+  };
+  const hapusHari = async () => {
+    if (!window.confirm(`Hapus nilai ${nama} untuk ${fmtDay(tanggal)}? Catatan hari itu ikut terhapus dan tidak bisa dikembalikan.`)) return;
+    const ok = await jalan(() => kirimNilai("DELETE", `/api/ops/performa/nilai?userId=${userId}&tanggal=${tanggal}`), "Nilai tanggal ini dihapus.");
+    if (ok) {
+      setCatatan([]);
+      setBagus("");
+    }
+  };
+
   return (
     <section className="aip-blok">
       <div className="prf-kepala">
-        <h2>Chat ditangani per hari</h2>
-        <span className="prf-legenda"><i /> Ditangani <i className="telat" /> Terlambat</span>
+        <div><h2>Isi nilai {nama}</h2><p className="redup">{awal ? "Tanggal ini sudah dinilai, bisa diubah." : "Tanggal ini belum dinilai. Kalau tidak ada masalah, langsung simpan."}</p></div>
+        <span className="prf-nilai"><small>Nilai</small> <b>{skor(nilaiHari(catatan))}</b></span>
       </div>
-      <div className="prf-grafik">
-        {rows.map((d) => {
-          const p = dayParts(d.day);
-          return (
-            <div key={d.day} title={`${fmtDay(d.day)}: ${d.perf.handled} ditangani, ${d.perf.late} terlambat`}>
-              <b>{d.perf.handled}</b>
-              <span style={{ height: `${Math.max(4, (d.perf.handled / max) * 130)}px` }}>
-                {d.perf.late > 0 ? <i style={{ height: `${Math.min(100, (d.perf.late / Math.max(1, d.perf.handled)) * 100)}%` }} /> : null}
-              </span>
-              <small>{DAY_NAMES[p.dow]} {p.date}</small>
-            </div>
-          );
-        })}
+      <div className="prf-isian isi">
+        <label>
+          <span>Tanggal</span>
+          <input type="date" value={tanggal} min={min} max={maks} onChange={(e) => e.target.value >= min && e.target.value <= maks && onTanggal(e.target.value)} />
+          <small>{fmtDay(tanggal)}</small>
+        </label>
+        <label>
+          <span>Yang sudah bagus (boleh kosong)</span>
+          <textarea rows={2} maxLength={1000} value={bagus} onChange={(e) => { setMsg(null); setBagus(e.target.value); }} />
+        </label>
+      </div>
+
+      {catatan.map((c, i) => (
+        <fieldset key={i} className="prf-satu">
+          <legend>Catatan {i + 1}</legend>
+          <div className="prf-isian isi">
+            <label>
+              <span>Tingkat</span>
+              <select value={c.tingkat} onChange={(e) => { const tingkat = e.target.value as Tingkat; ganti(i, { tingkat, aturan: tingkat === "info" ? "" : c.aturan || ATURAN[0].key }); }}>
+                {(Object.keys(TINGKAT) as Tingkat[]).map((t) => <option key={t} value={t}>{TINGKAT[t].nama}: {TINGKAT[t].arti}</option>)}
+              </select>
+            </label>
+            {c.tingkat !== "info" ? (
+              <label>
+                <span>Aturan yang kena</span>
+                <select value={c.aturan} onChange={(e) => ganti(i, { aturan: e.target.value })}>
+                  {ATURAN.map((a) => <option key={a.key} value={a.key}>{a.nama} ({a.poin} poin)</option>)}
+                </select>
+              </label>
+            ) : null}
+          </div>
+          <div className="prf-isian satu">
+            <label><span>Judul</span><input value={c.judul} maxLength={160} placeholder="Contoh: Lead telat dicatat" onChange={(e) => ganti(i, { judul: e.target.value })} /></label>
+            <label><span>Kejadian</span><textarea rows={3} maxLength={2000} value={c.kejadian} onChange={(e) => ganti(i, { kejadian: e.target.value })} /></label>
+            <label><span>Arahan (boleh kosong)</span><textarea rows={2} maxLength={1000} value={c.arahan} onChange={(e) => ganti(i, { arahan: e.target.value })} /></label>
+          </div>
+          <button type="button" className="prf-kecil" onClick={() => { setMsg(null); setCatatan(catatan.filter((_, n) => n !== i)); }}><Trash2 size={14} aria-hidden="true" /> Buang catatan ini</button>
+        </fieldset>
+      ))}
+
+      <div className="prf-simpan">
+        <button type="button" className="prf-kecil besar" onClick={() => { setMsg(null); setCatatan([...catatan, { aturan: "tugas", tingkat: "ringan", judul: "", kejadian: "", arahan: "" }]); }}><Plus size={16} aria-hidden="true" /> Tambah catatan</button>
+        <button type="button" className="prf-utama" disabled={sibuk} onClick={() => void jalan(() => kirimNilai("PUT", "/api/ops/performa/nilai", { userId, tanggal, catatan, bagus }), `Nilai ${fmtDay(tanggal)} tersimpan.`)}>
+          {sibuk ? "Menyimpan…" : "Simpan nilai"}
+        </button>
+        {awal ? <button type="button" className="prf-kecil besar" disabled={sibuk} onClick={() => void hapusHari()}><Trash2 size={16} aria-hidden="true" /> Hapus nilai tanggal ini</button> : null}
+        <span role="status" className={msg ? (msg.ok ? "naik" : "turun") : undefined}>{msg?.text}</span>
       </div>
     </section>
   );
