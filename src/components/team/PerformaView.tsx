@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle, FileDown, Gauge, Loader2, MessageSquare, RefreshCw, Timer, UserPlus, Users, Zap, Wallet } from "lucide-react";
 import CountUp from "@/components/admin/CountUp";
-import BarangTerjual, { type BarangData } from "./BarangTerjual";
+import ProdukTerjualAi, { type ProdukTerjualData } from "@/components/ai-performance/ProdukTerjualAi";
 import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import { supabase } from "@/lib/supabase";
 import { wibDay } from "@/lib/absensi";
@@ -75,7 +75,7 @@ interface Jual {
   tanpaOrder: { closing: number; nominal: number };
   growth: { closing: number | null; nominal: number | null };
   followup: number;
-  produk: BarangData | null;
+  produk: ProdukTerjualData | null;
 }
 /** Jawaban per bulan (tab Penjualan). */
 interface DataJual {
@@ -457,7 +457,15 @@ function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: numb
         </KpiCard>
       </div>
 
-      <BarangTerjual data={jual.produk} nama={jual.name} periode={periode} nominal={jual.nominal} tanpaOrder={jual.tanpaOrder} />
+      <div className="aip-laporan">
+        <ProdukTerjualAi data={jual.produk} periode={periode} penjual={jual.name} />
+      </div>
+      {jual.produk?.gratis ? (
+        <p className="prf-info"><b>{jual.produk.gratis} cover &amp; hanger gratis tidak dihitung.</b> Itu hadiah promo, jadi tidak menambah penjualan dan bonus.</p>
+      ) : null}
+      {jual.tanpaOrder.closing > 0 ? (
+        <p className="prf-info"><b>{jual.tanpaOrder.closing} closing ({rp(jual.tanpaOrder.nominal)}) belum ada barangnya di daftar,</b> karena lead-nya belum disambungkan ke transaksi. Penjualannya tetap dihitung.</p>
+      ) : null}
 
       <details className="aip-catatan">
         <summary>Cara angka ini dihitung</summary>
