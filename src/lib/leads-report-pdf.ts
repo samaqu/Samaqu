@@ -29,6 +29,8 @@ export interface LeadRow {
   nominal?: number | null;
   /** Penanggung jawab lead (kolom `leads.pic`); dipakai seksi Agent / Admin / dibantu Surya. */
   pic?: string | null;
+  /** Jumlah order ulang yang sudah ditambahkan ke `nominal` (lihat `tempelOrderUlang`). */
+  jumlahUlang?: number;
 }
 
 export interface DailyLeadRow {
@@ -668,6 +670,7 @@ export interface GroupStat {
   leads: number;
   closing: number;
   nominal: number;
+  ulang: number;
   shareClosing: number;
   shareNominal: number;
 }
@@ -681,17 +684,18 @@ export function buildGroupStats(
   totals: { closing: number; nominal: number },
   leads: LeadRow[]
 ): GroupStat[] {
-  const byName = new Map<string, { name: string; leads: number; closing: number; nominal: number }>();
+  const byName = new Map<string, { name: string; leads: number; closing: number; nominal: number; ulang: number }>();
   for (const l of leads || []) {
     const name = String(l.pic ?? "").trim();
     if (!name || name.toLowerCase() === "agent") continue;
     const key = name.toLowerCase();
-    if (!byName.has(key)) byName.set(key, { name, leads: 0, closing: 0, nominal: 0 });
+    if (!byName.has(key)) byName.set(key, { name, leads: 0, closing: 0, nominal: 0, ulang: 0 });
     const row = byName.get(key)!;
     row.leads += 1;
     if (l.status === "closing") {
       row.closing += 1;
       row.nominal += Number(l.nominal) || 0;
+      row.ulang += l.jumlahUlang || 0;
     }
   }
   const admins = [...byName.values()].sort((a, b) => b.nominal - a.nominal || b.leads - a.leads);
@@ -703,6 +707,7 @@ export function buildGroupStats(
     leads: (leads || []).filter((l) => String(l.pic ?? "").trim().toLowerCase() === "agent").length,
     closing: Math.max(0, (Number(totals.closing) || 0) - adminClosing),
     nominal: Math.max(0, (Number(totals.nominal) || 0) - adminNominal),
+    ulang: (leads || []).reduce((s, l) => s + (l.status === "closing" ? l.jumlahUlang || 0 : 0), 0) - admins.reduce((s, a) => s + a.ulang, 0),
   };
 
   const totalClosing = agent.closing + adminClosing;
@@ -729,6 +734,7 @@ export function buildGroupStats(
       leads: a.leads,
       closing: a.closing,
       nominal: a.nominal,
+      ulang: a.ulang,
       shareClosing: share(a.closing, totalClosing),
       shareNominal: share(a.nominal, totalNominal),
     });
@@ -791,7 +797,7 @@ function drawGroupCard(ctx: Ctx, g: GroupStat, x: number, top: number, w: number
   if (fw > 0) rrect(page, { x: x + pad, y: cy - 6, w: Math.max(fw, 6), h: 6, r: 3, fill: g.color });
 
   // tiga baris info
-  const avg = g.closing > 0 ? g.nominal / g.closing : 0;
+  const avg = g.closing > 0 ? g.nominal / (g.closing + g.ulang) : 0;
   const rows: [string, string][] = [
     ["Leads", nfmt(g.leads)],
     ["Konversi", pctText(g.leads > 0 ? (g.closing / g.leads) * 100 : 0)],
@@ -854,6 +860,7 @@ function drawGroupsPage(ctx: Ctx, groups: GroupStat[]) {
   const notes = [
     "Persen di pojok kartu = porsi dari total closing. Share nominal = porsi dari total omzet.",
     "Agent = semua closing pada lead ber-PIC Agent, termasuk yang diselesaikan manual saat chat belum dikembalikan ke bot.",
+    "Nominal sudah termasuk order ulang: customer dari lead bulan ini yang beli lagi di bulan yang sama. Rata-rata = nominal per pesanan.",
     "Konversi Agent dan admin memakai pembagi berbeda, jadi jangan dibandingkan langsung.",
   ];
   const lines = notes.map((n) => wrap(n, ctx.regular, 8.5, CW - 40));
@@ -1064,7 +1071,7 @@ export async function buildLeadsReportPdf(
   // Catatan definisi & sumber data
   ctx.y -= 16;
   const notesText = [
-    "Konversi = Total closing ÷ Total leads pada periode laporan. Nominal = jumlah nominal closing pada hari itu. Hari terbaru di paling atas.",
+    "Konversi = Total closing ÷ Total leads pada periode laporan. Nominal = jumlah nominal closing menurut tanggal lead, termasuk order ulang. Hari terbaru di paling atas.",
     "Hari tanpa data tetap ditampilkan dengan angka 0. Sumber data: tabel leads pada dashboard internal SAMAQU (/ops/leads).",
   ];
   notesText.forEach((n) => {

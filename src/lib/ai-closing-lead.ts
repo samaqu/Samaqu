@@ -27,6 +27,7 @@ export interface ClosingAi {
 }
 
 export interface LeadBulan {
+  id?: string;
   status: string | null;
   pic: string | null;
   nominal: number | null;
@@ -44,7 +45,7 @@ export async function leadsBulan(
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await admin
       .from("leads")
-      .select("status, pic, nominal, order_number, kontak, tanggal")
+      .select("id, status, pic, nominal, order_number, kontak, tanggal")
       .gte("tanggal", `${month.value}-01`)
       .lte("tanggal", `${month.value}-${String(month.daysInMonth).padStart(2, "0")}`)
       .order("id")
@@ -104,43 +105,62 @@ export async function orderTanpaLead(
   return orders.filter((o) => isValidSaleOrder(o.status) && !terpakai.has(o.order_number));
 }
 
-const tanggalWib = (iso: string) => new Date(Date.parse(iso) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+export const tanggalWib = (iso: string) => new Date(Date.parse(iso) + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+type LeadDasar = Pick<LeadBulan, "status" | "kontak" | "tanggal" | "order_number" | "nominal">;
 
 /**
  * Order ulang: customer yang lead-nya masuk dan closing di bulan itu, lalu beli lagi di bulan yang sama (satu lead hanya
- * tersambung ke satu pesanan, jadi pesanan berikutnya dihitung di sini). Ikut bonus admin (Surya, 26 Des 2026).
+ * tersambung ke satu pesanan, jadi pesanan berikutnya ditempel ke lead itu di sini). SATU rumus untuk Performa Admin,
+ * Laporan Leads (layar dan PDF), dan AI Performance, supaya angkanya selalu sama (Surya, 26 Des 2026).
  */
-export function hitungOrderUlang(rows: LeadBulan[], orders: OrderBulan[], milik: (pic: string | null) => boolean): ClosingAi {
-  const mulai = new Map<string, string>();
+export function tempelOrderUlang<T extends LeadDasar>(rows: T[], orders: OrderBulan[]): (T & { ulang: OrderBulan[] })[] {
+  const hasil = rows.map((r) => ({ ...r, ulang: [] as OrderBulan[] }));
+  const pemilik = new Map<string, (typeof hasil)[number]>();
   // Closing yang belum tersambung ke pesanan: pesanan pertamanya sudah terwakili nominal lead, jangan dihitung dua kali.
   const belumTersambung = new Map<string, number>();
-  for (const r of rows) {
+  for (const r of hasil) {
     const hp = normalizeLeadPhone(r.kontak);
-    if (r.status !== "closing" || !milik(r.pic) || hp.length < 8 || !r.tanggal) continue;
-    if (!mulai.has(hp) || r.tanggal < mulai.get(hp)!) mulai.set(hp, r.tanggal);
+    if (r.status !== "closing" || hp.length < 8 || !r.tanggal) continue;
+    const kini = pemilik.get(hp);
+    if (!kini || r.tanggal < kini.tanggal!) pemilik.set(hp, r);
     if (!r.order_number) belumTersambung.set(hp, (belumTersambung.get(hp) || 0) + 1);
   }
-  const ulang = [...orders].sort((a, b) => a.created_at.localeCompare(b.created_at)).filter((o) => {
+  for (const o of [...orders].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
     const hp = normalizeLeadPhone(o.customer_whatsapp);
-    const sejak = mulai.get(hp);
-    if (sejak === undefined || tanggalWib(o.created_at) < sejak) return false;
+    const lead = pemilik.get(hp);
+    if (!lead || tanggalWib(o.created_at) < lead.tanggal!) continue;
     const sisa = belumTersambung.get(hp) || 0;
     if (sisa > 0) belumTersambung.set(hp, sisa - 1);
-    return sisa === 0;
-  });
-  return {
-    count: ulang.length,
-    // Harga produk tanpa ongkir, sama dengan nominal lead.
-    nominal: ulang.reduce((sum, o) => sum + orderRevenue({ total: o.total, shipping_cost: o.shipping_cost }), 0),
-    orderNumbers: ulang.map((o) => o.order_number),
-  };
+    else lead.ulang.push(o);
+  }
+  return hasil;
 }
 
+/** Harga produk tanpa ongkir, sama dengan nominal lead. */
+export const nominalUlang = (ulang: OrderBulan[]) =>
+  ulang.reduce((sum, o) => sum + orderRevenue({ total: o.total, shipping_cost: o.shipping_cost }), 0);
+
+export function hitungOrderUlang(rows: LeadBulan[], orders: OrderBulan[], milik: (pic: string | null) => boolean): ClosingAi {
+  const ulang = tempelOrderUlang(rows, orders).filter((r) => milik(r.pic)).flatMap((r) => r.ulang);
+  return { count: ulang.length, nominal: nominalUlang(ulang), orderNumbers: ulang.map((o) => o.order_number) };
+}
+
+/** Closing bot. `nominal` dan `orderNumbers` sudah termasuk order ulang; `count` hanya closing dari lead. */
 export async function closingAiDariLead(
   admin: ReturnType<typeof getSupabaseAdmin>,
-  month: { value: string; daysInMonth: number },
-): Promise<ClosingAi> {
-  return hitungClosing(await leadsBulan(admin, month), (pic) => ["", "agent"].includes(String(pic || "").trim().toLowerCase()));
+  month: { value: string; daysInMonth: number; startIso: string; endIso: string },
+): Promise<ClosingAi & { ulang: { count: number; nominal: number } }> {
+  const bot = (pic: string | null) => ["", "agent"].includes(String(pic || "").trim().toLowerCase());
+  const [rows, orders] = await Promise.all([leadsBulan(admin, month), orderTanpaLead(admin, month)]);
+  const closing = hitungClosing(rows, bot);
+  const ulang = hitungOrderUlang(rows, orders, bot);
+  return {
+    count: closing.count,
+    nominal: closing.nominal + ulang.nominal,
+    orderNumbers: [...closing.orderNumbers, ...ulang.orderNumbers],
+    ulang: { count: ulang.count, nominal: ulang.nominal },
+  };
 }
 
 export function previousMonth(value: string): string {

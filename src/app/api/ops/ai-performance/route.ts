@@ -288,7 +288,7 @@ async function periodStats(
       .filter(Boolean),
   );
 
-  const { count: closing, nominal, orderNumbers: closingOrderNumbers } = closingAi;
+  const { count: closing, nominal, ulang, orderNumbers: closingOrderNumbers } = closingAi;
 
   // Daftar produk dan rincian cover & hanger hanya untuk bulan yang dipilih (bulan pembanding tidak perlu).
   // Keduanya bergantung pada nomor order closing yang sama tapi tidak saling bergantung: dijalankan bersamaan.
@@ -320,7 +320,9 @@ async function periodStats(
     leadsFromChat: metrics.leadsFromChat,
     leadsFromChatShare: metrics.leadsFromChatShare,
     closing,
+    /** Closing + order ulang. */
     nominal,
+    ulang,
     /** Total pesan masuk per jam (WIB) dan per hari dalam seminggu, untuk grafik "Waktu Pelanggan Paling Ramai Menghubungi". */
     chatRamai: chatRamai(rows),
     handledRate: conversations > 0 ? Math.round((handled / conversations) * 1000) / 10 : 0,

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { buildLeadsReportPdf, reportFileName, loadReportFonts, type LeadRow } from "@/lib/leads-report-pdf";
+import { nominalUlang, orderTanpaLead, tanggalWib, tempelOrderUlang } from "@/lib/ai-closing-lead";
+import { jakartaMonthBounds } from "@/lib/ops-followup";
 import { loadLeadTransaksi, type LeadTransaksiReport } from "@/lib/leads-transaksi";
 
 /**
@@ -44,18 +46,18 @@ export async function GET(req: NextRequest) {
   try {
     const admin = getSupabaseAdmin();
     const loadMonth = async (from: string, to: string) => {
-      const rows: LeadRow[] = [];
+      const rows: (LeadRow & { status: string | null; nominal: number | null; kontak: string | null; order_number: string | null })[] = [];
       for (let offset = 0; offset < MAX_ROWS; offset += PAGE_SIZE) {
         const { data, error } = await admin
           .from("leads")
-          .select("tanggal, sumber, status, nominal, pic")
+          .select("tanggal, sumber, status, nominal, pic, kontak, order_number")
           .gte("tanggal", from)
           .lte("tanggal", to)
           .order("tanggal", { ascending: true })
           .order("jam", { ascending: true })
           .range(offset, offset + PAGE_SIZE - 1);
         if (error) throw new Error(error.message);
-        const batch = (data as LeadRow[]) || [];
+        const batch = (data as typeof rows) || [];
         rows.push(...batch);
         if (batch.length < PAGE_SIZE) break;
       }
@@ -63,7 +65,15 @@ export async function GET(req: NextRequest) {
     };
     const prev = shiftMonth(bulan, -1);
     const prevEnd = `${prev}-${String(new Date(Date.UTC(Number(prev.slice(0, 4)), Number(prev.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
-    const [rows, prevLeads] = await Promise.all([loadMonth(start, end), loadMonth(`${prev}-01`, prevEnd)]);
+    // Bulan berjalan: order ulang bulan pembanding dipotong di tanggal yang sama, sama dengan halaman Laporan Leads.
+    const hariIni = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const sampaiPrev = bulan === hariIni.slice(0, 7) ? `${prev}-${hariIni.slice(8)}` : prevEnd;
+    const denganUlang = async (value: string, from: string, to: string, sampai: string): Promise<LeadRow[]> => {
+      const [leads, orders] = await Promise.all([loadMonth(from, to), orderTanpaLead(admin, jakartaMonthBounds(value))]);
+      return tempelOrderUlang(leads, orders.filter((o) => tanggalWib(o.created_at) <= sampai)).map(({ ulang, ...l }) =>
+        ulang.length ? { ...l, nominal: (Number(l.nominal) || 0) + nominalUlang(ulang), jumlahUlang: ulang.length } : l);
+    };
+    const [rows, prevLeads] = await Promise.all([denganUlang(bulan, start, end, end), denganUlang(prev, `${prev}-01`, prevEnd, sampaiPrev)]);
 
     let fonts;
     try {

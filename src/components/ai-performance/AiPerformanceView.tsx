@@ -25,7 +25,10 @@ type Stats = {
   leadsFromChat: number;
   leadsFromChatShare: number;
   closing: number;
+  /** Closing + order ulang. */
   nominal: number;
+  /** Customer dari lead bulan itu yang beli lagi di bulan yang sama. */
+  ulang: { count: number; nominal: number };
   /** Pesan masuk per jam WIB (indeks 0-23) dan per hari (indeks 0 = Minggu). */
   chatRamai?: { perJam: number[]; perHari: number[]; total: number };
   handledRate: number;
@@ -260,7 +263,7 @@ export default function AiPerformanceView() {
               <small>Penjualan yang diselesaikan bot</small>
               <strong><CountUp value={stats.nominal} format={money} duration={1200} /></strong>
               <p>
-                {stats.closing > 0 ? `${number(stats.closing)} closing, rata-rata ${money(stats.nominal / stats.closing)}. ` : `Belum ada closing ${periode}. `}
+                {stats.closing > 0 ? `${number(stats.closing)} closing${stats.ulang.count ? ` + ${number(stats.ulang.count)} order ulang` : ""}, rata-rata ${money(stats.nominal / (stats.closing + stats.ulang.count))}. ` : `Belum ada closing ${periode}. `}
                 <Delta value={stats.growth.nominal} polos />
               </p>
             </div>
@@ -307,7 +310,7 @@ export default function AiPerformanceView() {
             <summary>Cara angka ini dihitung</summary>
             <p>
               Closing adalah lead dengan PIC <b>Agent</b> yang sudah membeli, termasuk yang diselesaikan manual karena chatnya belum
-              dikembalikan ke bot. Angkanya sama dengan baris Agent di Laporan Leads. Nominal hanya <b>harga produk</b>, tanpa ongkir.
+              dikembalikan ke bot. Kalau customer itu beli lagi di bulan yang sama, order ulangnya ikut dihitung. Angkanya sama dengan baris Agent di Laporan Leads. Nominal hanya <b>harga produk</b>, tanpa ongkir.
               Chat ditangani bot adalah jumlah customer yang chat dikurangi yang dibantu admin. Lead dicatat bot adalah lead baru yang
               nomornya ada di chat WhatsApp periode ini. Pesan grup dan pesanan batal tidak dihitung.
             </p>

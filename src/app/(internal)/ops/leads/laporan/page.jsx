@@ -10,7 +10,7 @@
  * Definisi yang dipakai konsisten di seluruh halaman:
  * - leads   = jumlah baris lead (status apa pun, termasuk yang akhirnya batal)
  * - closing = lead berstatus `closing`
- * - nominal = jumlah `leads.nominal` dari lead yang closing
+ * - nominal = jumlah `leads.nominal` dari lead yang closing + order ulang customer itu di bulan yang sama
  * - konversi = closing ÷ leads
  *
  * Urutan tampilan: header → 5 kartu angka → rekap harian (hari ini paling atas) → Agent vs Admin
@@ -346,8 +346,8 @@ function buildInsights({ rows, totals, leaks }) {
         tone: "green",
         html: (
           <>
-            <b>{SOURCE_LABEL[bestAvg.source]}</b> punya rata-rata per closing tertinggi: <b>{rp(bestAvg.avg)}</b> dari{" "}
-            <b>{nfmt(bestAvg.closing)}</b> closing.
+            <b>{SOURCE_LABEL[bestAvg.source]}</b> punya rata-rata per pesanan tertinggi: <b>{rp(bestAvg.avg)}</b> dari{" "}
+            <b>{nfmt(bestAvg.closing + bestAvg.ulang)}</b> pesanan.
           </>
         ),
       });
@@ -453,7 +453,7 @@ function SourceTable({ rows, totals, showCls }) {
     { key: "closing", label: "Closing", align: "right" },
     { key: "conversion", label: "Konversi", align: "left" },
     { key: "nominal", label: "Nominal", align: "right" },
-    { key: "avg", label: "Rata-rata / Closing", align: "right" },
+    { key: "avg", label: "Rata-rata / Pesanan", align: "right" },
     { key: "share", label: "Share Nominal", align: "right" },
   ];
   const maxConv = Math.max(1, ...rows.map((r) => r.conversion));
@@ -1006,7 +1006,10 @@ const AGENT_COLOR = "#0EA5E9";
 /** Warna tiap admin (urut kemunculan). Admin baru otomatis kebagian warna berikutnya. */
 const ADMIN_PALETTE = ["#F97316", "#14B8A6", "#E11D48", "#8B5CF6", "#EAB308", "#22C55E", "#EC4899", "#6366F1"];
 const convOf = (g) => (g.leads ? (g.closing / g.leads) * 100 : 0);
-const avgOf = (g) => (g.closing ? g.nominal / g.closing : 0);
+const avgOf = (g) => (g.closing ? g.nominal / (g.closing + (g.ulang || 0)) : 0);
+/** Tempel order ulang (per id lead) ke nominal lead-nya, jadi semua jumlah di halaman ini ikut termasuk. */
+const denganUlang = (leads, ulang) =>
+  leads.map((l) => (ulang?.[l.id] ? { ...l, nominal: (Number(l.nominal) || 0) + ulang[l.id].nominal, ulang: ulang[l.id].count, nominalUlang: ulang[l.id].nominal } : l));
 
 /** Turunan warna untuk gradien dan label: campur warna dasar dengan hitam (shade) atau putih (tint). */
 const shade = (color, blackPct) => `color-mix(in srgb, ${color} ${100 - blackPct}%, #000)`;
@@ -1023,12 +1026,14 @@ function buildAgentAdmin(totals, leadList) {
     const name = String(l.pic || "").trim();
     if (!name || name.toLowerCase() === "agent") return;
     const key = name.toLowerCase();
-    if (!byName.has(key)) byName.set(key, { name, leads: 0, closing: 0, nominal: 0 });
+    if (!byName.has(key)) byName.set(key, { name, leads: 0, closing: 0, nominal: 0, ulang: 0, nominalUlang: 0 });
     const row = byName.get(key);
     row.leads += 1;
     if (l.status === "closing") {
       row.closing += 1;
       row.nominal += Number(l.nominal) || 0;
+      row.ulang += l.ulang || 0;
+      row.nominalUlang += l.nominalUlang || 0;
     }
   });
   const admins = [...byName.values()]
@@ -1041,6 +1046,8 @@ function buildAgentAdmin(totals, leadList) {
     leads: (leadList || []).filter((l) => String(l.pic || "").trim().toLowerCase() === "agent").length,
     closing: Math.max(0, (Number(totals?.closing) || 0) - adminClosing),
     nominal: Math.max(0, (Number(totals?.nominal) || 0) - adminNominal),
+    ulang: (totals?.ulang || 0) - admins.reduce((s, a) => s + a.ulang, 0),
+    nominalUlang: (totals?.nominalUlang || 0) - admins.reduce((s, a) => s + a.nominalUlang, 0),
   };
   return { agent, admins };
 }
@@ -1061,7 +1068,7 @@ function RowStat({ label, value, sub, hint, big = false, strong = false }) {
  * Closing, Nominal, Leads, Konversi, Rata-rata. Tiap angka punya label sendiri, jadi tetap terbaca saat baris
  * melipat di layar sempit.
  */
-function GroupRow({ title, caption, color, icon, data, shareClosing, shareNominal, ulang, heroLabel = "Closing" }) {
+function GroupRow({ title, caption, color, icon, data, shareClosing, shareNominal, heroLabel = "Closing" }) {
   return (
     <div className="lp-row" style={{ "--c": color }}>
       <div className="lp-row-id">
@@ -1084,10 +1091,10 @@ function GroupRow({ title, caption, color, icon, data, shareClosing, shareNomina
       <RowStat label="Nominal" value={rp(data.nominal)} sub={`${pct(shareNominal)} dari total`} big strong />
       <RowStat label="Leads" value={nfmt(data.leads)} />
       <RowStat label="Konversi" value={pct(convOf(data))} hint="Closing dibagi leads" />
-      <RowStat label="Rata-rata" value={data.closing ? rp(avgOf(data)) : "—"} hint="Nominal dibagi jumlah closing" />
-      {ulang ? (
+      <RowStat label="Rata-rata" value={data.closing ? rp(avgOf(data)) : "—"} hint="Nominal dibagi jumlah pesanan (closing + order ulang)" />
+      {data.ulang ? (
         <p className="lp-row-ulang tabular-nums">
-          <b>+ {nfmt(ulang.count)} order ulang, {rp(ulang.nominal)}.</b> Total dengan order ulang {rp(data.nominal + ulang.nominal)}
+          <b>Sudah termasuk {nfmt(data.ulang)} order ulang, {rp(data.nominalUlang)}.</b> Dari closing {rp(data.nominal - data.nominalUlang)}
         </p>
       ) : null}
     </div>
@@ -1128,7 +1135,7 @@ function ShareBar({ items, totalNominal }) {
   );
 }
 
-function AgentAdminSection({ data, orderUlang }) {
+function AgentAdminSection({ data }) {
   const { agent, admins } = data;
   const totalClosing = agent.closing + admins.reduce((s, a) => s + a.closing, 0);
   const totalNominal = agent.nominal + admins.reduce((s, a) => s + a.nominal, 0);
@@ -1149,7 +1156,6 @@ function AgentAdminSection({ data, orderUlang }) {
           color={AGENT_COLOR}
           icon={<Bot size={24} />}
           data={agent}
-          ulang={orderUlang?.agent}
           shareClosing={share(agent.closing, totalClosing)}
           shareNominal={share(agent.nominal, totalNominal)}
         />
@@ -1161,7 +1167,6 @@ function AgentAdminSection({ data, orderUlang }) {
             color={a.color}
             icon={<UserCog size={24} />}
             data={a}
-            ulang={orderUlang?.[a.name.toLowerCase()]}
             shareClosing={share(a.closing, totalClosing)}
             shareNominal={share(a.nominal, totalNominal)}
           />
@@ -1183,7 +1188,7 @@ function AgentAdminSection({ data, orderUlang }) {
           </li>
           <li>
             <b style={{ color: COLORS.ink }}>Order ulang</b>: customer yang lead-nya masuk dan closing bulan ini, lalu beli lagi di bulan yang sama.
-            Ditulis terpisah dan belum termasuk di Nominal, porsi, dan total halaman. Di Performa Admin, order ulang ikut dihitung ke bonus.
+            Sudah termasuk di Nominal, porsi, dan total halaman, sama dengan Performa Admin dan AI Performance. Jumlah closing tetap dari lead.
           </li>
           <li>Konversi = closing dibagi leads pada baris itu. Satu closing hanya dihitung di satu baris.</li>
         </ul>
@@ -1437,7 +1442,7 @@ export default function LaporanLeads() {
     ? `${prevKey}-${pad(Math.min(dayOfMonthWib, Number(prevEnd.slice(8, 10))))}`
     : prevEnd;
 
-  const { data: leads = [], isLoading, isFetching } = useQuery({
+  const { data: leadsMentah = [], isLoading: leadsLoading, isFetching } = useQuery({
     queryKey: ["leads_report", start, end],
     queryFn: async () => {
       const page = await base44.entities.Lead.filter({ tanggal: { $gte: start, $lte: end } }, { sort: "tanggal", limit: 1000 });
@@ -1446,7 +1451,7 @@ export default function LaporanLeads() {
   });
 
   // Pembanding bulan sebelumnya — dipakai chip "▲ X% vs [bulan]". Gagal/tidak ada data → chip disembunyikan.
-  const { data: prevLeads = [] } = useQuery({
+  const { data: prevMentah = [] } = useQuery({
     queryKey: ["leads_report_prev", prevStart, prevCompareEnd],
     queryFn: async () => {
       const page = await base44.entities.Lead.filter({ tanggal: { $gte: prevStart, $lte: prevCompareEnd } }, { sort: "tanggal", limit: 1000 });
@@ -1455,29 +1460,40 @@ export default function LaporanLeads() {
     throwOnError: false,
   });
 
-  // Order ulang per PIC (rumus yang sama dengan bonus di Performa Admin). Gagal = barisnya disembunyikan.
-  const { data: orderUlang } = useQuery({
-    queryKey: ["leads_order_ulang", monthKey],
-    queryFn: async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      const res = await fetch(`/api/ops/leads/order-ulang?bulan=${monthKey}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      if (!res.ok) throw new Error(`Gagal (${res.status})`);
-      return (await res.json()).items;
-    },
+  // Order ulang per lead (rumus yang sama dengan Performa Admin dan AI Performance). Halaman menunggu ini supaya angkanya tidak berubah di depan mata.
+  const muatUlang = async (bulan, sampai) => {
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess.session?.access_token;
+    const res = await fetch(`/api/ops/leads/order-ulang?bulan=${bulan}&sampai=${sampai}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new Error(`Gagal (${res.status})`);
+    return (await res.json()).items;
+  };
+  const { data: orderUlang, isLoading: ulangLoading, isError: ulangGagal } = useQuery({
+    queryKey: ["leads_order_ulang", monthKey, end],
+    queryFn: () => muatUlang(monthKey, end),
     throwOnError: false,
   });
+  const { data: orderUlangLalu, isLoading: ulangLaluLoading } = useQuery({
+    queryKey: ["leads_order_ulang", prevKey, prevCompareEnd],
+    queryFn: () => muatUlang(prevKey, prevCompareEnd),
+    throwOnError: false,
+  });
+  const isLoading = leadsLoading || ulangLoading || ulangLaluLoading;
+  const leads = useMemo(() => denganUlang(leadsMentah, orderUlang), [leadsMentah, orderUlang]);
+  const prevLeads = useMemo(() => denganUlang(prevMentah, orderUlangLalu), [prevMentah, orderUlangLalu]);
 
   /* ── agregasi (definisi sama dengan laporan PDF) ── */
   const buildAggregate = (list) => {
     const byDate = {};
     const bySource = {};
     SOURCES.forEach((s) => {
-      bySource[s] = { leads: 0, closing: 0, nominal: 0 };
+      bySource[s] = { leads: 0, closing: 0, nominal: 0, ulang: 0 };
     });
     let total = 0;
     let closing = 0;
     let nominal = 0;
+    let ulang = 0;
+    let nominalUlang = 0;
     const leaks = { total: 0, bySource: {} };
 
     list.forEach((l) => {
@@ -1503,16 +1519,19 @@ export default function LaporanLeads() {
         row.nominal += value;
         closing += 1;
         nominal += value;
+        ulang += l.ulang || 0;
+        nominalUlang += l.nominalUlang || 0;
         if (SOURCES.includes(l.sumber)) {
           bySource[l.sumber].closing += 1;
           bySource[l.sumber].nominal += value;
+          bySource[l.sumber].ulang += l.ulang || 0;
           row.bySourceClosing[l.sumber] = (row.bySourceClosing[l.sumber] || 0) + 1;
         }
       }
     });
 
     const days = Object.values(byDate).sort((a, b) => a.tanggal.localeCompare(b.tanggal));
-    return { days, bySource, totals: { total, closing, nominal }, leaks };
+    return { days, bySource, totals: { total, closing, nominal, ulang, nominalUlang }, leaks };
   };
 
   const agg = useMemo(() => buildAggregate(leads), [leads]);
@@ -1525,7 +1544,7 @@ export default function LaporanLeads() {
   /** Agent dan admin menurut PIC lead. */
   const agentVsRest = useMemo(() => buildAgentAdmin(totals, leads), [totals, leads]);
   const rate = totals.total ? (totals.closing / totals.total) * 100 : 0;
-  const avgPerClosing = totals.closing ? totals.nominal / totals.closing : 0;
+  const avgPerClosing = avgOf(totals);
   const dayCount = Number(end.slice(8, 10));
   /** Rata-rata per hari memakai hari yang SUDAH berjalan, bukan panjang bulan penuh. */
   const elapsedDays = isCurrentMonth ? Math.min(dayOfMonthWib, dayCount) : dayCount;
@@ -1542,7 +1561,8 @@ export default function LaporanLeads() {
           closing: row.closing,
           nominal: row.nominal,
           conversion: row.leads ? (row.closing / row.leads) * 100 : 0,
-          avg: row.closing ? row.nominal / row.closing : 0,
+          ulang: row.ulang || 0,
+          avg: avgOf(row),
           shareNominal: totals.nominal ? (row.nominal / totals.nominal) * 100 : 0,
         };
       }).sort((a, b) => b.conversion - a.conversion || b.closing - a.closing),
@@ -1586,7 +1606,7 @@ export default function LaporanLeads() {
 
   const prevTotals = prevAgg.totals;
   const prevRate = prevTotals.total ? (prevTotals.closing / prevTotals.total) * 100 : 0;
-  const prevAvg = prevTotals.closing ? prevTotals.nominal / prevTotals.closing : 0;
+  const prevAvg = avgOf(prevTotals);
   /**
    * Chip tren hanya muncul kalau pembandingnya benar-benar ada angkanya. Bulan lalu punya
    * leads tetapi nominalnya Rp0 tidak boleh menghasilkan "+∞%" atau "▼ 100%".
@@ -1637,11 +1657,11 @@ export default function LaporanLeads() {
       prevLabel,
     },
     {
-      label: "Rata-rata / Closing",
+      label: "Rata-rata / Pesanan",
       value: avgPerClosing,
       format: "short",
       tone: "dark",
-      caption: `dari ${nfmt(totals.closing)} closing`,
+      caption: `dari ${nfmt(totals.closing)} closing${totals.ulang ? ` + ${nfmt(totals.ulang)} order ulang` : ""}`,
       delta: deltaOf(avgPerClosing, prevAvg),
       prevLabel,
     },
@@ -1692,7 +1712,7 @@ export default function LaporanLeads() {
       `Total leads: ${nfmt(totals.total)}`,
       `Total closing: ${nfmt(totals.closing)}`,
       `Konversi: ${pct(rate)}`,
-      `Nominal closing: ${rp(totals.nominal)}`,
+      `Nominal closing: ${rp(totals.nominal)}${totals.ulang ? ` (termasuk ${nfmt(totals.ulang)} order ulang)` : ""}`,
       top && top.leads > 0
         ? `Sumber terbesar: ${SOURCE_LABEL[top.source]} (${nfmt(top.leads)} leads, ${pct(top.conversion)} konversi)`
         : "Sumber terbesar: belum ada data",
@@ -1859,6 +1879,11 @@ export default function LaporanLeads() {
           </div>
         ) : (
           <>
+            {ulangGagal ? (
+              <p role="alert" style={{ margin: 0, padding: "12px 16px", borderRadius: 14, background: "#FEF2F2", color: "#991B1B", fontSize: 13, fontWeight: 700 }}>
+                Order ulang gagal dimuat, jadi nominal di bawah belum lengkap. Muat ulang halaman ini.
+              </p>
+            ) : null}
             {/* 5 KARTU ANGKA — mobile: 2 kolom dengan kartu terakhir melebar penuh */}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
               {cards.map((item, i) => (
@@ -1880,7 +1905,7 @@ export default function LaporanLeads() {
             {/* AGENT VS ADMIN: menurut PIC lead */}
             <Panel delay={0.1}>
               <PanelHead title="Agent dan Admin" subtitle="Dihitung dari PIC lead." />
-              <AgentAdminSection data={agentVsRest} orderUlang={orderUlang} />
+              <AgentAdminSection data={agentVsRest} />
             </Panel>
 
             {/* INSIGHT + KONTRIBUSI */}
@@ -1940,7 +1965,7 @@ export default function LaporanLeads() {
             </Panel>
 
             <p style={{ margin: 0, fontSize: 11, color: COLORS.faint, fontWeight: 600 }}>
-              Konversi = closing ÷ leads · Nominal hanya dari lead berstatus closing · Sumber data: menu Leads dashboard internal.
+              Konversi = closing ÷ leads · Nominal dari lead berstatus closing, termasuk order ulang di bulan yang sama · Sumber data: menu Leads dashboard internal.
             </p>
           </>
         )}
