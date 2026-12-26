@@ -171,6 +171,12 @@ export default function ProdukTerjualAi({
             </div>
           </div>
 
+          <p className="mt-2 text-xs font-medium text-slate-500">
+            {groupMode === "series"
+              ? "Tiap series dihitung sendiri. Contoh: Thobe Broken White Jiharkah dan Thobe Broken White Imalah jadi dua baris."
+              : "Semua series digabung. Contoh: Thobe Broken White Jiharkah dan Imalah jadi satu baris, Thobe Broken White."}
+          </p>
+
           {/* Ringkasan periode */}
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             <div className="rounded-2xl bg-[#F9FAFB] px-4 py-3">
@@ -333,8 +339,8 @@ export default function ProdukTerjualAi({
             ) : null}
 
             <p className="mt-3 text-[11px] font-semibold text-slate-400">
-              Omzet sudah dipotong diskon dan tidak termasuk ongkir.{" "}
-              {penjual === "bot" ? "Cover & hanger dihitung terpisah." : "Cover & hanger yang dibayar dan jasa potong sudah termasuk."}
+              Omzet adalah uang dari barang saja, sesudah diskon. Ongkir tidak dihitung.{" "}
+              {penjual === "bot" ? "Cover & hanger dihitung terpisah." : "Cover & hanger yang dibayar dan jasa potong ikut dihitung."}
             </p>
           </div>
         </>
