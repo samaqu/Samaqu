@@ -331,7 +331,8 @@ export default function ProdukTerjualAi({
             ) : null}
 
             <p className="mt-3 text-[11px] font-semibold text-slate-400">
-              Omzet sudah dipotong diskon dan tidak termasuk ongkir. Cover &amp; hanger dihitung terpisah.
+              Omzet sudah dipotong diskon dan tidak termasuk ongkir.{" "}
+              {penjual === "bot" ? "Cover & hanger dihitung terpisah." : "Cover & hanger dan jasa potong sudah termasuk."}
             </p>
           </div>
         </>

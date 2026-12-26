@@ -79,17 +79,18 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
       const milik = (pic: string | null) => isOwnLead({ name: o.name, email: o.email, role: "admin" }, pic);
       const kini = hitungClosing(rows, milik);
       const dulu = hitungClosing(lalu, milik);
+      const tanpaOrder = hitungClosing(rows.filter((r) => !r.order_number), milik);
       return {
         userId: o.userId,
         name: o.name,
         leads: rows.filter((r) => milik(r.pic)).length,
         closing: kini.count,
         nominal: kini.nominal,
-        tanpaOrder: rows.filter((r) => r.status === "closing" && milik(r.pic) && !r.order_number).length,
+        tanpaOrder: { closing: tanpaOrder.count, nominal: tanpaOrder.nominal },
         growth: { closing: growth(kini.count, dulu.count), nominal: growth(kini.nominal, dulu.nominal) },
         followup: followup.get(o.email.toLowerCase())?.size || 0,
         // Daftar produk gagal dimuat = bagian itu kosong, angka lain tetap tampil.
-        produk: await productsSold(db, kini.orderNumbers).catch((error) => {
+        produk: await productsSold(db, kini.orderNumbers, true).catch((error) => {
           console.error("[PERFORMA] Gagal menghitung produk terjual:", error instanceof Error ? error.message : error);
           return null;
         }),

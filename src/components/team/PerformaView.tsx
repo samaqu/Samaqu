@@ -71,7 +71,8 @@ interface Jual {
   leads: number;
   closing: number;
   nominal: number;
-  tanpaOrder: number;
+  /** Closing yang belum punya nomor pesanan: masuk penjualan, tapi barangnya tidak diketahui. */
+  tanpaOrder: { closing: number; nominal: number };
   growth: { closing: number | null; nominal: number | null };
   followup: number;
   produk: ProdukTerjualData | null;
@@ -459,8 +460,10 @@ function Penjualan({ jual, totalLeads, periode }: { jual: Jual; totalLeads: numb
       <div className="aip-laporan">
         <ProdukTerjualAi data={jual.produk} periode={periode} penjual={jual.name} />
       </div>
-      {jual.tanpaOrder > 0 ? (
-        <p className="prf-info"><b>{jual.tanpaOrder} closing belum tersambung ke nomor pesanan.</b> Penjualannya tetap dihitung, tapi barangnya tidak ada di daftar produk.</p>
+      {jual.produk && jual.tanpaOrder.closing > 0 ? (
+        <p className="prf-info">
+          Barang di atas {rp(jual.produk.modes.series.totals.revenue)}, ditambah {rp(jual.tanpaOrder.nominal)} dari {jual.tanpaOrder.closing} closing yang belum punya nomor pesanan. <b>Total penjualan {rp(jual.nominal)}.</b>
+        </p>
       ) : null}
 
       <details className="aip-catatan">

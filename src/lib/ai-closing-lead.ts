@@ -82,9 +82,9 @@ export function growth(current: number, previous: number): number | null {
 /**
  * Produk yang terjual: barang di order dari closing yang dihitung (order sah saja), dipakai bot dan per admin.
  * Pakai agregator yang sama dengan Produk Terlaris (semua series satu baris; cover & layanan tidak
- * ikut peringkat), omzet sudah dipotong porsi diskon pesanan. Hanya membaca.
+ * ikut peringkat kecuali `semua`), omzet sudah dipotong porsi diskon pesanan. Hanya membaca.
  */
-export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNumbers: string[]) {
+export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNumbers: string[], semua = false) {
   const numbers = [...new Set(orderNumbers)];
   const CHUNK = 100;
 
@@ -127,7 +127,7 @@ export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, o
     catalog.push(...((data || []) as unknown as BestSellerCatalogRow[]));
   }
 
-  const aggregate = aggregateBestSellers(items, catalog);
+  const aggregate = aggregateBestSellers(items, catalog, semua);
 
   // Dua mode seperti Produk Terlaris di Laporan: per series (default) dan per produk (semua series digabung).
   const shape = <T extends { key: string; name: string; subname: string; units: number; revenue: number; fallback: boolean; addonUnits: number; sizes: { label: string; units: number }[] }>(

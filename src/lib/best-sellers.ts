@@ -253,10 +253,12 @@ const toBreakdown = (map: Map<string, number>): BestSellerBreakdown[] =>
 /**
  * Hitung unit, omzet, dan rincian varian untuk kedua mode sekaligus.
  * Input `items` HARUS sudah difilter ke pesanan sah (lihat `isValidSaleOrder`).
+ * `semua` = cover & hanger dan jasa potong ikut jadi baris biasa, jadi total omzet = nominal pesanan (Performa Admin).
  */
 export function aggregateBestSellers(
   items: BestSellerItem[],
   catalog: BestSellerCatalogRow[] = [],
+  semua = false,
 ): BestSellerAggregate {
   const catalogById = new Map<string, BestSellerCatalogRow>();
   for (const row of catalog) {
@@ -331,7 +333,7 @@ export function aggregateBestSellers(
 
     // Cover & Hanger (hadiah promo dan add-on) bukan produk pilihan pembeli: dihitung terpisah, di luar
     // peringkat. Kartu "Promo Free Cover Hanger" yang menampilkan rinciannya.
-    if (isAddon || masterId === OPEN_ORDER_ADDON_TARGET_ID || category === "Cover & Hanger") {
+    if (!semua && (isAddon || masterId === OPEN_ORDER_ADDON_TARGET_ID || category === "Cover & Hanger")) {
       coverUnits += qty;
       coverRevenue += price * qty - (Number(item.discount_share) || 0);
       if (isAddon) coverAddonUnits += qty;
@@ -340,7 +342,7 @@ export function aggregateBestSellers(
     }
 
     // Baris layanan (Jasa Potong Panjang) bukan barang yang diperingkatkan: dihitung terpisah.
-    if (isLayananCategory(category)) {
+    if (!semua && isLayananCategory(category)) {
       layananUnits += qty;
       layananRevenue += price * qty;
       if (item.order_id) layananOrders.add(String(item.order_id));
