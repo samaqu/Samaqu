@@ -71,7 +71,7 @@ interface Jual {
   ulang: { count: number; nominal: number };
   /** Closing yang belum punya nomor pesanan: masuk penjualan, tapi barangnya tidak diketahui. */
   tanpaOrder: { closing: number; nominal: number };
-  lalu: { leads: number; closing: number; nominal: number; ulang: { count: number; nominal: number } };
+  lalu: { penuh: number; leads: number; closing: number; nominal: number; ulang: { count: number; nominal: number } };
   growth: { closing: number | null; nominal: number | null };
   followup: number;
   nilai: { hari: NilaiHari[]; pesan: { isi: string; dari: string } | null };
@@ -79,7 +79,7 @@ interface Jual {
 }
 /** Jawaban per bulan (tab Penjualan). */
 interface DataJual {
-  penjualan: { bulan: string; label: string; labelLalu: string; totalLeads: number; admins: Jual[] };
+  penjualan: { bulan: string; label: string; labelLalu: string; /** Nama bulan lalu kalau pembandingnya baru sebagian bulan. */ namaPenuh: string | null; totalLeads: number; admins: Jual[] };
   canManage: boolean;
 }
 interface Data {
@@ -106,8 +106,8 @@ const rp = (v: number) => `Rp${Math.round(v).toLocaleString("id-ID")}`;
 /** Nilai kerja: "96,4" atau "100". */
 const skor = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const bulat = (v: number) => Math.round(v).toLocaleString("id-ID");
-/** "Naik 12,5% dari bulan lalu"; kosong kalau tidak ada pembanding. */
-const beda = (v: number | null) => (v === null ? "" : v === 0 ? "Sama dengan bulan lalu" : `${v > 0 ? "Naik" : "Turun"} ${id(Math.abs(v))}% dari bulan lalu`);
+/** "Naik 12,5% dari 1 sampai 26 Nov"; kosong kalau tidak ada pembanding. */
+const beda = (v: number | null, lalu: string) => (v === null ? "" : v === 0 ? `Sama dengan ${lalu}` : `${v > 0 ? "Naik" : "Turun"} ${id(Math.abs(v))}% dari ${lalu}`);
 /** Menit → kalimat singkat: "40 detik", "3,2 menit", "1 jam 05 menit". */
 function fmtMin(v: number | null): string {
   if (v === null) return "Belum ada";
@@ -305,7 +305,7 @@ export default function PerformaView() {
           <div className="aip-hasil">
             <small>Penjualan {jual.name}</small>
             <strong><CountUp value={jual.nominal} format={rp} duration={1000} /></strong>
-            <p>{jual.closing ? `${bulat(jual.closing)} closing${jual.ulang.count ? ` + ${bulat(jual.ulang.count)} order ulang` : ""}, rata-rata ${rp(jual.nominal / (jual.closing + jual.ulang.count))}. ` : "Belum ada closing di bulan ini. "}<span>{beda(jual.growth.nominal)}</span></p>
+            <p>{jual.closing ? `${bulat(jual.closing)} closing${jual.ulang.count ? ` + ${bulat(jual.ulang.count)} order ulang` : ""}, rata-rata ${rp(jual.nominal / (jual.closing + jual.ulang.count))}. ` : "Belum ada closing di bulan ini. "}<span>{beda(jual.growth.nominal, penjualan?.labelLalu || "bulan lalu")}</span></p>
           </div>
         ) : null}
         {data && cfg ? (
@@ -352,7 +352,7 @@ export default function PerformaView() {
       {!data && !penjualan && loading ? <div className="aip-muat"><Loader2 className="animate-spin" size={18} /> Memuat performa…</div> : null}
 
       {penjualan && jual && tab === "jual" ? (
-        <Penjualan key={`${jual.userId}-${penjualan.bulan}`} jual={jual} totalLeads={penjualan.totalLeads} label={penjualan.label} labelLalu={penjualan.labelLalu} sampai={penjualan.bulan === today.slice(0, 7) ? fmtDay(today) : ""} periode={penjualan.bulan === today.slice(0, 7) ? "bulan ini" : penjualan.label} />
+        <Penjualan key={`${jual.userId}-${penjualan.bulan}`} jual={jual} totalLeads={penjualan.totalLeads} label={penjualan.label} labelLalu={penjualan.labelLalu} namaPenuh={penjualan.namaPenuh} periode={penjualan.bulan === today.slice(0, 7) ? "bulan ini" : penjualan.label} />
       ) : null}
 
       {penjualan && jual && tab === "nilai" ? (
@@ -370,7 +370,7 @@ export default function PerformaView() {
 }
 
 /** Bulan ini di sebelah bulan lalu, dengan selisihnya. */
-function Banding({ jual, label, labelLalu, sampai }: { jual: Jual; label: string; labelLalu: string; sampai: string }) {
+function Banding({ jual, label, labelLalu, namaPenuh }: { jual: Jual; label: string; labelLalu: string; namaPenuh: string | null }) {
   const { lalu } = jual;
   const persen = (a: number, b: number) => (b ? (a / b) * 100 : 0);
   const rata = (nominal: number, pesanan: number) => (pesanan ? nominal / pesanan : 0);
@@ -387,7 +387,7 @@ function Banding({ jual, label, labelLalu, sampai }: { jual: Jual; label: string
   return (
     <section className="aip-blok">
       <h2>Dibanding {labelLalu}</h2>
-      {sampai ? <p>{label} dihitung sampai {sampai}, {labelLalu} sebulan penuh.</p> : null}
+      {namaPenuh ? <p>Bulan yang masih jalan dibandingkan dengan tanggal yang sama. {namaPenuh} sebulan penuh: <b>{rp(lalu.penuh)}</b>.</p> : null}
       <Tabel
         kolom={["Yang dibandingkan", labelLalu, label, "Selisih"]}
         baris={baris.map(([nama, kini, dulu, tulis]) => {
@@ -404,7 +404,7 @@ function Banding({ jual, label, labelLalu, sampai }: { jual: Jual; label: string
 }
 
 /** Hasil jualan satu admin sebulan, susunannya sama dengan AI Performance. */
-function Penjualan({ jual, totalLeads, periode, label, labelLalu, sampai }: { jual: Jual; totalLeads: number; periode: string; label: string; labelLalu: string; sampai: string }) {
+function Penjualan({ jual, totalLeads, periode, label, labelLalu, namaPenuh }: { jual: Jual; totalLeads: number; periode: string; label: string; labelLalu: string; namaPenuh: string | null }) {
   const porsiLead = totalLeads ? (jual.leads / totalLeads) * 100 : 0;
   // Bonus = 1% dari nominal closing (menurut bulan lead masuk) x persen nilai kerja.
   const rata = rataNilai(jual.nilai.hari);
@@ -421,7 +421,7 @@ function Penjualan({ jual, totalLeads, periode, label, labelLalu, sampai }: { ju
         </KpiCard>
         <KpiCard label="Berhasil closing" value={angka(jual.closing)} icon={<CheckCircle size={18} />} porsi={jual.leads ? (jual.closing / jual.leads) * 100 : 0}>
           {jual.leads ? `${id((jual.closing / jual.leads) * 100)}% dari lead yang dicatat` : "Belum ada lead"}
-          {jual.growth.closing !== null ? <><br /><span className={jual.growth.closing > 0 ? "naik" : jual.growth.closing < 0 ? "turun" : undefined}>{beda(jual.growth.closing)}</span></> : null}
+          {jual.growth.closing !== null ? <><br /><span className={jual.growth.closing > 0 ? "naik" : jual.growth.closing < 0 ? "turun" : undefined}>{beda(jual.growth.closing, labelLalu)}</span></> : null}
         </KpiCard>
         <KpiCard label="Customer di-follow-up" value={angka(jual.followup)} icon={<MessageSquare size={18} />}>
           Yang hasilnya sudah dicatat
@@ -432,7 +432,7 @@ function Penjualan({ jual, totalLeads, periode, label, labelLalu, sampai }: { ju
         <p className="prf-info"><b>Termasuk {jual.ulang.count} order ulang, {rp(jual.ulang.nominal)}.</b> Customer yang lead-nya masuk {periode} lalu beli lagi di bulan yang sama. Ikut dihitung ke bonus.</p>
       ) : null}
 
-      <Banding jual={jual} label={label} labelLalu={labelLalu} sampai={sampai} />
+      <Banding jual={jual} label={label} labelLalu={labelLalu} namaPenuh={namaPenuh} />
 
       <div className="aip-laporan">
         <ProdukTerjualAi data={jual.produk} periode={periode} penjual={jual.name} />

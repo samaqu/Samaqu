@@ -803,7 +803,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             {(poSummary?.demand || []).length > 0 ? <PreorderDemandTable demand={poSummary.demand} onRestock={() => setRestockOpen(true)} /> : null}
           </>
         ) : (
-        <section className={isPanel ? "ks ks-tx" : "ks"}>
+        <section className="ks ks-tx">
           <div className="card k">
             <small>Total transaksi</small>
             <b><CountUp value={isLoading ? 0 : panelKpis.total} format={angkaBulat} duration={1200} /></b>
@@ -838,23 +838,30 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
         </section>
         )}
         {!isPoPage ? (
-          <p className="ks-ket">
+          <dl className="ks-ket">
             {!isLoading && pembanding ? (
-              <span>
-                {pembanding.persen >= 0 ? "Naik" : "Turun"} dibanding {pembanding.label}: <b>Rp {formatRupiah(pembanding.omset)}</b>
-              </span>
+              <div>
+                <dt>{pembanding.label[0].toUpperCase() + pembanding.label.slice(1)}</dt>
+                <dd><b>Rp {formatRupiah(pembanding.omset)}</b> {pembanding.persen >= 0 ? "Naik" : "Turun"} Rp {formatRupiah(Math.abs(panelKpis.revenue - pembanding.omset))}</dd>
+              </div>
             ) : null}
             {!isLoading && pembanding?.penuh ? (
-              <span>
-                {pembanding.penuh.nama} sebulan penuh: <b>Rp {formatRupiah(pembanding.penuh.omset)}</b>,{" "}
-                {panelKpis.revenue < pembanding.penuh.omset
-                  ? `kurang Rp ${formatRupiah(pembanding.penuh.omset - panelKpis.revenue)} lagi`
-                  : `sudah lewat Rp ${formatRupiah(panelKpis.revenue - pembanding.penuh.omset)}`}
-              </span>
+              <div>
+                <dt>{pembanding.penuh.nama} sebulan penuh</dt>
+                <dd>
+                  <b>Rp {formatRupiah(pembanding.penuh.omset)}</b>{" "}
+                  {panelKpis.revenue < pembanding.penuh.omset
+                    ? `Kurang Rp ${formatRupiah(pembanding.penuh.omset - panelKpis.revenue)} lagi`
+                    : `Sudah lewat Rp ${formatRupiah(panelKpis.revenue - pembanding.penuh.omset)}`}
+                </dd>
+              </div>
             ) : null}
             {/* Aturan hitung omset (sama dengan AI Performance): produk saja, tanpa ongkir, tanpa batal. */}
-            <span>Harga produk saja, tanpa ongkir dan pesanan batal</span>
-          </p>
+            <div>
+              <dt>Cara hitung omset</dt>
+              <dd>Harga produk saja, tanpa ongkir dan batal</dd>
+            </div>
+          </dl>
         ) : null}
 
         <div className="bar">

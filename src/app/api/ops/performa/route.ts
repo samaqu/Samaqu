@@ -3,7 +3,7 @@ import { forbidden, opsIdentity, unauthorized } from "@/lib/ops-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { wibDay } from "@/lib/absensi";
 import { coverageCounts, effectiveStartMs, loadEpisodes, loadLeadRows, loadSlaConfig, resolveRange } from "@/lib/performa-data";
-import { growth, hitungClosing, hitungOrderUlang, leadsBulan, orderTanpaLead, previousMonth, productsSold } from "@/lib/ai-closing-lead";
+import { bandingBulanLalu, dataBulanLalu, growth, hitungClosing, hitungOrderUlang, leadsBulan, orderTanpaLead, productsSold } from "@/lib/ai-closing-lead";
 import { isOwnLead } from "@/lib/lead-guard";
 import type { CatatanNilai, NilaiHari } from "@/lib/nilai-kerja";
 import { jakartaMonthBounds } from "@/lib/ops-followup";
@@ -92,12 +92,11 @@ async function nilaiPerAdmin(db: Db, bulan: string, userIds: string[]) {
 /** Hasil jualan per admin sebulan. Rumus closing dan nominal sama dengan AI Performance (`lib/ai-closing-lead.ts`). */
 async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
   const month = jakartaMonthBounds(value);
-  const bulanLalu = jakartaMonthBounds(previousMonth(month.value));
-  const [rows, lalu, orders, ordersLalu, followup, nilai] = await Promise.all([
+  const banding = bandingBulanLalu(month.value);
+  const [rows, orders, { rows: lalu, orders: ordersLalu, penuh }, followup, nilai] = await Promise.all([
     leadsBulan(db, month),
-    leadsBulan(db, bulanLalu),
     orderTanpaLead(db, month),
-    orderTanpaLead(db, bulanLalu),
+    dataBulanLalu(db, banding),
     followupPerAdmin(db, month.startIso, month.endIso),
     nilaiPerAdmin(db, month.value, orang.map((o) => o.userId)),
   ]);
@@ -119,8 +118,8 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
         nominal,
         ulang: { count: ulang.count, nominal: ulang.nominal },
         tanpaOrder: { closing: tanpaOrder.count, nominal: tanpaOrder.nominal },
-        /** Bulan sebelumnya, untuk tabel perbandingan. */
-        lalu: { leads: lalu.filter((r) => milik(r.pic)).length, closing: dulu.count, nominal: nominalLalu, ulang: { count: ulangLalu.count, nominal: ulangLalu.nominal } },
+        /** Bulan sebelumnya di rentang pembanding; `penuh` = penjualan bulan lalu sebulan penuh. */
+        lalu: { penuh: hitungClosing(penuh.rows, milik).nominal + hitungOrderUlang(penuh.rows, penuh.orders, milik).nominal, leads: lalu.filter((r) => milik(r.pic)).length, closing: dulu.count, nominal: nominalLalu, ulang: { count: ulangLalu.count, nominal: ulangLalu.nominal } },
         growth: { closing: growth(kini.count, dulu.count), nominal: growth(nominal, nominalLalu) },
         nilai: nilai(o.userId),
         followup: followup.get(o.email.toLowerCase())?.size || 0,
@@ -132,7 +131,7 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
       };
     }),
   );
-  return { bulan: month.value, label: month.label, labelLalu: bulanLalu.label, totalLeads: rows.length, admins: admins.sort((a, b) => b.nominal - a.nominal || a.name.localeCompare(b.name)) };
+  return { bulan: month.value, label: month.label, labelLalu: banding.label, namaPenuh: banding.berjalan ? banding.namaPenuh : null, totalLeads: rows.length, admins: admins.sort((a, b) => b.nominal - a.nominal || a.name.localeCompare(b.name)) };
 }
 
 export async function GET(req: NextRequest) {

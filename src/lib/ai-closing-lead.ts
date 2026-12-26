@@ -12,6 +12,7 @@ import {
   type BestSellerItem,
 } from "@/lib/best-sellers";
 import { OPEN_ORDER_ADDON_TARGET_ID } from "@/lib/open-order-config";
+import { jakartaMonthBounds } from "@/lib/ops-followup";
 import { normalizeLeadPhone } from "@/lib/ops-lead-sync";
 import { COVER_PRODUCT_IDS } from "@/lib/promo-fch-report";
 import { orderRevenue } from "@/lib/transaksi";
@@ -146,13 +147,77 @@ export function hitungOrderUlang(rows: LeadBulan[], orders: OrderBulan[], milik:
   return { count: ulang.length, nominal: nominalUlang(ulang), orderNumbers: ulang.map((o) => o.order_number) };
 }
 
-/** Closing bot. `nominal` dan `orderNumbers` sudah termasuk order ulang; `count` hanya closing dari lead. */
-export async function closingAiDariLead(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  month: { value: string; daysInMonth: number; startIso: string; endIso: string },
-): Promise<ClosingAi & { ulang: { count: number; nominal: number } }> {
-  const bot = (pic: string | null) => ["", "agent"].includes(String(pic || "").trim().toLowerCase());
+/* ── Pembanding bulan lalu ── */
+
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+/**
+ * Rentang pembanding untuk satu bulan (YYYY-MM). Bulan berjalan dibandingkan dengan TANGGAL YANG SAMA bulan lalu, bulan yang
+ * sudah selesai dengan bulan lalu sebulan penuh (Surya, 26 Des 2026). `sampai` = tanggal terakhir yang dihitung.
+ */
+export function bandingBulanLalu(bulan: string, nowMs = Date.now()) {
+  const lalu = previousMonth(bulan);
+  const [tahun, bln] = lalu.split("-").map(Number);
+  const akhir = new Date(Date.UTC(tahun, bln, 0)).getUTCDate();
+  const hariIni = tanggalWib(new Date(nowMs).toISOString());
+  const berjalan = bulan === hariIni.slice(0, 7);
+  const hari = berjalan ? Math.min(Number(hariIni.slice(8)), akhir) : akhir;
+  return {
+    bulan: lalu,
+    berjalan,
+    hari,
+    sampai: `${lalu}-${String(hari).padStart(2, "0")}`,
+    label: berjalan ? `1 sampai ${hari} ${BULAN[bln - 1].slice(0, 3)}` : `${BULAN[bln - 1]} ${tahun}`,
+    namaPenuh: `${BULAN[bln - 1]} ${tahun}`,
+  };
+}
+
+/**
+ * Potong data bulan lalu di `sampai`: lead dan pesanan sesudah tanggal itu dibuang, dan lead yang BARU BELI sesudah tanggal itu
+ * dianggap belum closing. Tanpa ini bulan lalu terlihat lebih besar karena lead-nya punya waktu lebih lama untuk membeli.
+ * Kalau customer itu ternyata sudah punya pesanan lain (tanpa lead) sebelum tanggal itu, pesanan itulah closing-nya.
+ * `beli` = nomor order → tanggal order (WIB). Closing tanpa nomor order tanggal belinya tidak diketahui, jadi tetap dihitung.
+ */
+export function potongSampai<T extends LeadDasar>(rows: T[], orders: OrderBulan[], beli: Map<string, string>, sampai: string): { rows: T[]; orders: OrderBulan[] } {
+  const sisa = orders.filter((o) => tanggalWib(o.created_at) <= sampai).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const hasil = rows
+    .filter((r) => String(r.tanggal || "") <= sampai)
+    .map((r) => {
+      if (r.status !== "closing" || !r.order_number || (beli.get(r.order_number) || "") <= sampai) return r;
+      const hp = normalizeLeadPhone(r.kontak);
+      const n = hp.length < 8 ? -1 : sisa.findIndex((o) => normalizeLeadPhone(o.customer_whatsapp) === hp && tanggalWib(o.created_at) >= String(r.tanggal));
+      if (n < 0) return { ...r, status: "belum_closing", nominal: 0 };
+      const [o] = sisa.splice(n, 1);
+      return { ...r, nominal: nominalUlang([o]), order_number: o.order_number };
+    });
+  return { rows: hasil, orders: sisa };
+}
+
+/** Nomor order → tanggal order (WIB) untuk closing yang tersambung. */
+export async function tanggalBeli(admin: ReturnType<typeof getSupabaseAdmin>, rows: LeadDasar[]): Promise<Map<string, string>> {
+  const nomor = [...new Set(rows.filter((r) => r.status === "closing").map((r) => r.order_number).filter((n): n is string => Boolean(n)))];
+  const beli = new Map<string, string>();
+  for (let i = 0; i < nomor.length; i += 100) {
+    const { data, error } = await admin.from("orders").select("order_number, created_at").in("order_number", nomor.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+    for (const o of data || []) beli.set(String(o.order_number), tanggalWib(String(o.created_at)));
+  }
+  return beli;
+}
+
+/** Lead dan pesanan tanpa lead bulan lalu: versi `penuh` dan versi yang dipotong di tanggal pembanding. */
+export async function dataBulanLalu(admin: ReturnType<typeof getSupabaseAdmin>, banding: ReturnType<typeof bandingBulanLalu>) {
+  const month = jakartaMonthBounds(banding.bulan);
   const [rows, orders] = await Promise.all([leadsBulan(admin, month), orderTanpaLead(admin, month)]);
+  const penuh = { rows, orders };
+  if (!banding.berjalan) return { ...penuh, penuh };
+  return { ...potongSampai(rows, orders, await tanggalBeli(admin, rows), banding.sampai), penuh };
+}
+
+const bot = (pic: string | null) => ["", "agent"].includes(String(pic || "").trim().toLowerCase());
+
+/** Closing bot dari data yang sudah dimuat. `nominal` dan `orderNumbers` sudah termasuk order ulang; `count` hanya closing dari lead. */
+export function closingAi(rows: LeadBulan[], orders: OrderBulan[]): ClosingAi & { ulang: { count: number; nominal: number } } {
   const closing = hitungClosing(rows, bot);
   const ulang = hitungOrderUlang(rows, orders, bot);
   return {
@@ -161,6 +226,14 @@ export async function closingAiDariLead(
     orderNumbers: [...closing.orderNumbers, ...ulang.orderNumbers],
     ulang: { count: ulang.count, nominal: ulang.nominal },
   };
+}
+
+export async function closingAiDariLead(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  month: { value: string; daysInMonth: number; startIso: string; endIso: string },
+) {
+  const [rows, orders] = await Promise.all([leadsBulan(admin, month), orderTanpaLead(admin, month)]);
+  return closingAi(rows, orders);
 }
 
 export function previousMonth(value: string): string {

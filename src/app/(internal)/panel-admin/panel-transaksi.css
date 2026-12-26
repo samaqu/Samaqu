@@ -50,8 +50,12 @@
 .panel-tx .k-persen { flex: none; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
 .panel-tx .k-persen.naik { background: #e2f5ea; color: #17714a; }
 .panel-tx .k-persen.turun { background: #fde8e8; color: #a32018; }
-.panel-tx .ks-ket { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 4px 16px; font-size: 12.5px; line-height: 1.5; color: #6b5f65; }
-.panel-tx .ks-ket b { font-weight: 700; }
+.panel-tx .ks-ket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 0 16px; padding: 13px 0; border: 1px solid var(--line, #f1e6ea); border-radius: 16px; background: #fff; }
+.panel-tx .ks-ket > div { min-width: 0; padding: 0 20px; }
+.panel-tx .ks-ket > div + div { border-left: 1px solid var(--line, #f1e6ea); }
+.panel-tx .ks-ket dt { font-size: 12px; font-weight: 600; color: #6b5f65; }
+.panel-tx .ks-ket dd { margin: 2px 0 0; font-size: 12.5px; line-height: 1.5; color: #6b5f65; }
+.panel-tx .ks-ket b { margin-right: 6px; font-size: 14px; font-weight: 700; color: var(--plum, #2a1a22); white-space: nowrap; }
 
 /* ── Bar: tab status + filter ── */
 /* Tab berbentuk pill berwarna seperti menu Produk (ikon + label + jumlah, aktif solid berry).
@@ -259,6 +263,9 @@
   .panel-tx .f { margin-left: 0; width: 100%; }
 }
 @media (max-width: 700px) {
+  .panel-tx .ks-ket { display: block; padding: 2px 15px; }
+  .panel-tx .ks-ket > div { padding: 10px 0; }
+  .panel-tx .ks-ket > div + div { border-left: 0; border-top: 1px solid var(--line, #f1e6ea); }
   .panel-tx .ks { grid-template-columns: 1fr; }
   .panel-tx .ks-tx { gap: 10px; grid-template-columns: 1fr 1fr; }
   .panel-tx .ks-tx .k { padding: 12px 14px; }

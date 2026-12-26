@@ -1,6 +1,6 @@
 /** Jalankan: npx tsx scripts/test-penjualan-admin.mts */
 import assert from "node:assert/strict";
-import { buangCoverGratis, growth, hitungClosing, hitungOrderUlang, previousMonth, type LeadBulan } from "../src/lib/ai-closing-lead";
+import { bandingBulanLalu, buangCoverGratis, potongSampai, growth, hitungClosing, hitungOrderUlang, previousMonth, type LeadBulan } from "../src/lib/ai-closing-lead";
 import { aggregateBestSellers, allocateOrderDiscounts, type BestSellerItem } from "../src/lib/best-sellers";
 import { isOwnLead } from "../src/lib/lead-guard";
 
@@ -67,4 +67,22 @@ assert.deepEqual(hitungOrderUlang(leadsUji, pesananUji, lea), { count: 2, nomina
 // Closing belum tersambung: pesanan pertamanya bukan order ulang.
 assert.deepEqual(hitungOrderUlang([{ ...leadsUji[0], order_number: null }], pesananUji, lea).orderNumbers, ["U-1"]);
 assert.deepEqual(hitungOrderUlang([], pesananUji, lea), { count: 0, nominal: 0, orderNumbers: [] });
+
+// Pembanding: bulan berjalan = tanggal yang sama, bulan selesai = sebulan penuh.
+const pada = (iso: string) => Date.parse(iso);
+assert.equal(bandingBulanLalu("2026-12", pada("2026-12-26T12:00:00Z")).sampai, "2026-11-26");
+assert.equal(bandingBulanLalu("2026-12", pada("2026-12-26T12:00:00Z")).label, "1 sampai 26 Nov");
+assert.equal(bandingBulanLalu("2026-12", pada("2026-12-31T12:00:00Z")).sampai, "2026-11-30");
+assert.equal(bandingBulanLalu("2026-12", pada("2026-12-31T18:00:00Z")).berjalan, false); // sudah 1 Jan WIB
+assert.deepEqual([bandingBulanLalu("2026-11", pada("2026-12-26T12:00:00Z"))].map((b) => [b.sampai, b.label, b.berjalan]), [["2026-10-31", "Oktober 2026", false]]);
+const potong = potongSampai(
+  [{ ...punya("081", "2026-11-20"), order_number: "A" }, { ...punya("082", "2026-11-20"), order_number: "B" }, punya("083", "2026-11-27"), { ...punya("084", "2026-11-26"), order_number: null }],
+  [],
+  new Map([["A", "2026-11-26"], ["B", "2026-11-28"]]),
+  "2026-11-26",
+);
+// Lead tersambung ke order sesudah tanggal potong, tapi customernya sudah beli sebelumnya: order itulah closing-nya.
+const tukar = potongSampai([{ ...punya("081200000009", "2026-11-20"), order_number: "B" }], [pesan("L-1", "081200000009", "2026-11-26T03:00:00Z"), pesan("L-2", "081200000009", "2026-11-29T03:00:00Z")], new Map([["B", "2026-11-28"]]), "2026-11-26");
+assert.deepEqual([tukar.rows[0].status, tukar.rows[0].nominal, tukar.rows[0].order_number, tukar.orders.length], ["closing", 375000, "L-1", 0]);
+assert.deepEqual(potong.rows.map((r) => [r.kontak, r.status, r.nominal]), [["081", "closing", 1], ["082", "belum_closing", 0], ["084", "closing", 1]]);
 console.log("OK");

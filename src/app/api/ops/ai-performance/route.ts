@@ -11,7 +11,7 @@ import {
   type PromoItem,
   type PromoOrder,
 } from "@/lib/promo-fch-report";
-import { closingAiDariLead, growth, previousMonth, productsSold } from "@/lib/ai-closing-lead";
+import { bandingBulanLalu, closingAi as hitungClosingAi, closingAiDariLead, dataBulanLalu, growth, productsSold } from "@/lib/ai-closing-lead";
 import { getAiConversationMetrics, type EscalationRef } from "@/lib/ai-performance-metrics";
 import { isValidSaleOrder } from "@/lib/best-sellers";
 
@@ -255,10 +255,11 @@ async function periodStats(
   admin: ReturnType<typeof getSupabaseAdmin>,
   month: ReturnType<typeof jakartaMonthBounds>,
   withProducts = false,
+  closingSiap?: Promise<Awaited<ReturnType<typeof closingAiDariLead>>>,
 ) {
   const [rows, closingAi, leadsResult, escalations] = await Promise.all([
     inboxRows(admin, month.startIso, month.endIso),
-    closingAiDariLead(admin, month),
+    closingSiap ?? closingAiDariLead(admin, month),
     // Leads memakai tanggal bisnis (`leads.tanggal`), sama seperti menu Leads —
     // bukan `created_at`, karena import/paste bisa memasukkan lead bertanggal bulan lalu.
     admin
@@ -340,15 +341,21 @@ export async function GET(req: NextRequest) {
   try {
     const admin = getSupabaseAdmin();
     const month = jakartaMonthBounds(new URL(req.url).searchParams.get("month"));
-    const previous = jakartaMonthBounds(previousMonth(month.value));
+    // Bulan berjalan dibandingkan dengan tanggal yang sama bulan lalu: semua angka bulan lalu dipotong di tanggal itu.
+    const banding = bandingBulanLalu(month.value);
+    const bulanLalu = jakartaMonthBounds(banding.bulan);
+    const previous = { ...bulanLalu, daysInMonth: banding.hari, endIso: new Date(Date.parse(bulanLalu.startIso) + banding.hari * 86_400_000).toISOString() };
+    const dataLalu = dataBulanLalu(admin, banding);
     const [currentStats, previousStats] = await Promise.all([
       periodStats(admin, month, true),
-      periodStats(admin, previous),
+      periodStats(admin, previous, false, dataLalu.then((d) => hitungClosingAi(d.rows, d.orders))),
     ]);
 
     return NextResponse.json({
       period: { value: month.value, label: month.label },
-      previousPeriod: { value: previous.value, label: previous.label },
+      previousPeriod: { value: previous.value, label: banding.label },
+      /** Penjualan bot bulan lalu sebulan penuh; null = pembandingnya memang sudah sebulan penuh. */
+      previousFull: banding.berjalan ? await dataLalu.then((d) => ({ label: banding.namaPenuh, nominal: hitungClosingAi(d.penuh.rows, d.penuh.orders).nominal })) : null,
       stats: {
         ...currentStats,
         growth: {

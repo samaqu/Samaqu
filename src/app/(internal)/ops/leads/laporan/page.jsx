@@ -1008,8 +1008,8 @@ const ADMIN_PALETTE = ["#F97316", "#14B8A6", "#E11D48", "#8B5CF6", "#EAB308", "#
 const convOf = (g) => (g.leads ? (g.closing / g.leads) * 100 : 0);
 const avgOf = (g) => (g.closing ? g.nominal / (g.closing + (g.ulang || 0)) : 0);
 /** Tempel order ulang (per id lead) ke nominal lead-nya, jadi semua jumlah di halaman ini ikut termasuk. */
-const denganUlang = (leads, ulang) =>
-  leads.map((l) => (ulang?.[l.id] ? { ...l, nominal: (Number(l.nominal) || 0) + ulang[l.id].nominal, ulang: ulang[l.id].count, nominalUlang: ulang[l.id].nominal } : l));
+const denganUlang = (leads, ulang, ubah = {}) =>
+  leads.map((l) => (l.id in ubah ? { ...l, status: ubah[l.id] === null ? "belum_closing" : l.status, nominal: ubah[l.id] || 0 } : l)).map((l) => (ulang?.[l.id] ? { ...l, nominal: (Number(l.nominal) || 0) + ulang[l.id].nominal, ulang: ulang[l.id].count, nominalUlang: ulang[l.id].nominal } : l));
 
 /** Turunan warna untuk gradien dan label: campur warna dasar dengan hitam (shade) atau putih (tint). */
 const shade = (color, blackPct) => `color-mix(in srgb, ${color} ${100 - blackPct}%, #000)`;
@@ -1418,7 +1418,7 @@ export default function LaporanLeads() {
     return [y, m - 1];
   }, [monthKey]);
   const prevKey = shiftMonthKey(monthKey, -1);
-  const prevLabel = MONTHS_SHORT[Number(prevKey.slice(5, 7)) - 1];
+  const prevNama = MONTHS_SHORT[Number(prevKey.slice(5, 7)) - 1];
 
   const rangeOf = (key) => {
     const [y, m] = key.split("-").map(Number);
@@ -1441,6 +1441,7 @@ export default function LaporanLeads() {
   const prevCompareEnd = isCurrentMonth
     ? `${prevKey}-${pad(Math.min(dayOfMonthWib, Number(prevEnd.slice(8, 10))))}`
     : prevEnd;
+  const prevLabel = isCurrentMonth ? `1-${Number(prevCompareEnd.slice(8))} ${prevNama}` : prevNama;
 
   const { data: leadsMentah = [], isLoading: leadsLoading, isFetching } = useQuery({
     queryKey: ["leads_report", start, end],
@@ -1464,23 +1465,24 @@ export default function LaporanLeads() {
   const muatUlang = async (bulan, sampai) => {
     const { data: sess } = await supabase.auth.getSession();
     const token = sess.session?.access_token;
-    const res = await fetch(`/api/ops/leads/order-ulang?bulan=${bulan}&sampai=${sampai}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const res = await fetch(`/api/ops/leads/order-ulang?bulan=${bulan}${sampai ? `&sampai=${sampai}` : ""}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) throw new Error(`Gagal (${res.status})`);
-    return (await res.json()).items;
+    return res.json();
   };
   const { data: orderUlang, isLoading: ulangLoading, isError: ulangGagal } = useQuery({
-    queryKey: ["leads_order_ulang", monthKey, end],
-    queryFn: () => muatUlang(monthKey, end),
+    queryKey: ["leads_order_ulang", monthKey, ""],
+    queryFn: () => muatUlang(monthKey),
     throwOnError: false,
   });
   const { data: orderUlangLalu, isLoading: ulangLaluLoading } = useQuery({
-    queryKey: ["leads_order_ulang", prevKey, prevCompareEnd],
-    queryFn: () => muatUlang(prevKey, prevCompareEnd),
+    // Bulan berjalan: bulan lalu dipotong di tanggal yang sama, termasuk lead yang baru beli sesudah tanggal itu.
+    queryKey: ["leads_order_ulang", prevKey, isCurrentMonth ? prevCompareEnd : ""],
+    queryFn: () => muatUlang(prevKey, isCurrentMonth ? prevCompareEnd : ""),
     throwOnError: false,
   });
   const isLoading = leadsLoading || ulangLoading || ulangLaluLoading;
-  const leads = useMemo(() => denganUlang(leadsMentah, orderUlang), [leadsMentah, orderUlang]);
-  const prevLeads = useMemo(() => denganUlang(prevMentah, orderUlangLalu), [prevMentah, orderUlangLalu]);
+  const leads = useMemo(() => denganUlang(leadsMentah, orderUlang?.items), [leadsMentah, orderUlang]);
+  const prevLeads = useMemo(() => denganUlang(prevMentah, orderUlangLalu?.items, orderUlangLalu?.ubah), [prevMentah, orderUlangLalu]);
 
   /* ── agregasi (definisi sama dengan laporan PDF) ── */
   const buildAggregate = (list) => {
@@ -1892,6 +1894,13 @@ export default function LaporanLeads() {
                 </div>
               ))}
             </div>
+
+            {orderUlangLalu?.penuh ? (
+              <p style={{ margin: "-4px 4px 0", fontSize: 12.5, lineHeight: 1.5, color: COLORS.muted }}>
+                Dibandingkan dengan 1 sampai {Number(prevCompareEnd.slice(8))} {monthKeyLabel(prevKey)}, tanggal yang sama. {monthKeyLabel(prevKey)} sebulan penuh:{" "}
+                <b style={{ color: COLORS.ink }}>{rp(orderUlangLalu.penuh.nominal)}</b> dari {nfmt(orderUlangLalu.penuh.closing)} closing.
+              </p>
+            ) : null}
 
             {/* REKAP HARIAN — di atas supaya hari ini langsung terlihat */}
             <Panel delay={0.06}>

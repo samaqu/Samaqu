@@ -26,12 +26,25 @@
 .ops-tx .k small { color: #64748b; font-size: 12px; font-weight: 600; }
 .ops-tx .k b { display: block; font-size: 24px; margin-top: 6px; font-weight: 800; }
 .ops-tx .k i { font-style: normal; font-size: 11px; color: #64748b; }
-.ops-tx .k-atas { height: 21px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ops-tx .k-persen { flex: none; padding: 3px 10px; margin: -3px 0; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+
+/* Ringkasan: susunannya sama dengan panel admin, warnanya hitam office. Omset paling kiri. */
+.ops-tx .ks-tx { grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); margin-bottom: 10px; }
+.ops-tx .ks-tx .k { display: flex; flex-direction: column; justify-content: center; padding: 17px 20px; }
+.ops-tx .ks-tx .k b { margin-top: 3px; font-size: 27px; line-height: 1.2; letter-spacing: -.02em; white-space: nowrap; }
+.ops-tx .ks-tx .k i { display: block; margin-top: 3px; line-height: 1.4; }
+.ops-tx .ks-tx .k:nth-child(2) { order: -1; border-color: transparent; background: #18181b; }
+.ops-tx .ks-tx .k:nth-child(2) :is(small, b) { color: #fff; }
+.ops-tx .ks-tx .k:nth-child(2) b { margin-top: 6px; font-size: 34px; }
+.ops-tx .k-atas { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.ops-tx .k-persen { flex: none; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
 .ops-tx .k-persen.naik { background: #e2f5ea; color: #17714a; }
 .ops-tx .k-persen.turun { background: #fde8e8; color: #a32018; }
-.ops-tx .ks-ket { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: -6px 4px 16px; font-size: 12.5px; line-height: 1.5; color: #64748b; }
-.ops-tx .ks-ket b { font-weight: 700; color: #334155; }
+.ops-tx .ks-ket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 0 16px; padding: 13px 0; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; }
+.ops-tx .ks-ket > div { min-width: 0; padding: 0 20px; }
+.ops-tx .ks-ket > div + div { border-left: 1px solid #e2e8f0; }
+.ops-tx .ks-ket dt { font-size: 12px; font-weight: 600; color: #64748b; }
+.ops-tx .ks-ket dd { margin: 2px 0 0; font-size: 12.5px; line-height: 1.5; color: #64748b; }
+.ops-tx .ks-ket b { margin-right: 6px; font-size: 14px; font-weight: 700; color: #0f172a; white-space: nowrap; }
 
 /* ── Bar: tab status + filter ── */
 /* Tab berbentuk pill berwarna seperti menu Produk (ikon + label + jumlah, aktif solid biru).
@@ -239,10 +252,19 @@
 /* ── Responsif ── */
 @media (max-width: 1050px) {
   .ops-tx .ks { grid-template-columns: 1fr 1fr; }
+  .ops-tx .ks-tx { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ops-tx .ks-tx .k:nth-child(2) { grid-column: 1 / -1; }
   .ops-tx .f { margin-left: 0; width: 100%; }
 }
 @media (max-width: 700px) {
   .ops-tx .ks { grid-template-columns: 1fr; }
+  .ops-tx .ks-tx { gap: 10px; grid-template-columns: 1fr 1fr; }
+  .ops-tx .ks-tx .k { padding: 13px 15px; }
+  .ops-tx .ks-tx .k:first-child { grid-column: 1 / -1; }
+  .ops-tx .ks-tx .k:nth-child(2) b { font-size: 28px; }
+  .ops-tx .ks-ket { display: block; padding: 2px 15px; }
+  .ops-tx .ks-ket > div { padding: 10px 0; }
+  .ops-tx .ks-ket > div + div { border-left: 0; border-top: 1px solid #e2e8f0; }
 }
 
 /* Footer drawer bisa berisi 4 tombol (Hapus/Ubah/Cetak Resi/Batalkan) — di layar sempit

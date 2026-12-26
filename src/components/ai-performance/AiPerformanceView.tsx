@@ -49,6 +49,7 @@ type Stats = {
 type Response = {
   period: { value: string; label: string };
   previousPeriod: { value: string; label: string };
+  previousFull: { label: string; nominal: number } | null;
   stats: Stats;
   previous: Stats;
 };
@@ -140,9 +141,9 @@ function ChatRamaiChart({
 }
 
 /** Naik/turun dibanding bulan sebelumnya; null = tidak ada pembanding. */
-function Delta({ value, polos = false }: { value: number | null; polos?: boolean }) {
+function Delta({ value, lalu = "bulan lalu", polos = false }: { value: number | null; lalu?: string; polos?: boolean }) {
   if (value === null) return null;
-  const teks = value === 0 ? "Sama dengan bulan lalu" : `${value > 0 ? "Naik" : "Turun"} ${percent(Math.abs(value))} dari bulan lalu`;
+  const teks = value === 0 ? `Sama dengan ${lalu}` : `${value > 0 ? "Naik" : "Turun"} ${percent(Math.abs(value))} dari ${lalu}`;
   return <span className={polos || value === 0 ? undefined : value > 0 ? "naik" : "turun"}>{teks}</span>;
 }
 
@@ -264,7 +265,8 @@ export default function AiPerformanceView() {
               <strong><CountUp value={stats.nominal} format={money} duration={1200} /></strong>
               <p>
                 {stats.closing > 0 ? `${number(stats.closing)} closing${stats.ulang.count ? ` + ${number(stats.ulang.count)} order ulang` : ""}, rata-rata ${money(stats.nominal / (stats.closing + stats.ulang.count))}. ` : `Belum ada closing ${periode}. `}
-                <Delta value={stats.growth.nominal} polos />
+                <Delta value={stats.growth.nominal} lalu={data?.previousPeriod.label} polos />
+                {data?.previousFull ? <span> ({data.previousFull.label} sebulan penuh {money(data.previousFull.nominal)})</span> : null}
               </p>
             </div>
           </div>
@@ -293,7 +295,7 @@ export default function AiPerformanceView() {
               {percent(stats.leadsFromChatShare)} dari {number(stats.leads)} lead baru
             </KpiCard>
             <KpiCard label="Berhasil closing" value={stats.closing} icon={<CheckCircle size={18} />}>
-              <Delta value={stats.growth.closing} />
+              <Delta value={stats.growth.closing} lalu={data?.previousPeriod.label} />
               {stats.growth.closing !== null ? <br /> : null}Pesanan batal tidak dihitung
             </KpiCard>
             <RestockCard />
@@ -310,7 +312,7 @@ export default function AiPerformanceView() {
             <summary>Cara angka ini dihitung</summary>
             <p>
               Closing adalah lead dengan PIC <b>Agent</b> yang sudah membeli, termasuk yang diselesaikan manual karena chatnya belum
-              dikembalikan ke bot. Kalau customer itu beli lagi di bulan yang sama, order ulangnya ikut dihitung. Angkanya sama dengan baris Agent di Laporan Leads. Nominal hanya <b>harga produk</b>, tanpa ongkir.
+              dikembalikan ke bot. Kalau customer itu beli lagi di bulan yang sama, order ulangnya ikut dihitung. Angkanya sama dengan baris Agent di Laporan Leads. Bulan yang masih jalan dibandingkan dengan tanggal yang sama bulan lalu. Nominal hanya <b>harga produk</b>, tanpa ongkir.
               Chat ditangani bot adalah jumlah customer yang chat dikurangi yang dibantu admin. Lead dicatat bot adalah lead baru yang
               nomornya ada di chat WhatsApp periode ini. Pesan grup dan pesanan batal tidak dihitung.
             </p>

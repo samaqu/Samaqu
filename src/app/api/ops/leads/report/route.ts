@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { buildLeadsReportPdf, reportFileName, loadReportFonts, type LeadRow } from "@/lib/leads-report-pdf";
-import { nominalUlang, orderTanpaLead, tanggalWib, tempelOrderUlang } from "@/lib/ai-closing-lead";
+import { bandingBulanLalu, nominalUlang, orderTanpaLead, potongSampai, tanggalBeli, tempelOrderUlang } from "@/lib/ai-closing-lead";
 import { jakartaMonthBounds } from "@/lib/ops-followup";
 import { loadLeadTransaksi, type LeadTransaksiReport } from "@/lib/leads-transaksi";
 
@@ -65,15 +65,15 @@ export async function GET(req: NextRequest) {
     };
     const prev = shiftMonth(bulan, -1);
     const prevEnd = `${prev}-${String(new Date(Date.UTC(Number(prev.slice(0, 4)), Number(prev.slice(5)), 0)).getUTCDate()).padStart(2, "0")}`;
-    // Bulan berjalan: order ulang bulan pembanding dipotong di tanggal yang sama, sama dengan halaman Laporan Leads.
-    const hariIni = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const sampaiPrev = bulan === hariIni.slice(0, 7) ? `${prev}-${hariIni.slice(8)}` : prevEnd;
-    const denganUlang = async (value: string, from: string, to: string, sampai: string): Promise<LeadRow[]> => {
-      const [leads, orders] = await Promise.all([loadMonth(from, to), orderTanpaLead(admin, jakartaMonthBounds(value))]);
-      return tempelOrderUlang(leads, orders.filter((o) => tanggalWib(o.created_at) <= sampai)).map(({ ulang, ...l }) =>
+    // Bulan berjalan: bulan pembanding dipotong di tanggal yang sama, sama dengan halaman Laporan Leads.
+    const banding = bandingBulanLalu(bulan);
+    const denganUlang = async (value: string, from: string, to: string, sampai?: string): Promise<LeadRow[]> => {
+      const [semua, orders] = await Promise.all([loadMonth(from, to), orderTanpaLead(admin, jakartaMonthBounds(value))]);
+      const data = sampai ? potongSampai(semua, orders, await tanggalBeli(admin, semua), sampai) : { rows: semua, orders };
+      return tempelOrderUlang(data.rows, data.orders).map(({ ulang, ...l }) =>
         ulang.length ? { ...l, nominal: (Number(l.nominal) || 0) + nominalUlang(ulang), jumlahUlang: ulang.length } : l);
     };
-    const [rows, prevLeads] = await Promise.all([denganUlang(bulan, start, end, end), denganUlang(prev, `${prev}-01`, prevEnd, sampaiPrev)]);
+    const [rows, prevLeads] = await Promise.all([denganUlang(bulan, start, end), denganUlang(prev, `${prev}-01`, prevEnd, banding.berjalan ? banding.sampai : undefined)]);
 
     let fonts;
     try {
