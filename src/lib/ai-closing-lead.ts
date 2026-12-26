@@ -12,7 +12,6 @@ import {
   type BestSellerItem,
 } from "@/lib/best-sellers";
 import { OPEN_ORDER_ADDON_TARGET_ID } from "@/lib/open-order-config";
-import { isVideoUrl } from "@/lib/product-thumbnail";
 import { COVER_PRODUCT_IDS } from "@/lib/promo-fch-report";
 
 const PAGE = 1000;
@@ -107,7 +106,7 @@ export function buangCoverGratis(items: BestSellerItem[], discountByOrder: Map<s
  * Produk yang terjual: barang di order dari closing yang dihitung (order sah saja), dipakai bot dan per admin.
  * Pakai agregator yang sama dengan Produk Terlaris (semua series satu baris; cover & layanan tidak
  * ikut peringkat), omzet sudah dipotong porsi diskon pesanan. Hanya membaca.
- * `semua` (Performa Admin): cover yang dibayar dan jasa ikut jadi barang, cover gratis dihitung di `gratis`, foto disertakan.
+ * `semua` (Performa Admin): cover yang dibayar dan jasa ikut jadi barang, cover gratis dihitung di `gratis`.
  */
 export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, orderNumbers: string[], semua = false) {
   const numbers = [...new Set(orderNumbers)];
@@ -144,18 +143,13 @@ export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, o
     ...new Set([...items.map((item) => String(item.product_id || "")), OPEN_ORDER_ADDON_TARGET_ID].filter(Boolean)),
   ];
   const catalog: BestSellerCatalogRow[] = [];
-  const foto: Record<string, string> = {};
   for (let i = 0; i < productIds.length; i += CHUNK) {
     const { data, error } = await admin
       .from("products")
-      .select("id, name, category, series, kain, jenis_kain(name), image, images")
+      .select("id, name, category, series, kain, jenis_kain(name)")
       .in("id", productIds.slice(i, i + CHUNK));
     if (error) throw new Error(error.message);
     catalog.push(...((data || []) as unknown as BestSellerCatalogRow[]));
-    for (const row of data || []) {
-      const url = [row.image, ...(Array.isArray(row.images) ? row.images : [])].find((u) => u && !isVideoUrl(String(u)));
-      if (url) foto[String(row.id)] = String(url);
-    }
   }
 
   const aggregate = aggregateBestSellers(items, catalog, semua);
@@ -182,7 +176,7 @@ export async function productsSold(admin: ReturnType<typeof getSupabaseAdmin>, o
 
   return {
     orders: orderIds.length,
-    ...(semua ? { gratis, foto } : {}),
+    ...(semua ? { gratis } : {}),
     modes: { series: shape(aggregate.series), product: shape(aggregate.product) },
   };
 }

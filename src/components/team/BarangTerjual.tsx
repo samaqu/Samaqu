@@ -3,32 +3,17 @@
 /** Barang yang dijual satu admin (Performa Admin). Cover yang dibayar dan jasa potong ikut; cover gratis hanya jadi keterangan. */
 
 import { useState } from "react";
-import Image from "next/image";
-import { Gift, Package } from "lucide-react";
+import { Gift } from "lucide-react";
 import type { ProdukTerjualData, ProdukTerjualRow } from "@/components/ai-performance/ProdukTerjualAi";
 
 export type BarangData = ProdukTerjualData & {
   /** Unit cover & hanger gratis, di luar daftar. */
   gratis: number;
-  /** Foto per id produk. */
-  foto: Record<string, string>;
 };
 
 const bulat = (v: number) => Math.round(v).toLocaleString("id-ID");
 const rp = (v: number) => `Rp${bulat(v)}`;
 const TERLIHAT = 10;
-
-/** Kunci baris per series = "s:<id produk>"; baris per produk memakai foto series yang paling laku. */
-const fotoDari = (row: ProdukTerjualRow, foto: Record<string, string>) =>
-  [row.key, ...row.seriesBreakdown.map((s) => s.key)].map((key) => foto[key.replace(/^s:/, "")]).find(Boolean);
-
-function Foto({ src, lebar }: { src?: string; lebar: number }) {
-  return (
-    <span className="brg-foto" aria-hidden="true">
-      {src ? <Image src={src} alt="" width={lebar} height={Math.round(lebar * 1.3)} /> : <Package size={22} />}
-    </span>
-  );
-}
 
 function Ukuran({ row }: { row: ProdukTerjualRow }) {
   const isi = (row.seriesBreakdown.length > 1 ? row.seriesBreakdown : row.sizes).filter((s) => s.label !== "Tanpa ukuran");
@@ -90,14 +75,10 @@ export default function BarangTerjual({ data, nama, periode, nominal, tanpaOrder
           const { judul, ket } = teks(row);
           return (
             <li key={row.key}>
-              <Foto src={fotoDari(row, data.foto)} lebar={160} />
-              <div className="isi">
-                <h3>{judul}</h3>
-                <p className="ket">{ket}</p>
-                <span className="pcs">{bulat(row.units)} <small>pcs</small></span>
-                <span className="rp">{rp(row.revenue)}</span>
-                <Ukuran row={row} />
-              </div>
+              <h3>{judul}</h3>
+              <p className="ket">{ket}</p>
+              <p className="hasil"><b>{bulat(row.units)} <small>pcs</small></b><span>{rp(row.revenue)}</span></p>
+              <Ukuran row={row} />
             </li>
           );
         })}
@@ -108,7 +89,6 @@ export default function BarangTerjual({ data, nama, periode, nominal, tanpaOrder
           const { judul, ket } = teks(row);
           return (
             <li key={row.key}>
-              <Foto src={fotoDari(row, data.foto)} lebar={64} />
               <span className="nama"><b>{judul}</b><small>{ket}</small></span>
               <Ukuran row={row} />
               <span className="pcs">{bulat(row.units)} pcs</span>
@@ -126,7 +106,7 @@ export default function BarangTerjual({ data, nama, periode, nominal, tanpaOrder
       <div className="brg-bawah">
         <dl className="brg-total">
           <div><dt>Barang di daftar ini</dt><dd>{rp(totals.revenue)}</dd></div>
-          {tanpaOrder.closing > 0 ? <div><dt>{tanpaOrder.closing} closing yang belum punya nomor pesanan</dt><dd>{rp(tanpaOrder.nominal)}</dd></div> : null}
+          {tanpaOrder.closing > 0 ? <div><dt>{tanpaOrder.closing} closing yang barangnya belum diketahui, karena lead-nya belum disambungkan ke transaksi</dt><dd>{rp(tanpaOrder.nominal)}</dd></div> : null}
           <div className="jumlah"><dt>Total penjualan</dt><dd>{rp(nominal)}</dd></div>
         </dl>
         <div className="brg-gratis">
