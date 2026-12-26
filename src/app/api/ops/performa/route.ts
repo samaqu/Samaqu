@@ -108,7 +108,8 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
       const dulu = hitungClosing(lalu, milik);
       const ulang = hitungOrderUlang(rows, orders, milik);
       const nominal = kini.nominal + ulang.nominal;
-      const nominalLalu = dulu.nominal + hitungOrderUlang(lalu, ordersLalu, milik).nominal;
+      const ulangLalu = hitungOrderUlang(lalu, ordersLalu, milik);
+      const nominalLalu = dulu.nominal + ulangLalu.nominal;
       const tanpaOrder = hitungClosing(rows.filter((r) => !r.order_number), milik);
       return {
         userId: o.userId,
@@ -118,6 +119,8 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
         nominal,
         ulang: { count: ulang.count, nominal: ulang.nominal },
         tanpaOrder: { closing: tanpaOrder.count, nominal: tanpaOrder.nominal },
+        /** Bulan sebelumnya, untuk tabel perbandingan. */
+        lalu: { leads: lalu.filter((r) => milik(r.pic)).length, closing: dulu.count, nominal: nominalLalu, ulang: { count: ulangLalu.count, nominal: ulangLalu.nominal } },
         growth: { closing: growth(kini.count, dulu.count), nominal: growth(nominal, nominalLalu) },
         nilai: nilai(o.userId),
         followup: followup.get(o.email.toLowerCase())?.size || 0,
@@ -129,7 +132,7 @@ async function penjualanBulan(db: Db, value: string | null, orang: Orang[]) {
       };
     }),
   );
-  return { bulan: month.value, label: month.label, totalLeads: rows.length, admins: admins.sort((a, b) => b.nominal - a.nominal || a.name.localeCompare(b.name)) };
+  return { bulan: month.value, label: month.label, labelLalu: bulanLalu.label, totalLeads: rows.length, admins: admins.sort((a, b) => b.nominal - a.nominal || a.name.localeCompare(b.name)) };
 }
 
 export async function GET(req: NextRequest) {
