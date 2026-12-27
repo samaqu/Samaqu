@@ -4,6 +4,8 @@ import type { CSSProperties, ReactNode } from "react";
 
 /** Dikirim tombol chat HP, diterima `ChatWidget` untuk membuka panel. */
 export const EVENT_BUKA_CHAT = "samaqu:buka-chat";
+/** Membuka panel pilihan Tanya AI / WhatsApp Admin di `MobileBottomNav`. */
+export const EVENT_BUKA_TANYA = "samaqu:buka-tanya";
 
 /**
  * Pembuka chat AI versi HP (< md): di kolom pencarian katalog, di samping "Pilih Ukuran", dan di menu garis tiga.

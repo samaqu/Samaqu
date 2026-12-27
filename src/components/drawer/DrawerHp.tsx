@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { Drawer } from "vaul";
 import type { Locale } from "@/i18n/config";
 import TombolChatHp from "@/components/chat/TombolChatHp";
-import { RobotIcon } from "@/components/chat/shared";
+import RobotHp from "@/components/chat/RobotHp";
 import DrawerMenu from "./DrawerMenu";
 import s from "./drawer-hp.module.css";
 
@@ -55,7 +55,7 @@ export default function DrawerHp({ open, onOpenChange, locale, locales, homeHref
             </Drawer.Close>
           </header>
           <TombolChatHp className={s.ai} onBuka={() => onOpenChange(false)}>
-            <span><RobotIcon size={20} /></span>
+            <span><RobotHp size={22} /></span>
             <b>{t("katalog.askAi")}<small>{t("katalog.askAiHint")}</small></b>
           </TombolChatHp>
           <div className={s.isi}>

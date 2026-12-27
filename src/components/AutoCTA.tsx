@@ -22,6 +22,8 @@ function WhatsAppIcon() {
  * offset itu tombolnya menutupi menu "Akun". Variabelnya 0 px di desktop, jadi posisi lama
  * tidak berubah di sana.
  *
+ * HP (< md): tidak tampil, WhatsApp dibuka lewat tombol "Tanya" di nav bawah.
+ *
  * Catatan: label/tooltip teks sengaja dihapus dari tombol ini; teksnya kini ditampilkan
  * pada tombol chatbot AI (ChatWidget).
  */
@@ -58,7 +60,7 @@ export default function AutoCTA() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.9 }}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed bottom-[calc(var(--mobile-nav-h)_+_1.5rem)] right-4 sm:right-6 z-[90]"
+          className="max-md:hidden fixed bottom-[calc(var(--mobile-nav-h)_+_1.5rem)] right-4 sm:right-6 z-[90]"
         >
           {/* FAB Button (ikon saja, tanpa label/tooltip teks) */}
           <a

@@ -2,7 +2,8 @@
 
 /**
  * Nav bawah ala aplikasi (mobile) untuk halaman toko: Beranda · Katalog · Open Order ·
- * Pesanan · Akun. HP (< md): bar datar selebar layar. Tablet: bar "liquid" Meniscus. Muncul di bawah breakpoint `lg` — sama dengan navbar atas yang beralih ke
+ * Pesanan · Akun. HP (< md): bar datar selebar layar, slot Pesanan diganti tombol "Tanya" di tengah
+ * (Pesanan dibuka lewat Akun). Tablet: bar "liquid" Meniscus. Muncul di bawah breakpoint `lg` — sama dengan navbar atas yang beralih ke
  * drawer di sana — dan hanya dipasang di route group `(customer)`.
  *
  * Bar aksi bawah milik halaman (keranjang, checkout, detail produk) digeser naik setinggi
@@ -10,12 +11,17 @@
  * sebesar variabel yang sama (lihat globals.css).
  */
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import MeniscusTabBar, { type MeniscusItem } from "@/components/ui/meniscus-liquid-tab-bar";
+import RobotHp from "@/components/chat/RobotHp";
+import { EVENT_BUKA_TANYA } from "@/components/chat/TombolChatHp";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { useIsCustomerLoggedIn } from "@/lib/use-customer-login";
+
+const PanelTanya = dynamic(() => import("@/components/chat/PanelTanya"), { ssr: false });
 
 /** Warna manik: hitam, selaras dengan palet toko (ikon aktif putih). */
 const ACCENT = "#111111";
@@ -25,6 +31,8 @@ type NavItem = {
   label: string;
   /** Ikon garis 24×24. */
   icon: ReactNode;
+  /** Ikon khusus HP; kosong = pakai `icon`. */
+  iconHp?: ReactNode;
   match: (path: string) => boolean;
 };
 
@@ -64,6 +72,12 @@ const ITEMS: NavItem[] = [
     label: "Open Order",
     match: (p) => p.startsWith("/open-order"),
     icon: <path d="M8.6 4 4 6.9l1.9 3.5 2.1-1.1V20h8V9.3l2.1 1.1L20 6.9 15.4 4a3.6 3.6 0 0 1-6.8 0Z" />,
+    iconHp: (
+      <>
+        <path d="M9.6 6.3a2.4 2.4 0 1 1 3.5 2.1c-.7.4-1.1.8-1.1 1.5" />
+        <path d="m12 9.9 8.6 6.3c1.4 1 .7 3.1-1 3.1H4.4c-1.7 0-2.4-2.1-1-3.1L12 9.9Z" />
+      </>
+    ),
   },
   {
     href: "/akun/pesanan",
@@ -89,6 +103,9 @@ const ITEMS: NavItem[] = [
   },
 ];
 
+const PESANAN = "/akun/pesanan";
+const ITEMS_HP = ITEMS.filter((item) => item.href !== PESANAN);
+
 const BAR_ITEMS: MeniscusItem[] = ITEMS.map(({ label, icon }) => ({ label, icon, accent: ACCENT }));
 
 export default function MobileBottomNav() {
@@ -104,11 +121,41 @@ export default function MobileBottomNav() {
   if (found >= 0) last.current = found;
   else if (bare.startsWith("/cart")) last.current = 1; // keranjang = konteks belanja → manik di Katalog
   const active = last.current;
+  const aktifHp = ITEMS[active].href === PESANAN ? "/akun" : ITEMS[active].href;
+
+  // Panel dimuat saat pertama dibuka, lalu tetap terpasang supaya animasi menutupnya jalan.
+  const [tanya, setTanya] = useState(false);
+  const [tanyaDimuat, setTanyaDimuat] = useState(false);
+  useEffect(() => {
+    const buka = () => { setTanyaDimuat(true); setTanya(true); };
+    window.addEventListener(EVENT_BUKA_TANYA, buka);
+    return () => window.removeEventListener(EVENT_BUKA_TANYA, buka);
+  }, []);
 
   const tujuan = (href: string) => (href === "/" ? (customerLoggedIn ? `/${locale}/akun` : `/${locale}`) : `/${locale}${href}`);
   function go(index: number) {
     router.push(tujuan(ITEMS[index].href));
   }
+
+  const tautanHp = ITEMS_HP.map((item) => {
+    const on = item.href === aktifHp;
+    return (
+      <li key={item.href}>
+        <Link
+          prefetch={false}
+          href={tujuan(item.href)}
+          aria-current={on ? "page" : undefined}
+          className="flex h-full flex-col items-center justify-center gap-1 font-ui text-[11px] leading-none whitespace-nowrap transition-colors duration-200 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+          style={{ color: on ? "#111" : "#6f6f6f", fontWeight: on ? 600 : 500, WebkitTapHighlightColor: "transparent" }}
+        >
+          <svg viewBox="0 0 24 24" width={23} height={23} fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            {item.iconHp ?? item.icon}
+          </svg>
+          {item.label}
+        </Link>
+      </li>
+    );
+  });
 
   return (
     <>
@@ -119,25 +166,23 @@ export default function MobileBottomNav() {
       style={{ borderTop: "1px solid rgba(0,0,0,.08)", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="grid grid-cols-5 h-[61px] px-1">
-        {ITEMS.map((item, i) => {
-          const on = i === active;
-          return (
-            <li key={item.href}>
-              <Link
-                prefetch={false}
-                href={tujuan(item.href)}
-                aria-current={on ? "page" : undefined}
-                className="flex h-full flex-col items-center justify-center gap-1 font-ui text-[11px] leading-none whitespace-nowrap transition-colors duration-200 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
-                style={{ color: on ? "#111" : "#6f6f6f", fontWeight: on ? 600 : 500, WebkitTapHighlightColor: "transparent" }}
-              >
-                <svg viewBox="0 0 24 24" width={23} height={23} fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  {item.icon}
-                </svg>
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
+        {tautanHp.slice(0, 2)}
+        <li key="tanya">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={tanya}
+            onClick={() => window.dispatchEvent(new Event(EVENT_BUKA_TANYA))}
+            className="relative flex h-full w-full flex-col items-center justify-end pb-[11px] font-ui text-[11px] leading-none font-semibold active:opacity-80 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+            style={{ color: "#111", WebkitTapHighlightColor: "transparent" }}
+          >
+            <span className="absolute -top-[18px] grid h-[54px] w-[54px] place-items-center rounded-full" style={{ background: "#111", color: "#fff", border: "4px solid #fff" }}>
+              <RobotHp size={26} />
+            </span>
+            Tanya
+          </button>
+        </li>
+        {tautanHp.slice(2)}
       </ul>
     </nav>
     <nav
@@ -159,6 +204,7 @@ export default function MobileBottomNav() {
         />
       </div>
     </nav>
+    {tanyaDimuat && <PanelTanya open={tanya} onOpenChange={setTanya} />}
     </>
   );
 }

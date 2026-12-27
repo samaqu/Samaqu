@@ -848,6 +848,9 @@
     "ctaImageAlt": "Ilustrasi pria berpeci dan thobe putih berjalan santai membawa kopi dan tas kanvas"
   },
   "chat": {
+    "tanyaJudul": "Ada yang bisa dibantu?",
+    "waAdmin": "WhatsApp Admin",
+    "waAdminHint": "Ngobrol langsung dengan admin",
     "title": "Samaqu Assistant",
     "greeting": "Halo! 👋 Aku Samaqu Assistant. Ada yang bisa dibantu soal produk, kain, ukuran, atau cara pesan? 😊",
     "placeholder": "Tulis pertanyaanmu…",

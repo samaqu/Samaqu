@@ -4,7 +4,7 @@
 
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import TombolChatHp from "@/components/chat/TombolChatHp";
-import { RobotIcon } from "@/components/chat/shared";
+import RobotHp from "@/components/chat/RobotHp";
 import { useSafeTranslations } from "@/lib/safe-i18n";
 
 export default function CariHp({ value, onChange, jumlahFilter, onFilter }: { value: string; onChange: (v: string) => void; jumlahFilter: number; onFilter: () => void }) {
@@ -30,7 +30,7 @@ export default function CariHp({ value, onChange, jumlahFilter, onFilter }: { va
           </button>
         ) : (
           <TombolChatHp className="shrink-0 h-10 gap-1.5 rounded-xl pl-2.5 pr-3 text-[13px] font-semibold whitespace-nowrap" style={{ background: "#111", color: "#fff" }}>
-            <RobotIcon size={17} />
+            <RobotHp size={18} />
             {t("askAi")}
           </TombolChatHp>
         )}

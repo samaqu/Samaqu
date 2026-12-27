@@ -147,6 +147,36 @@
   }
 }
 
+/* ── HP (< 768px): logo + sosial sebaris, kelompok link jadi baris buka-tutup ── */
+.lipatan { display: none; }
+
+@media (max-width: 767px) {
+  .container { padding: 32px 20px 28px; }
+  .main { gap: 24px; }
+  .brandBlock { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px 16px; }
+  .logo { margin: 0 0 0 -4px; }
+  .tagline { grid-column: 1 / -1; grid-row: 2; max-width: none; line-height: 1.6; }
+  .connect { margin: 0; }
+  .connect .heading { display: none; }
+  .social { background: #1c1c1c; color: #ffffff; }
+
+  .linkColumns { display: none; }
+  .lipatan { display: block; border-top: 1px solid #2b2b2b; }
+  .lipatan details { border-bottom: 1px solid #2b2b2b; }
+  .lipatan summary { display: flex; min-height: 54px; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; list-style: none; cursor: pointer; }
+  .lipatan summary::-webkit-details-marker { display: none; }
+  /* Terjemahan "PROGRAM" berhuruf besar semua; samakan dengan judul lain. */
+  .lipatan summary span { display: inline-block; text-transform: lowercase; }
+  .lipatan summary span::first-letter { text-transform: uppercase; }
+  .lipatan summary svg { color: #8c8c8c; transition: transform 0.2s; }
+  .lipatan details[open] summary svg { transform: rotate(180deg); }
+  .lipatan ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; margin: 0; padding: 0 0 12px; list-style: none; }
+  .lipatan .link { display: flex; min-height: 44px; }
+
+  .bottom { margin-top: 20px; padding-top: 0; border-top: 0; }
+  .copyright { color: #969696; text-align: center; }
+}
+
 @media (min-width: 900px) {
   .container {
     padding: 56px 32px calc(32px + env(safe-area-inset-bottom));
@@ -182,7 +212,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .social,
-  .link {
+  .link,
+  .lipatan summary svg {
     transition: none;
   }
 

@@ -1,0 +1,3 @@
+.mata { transform-origin: 12px 13.2px; animation: kedip 5s infinite; }
+@keyframes kedip { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.12); } }
+@media (prefers-reduced-motion: reduce) { .mata { animation: none; } }

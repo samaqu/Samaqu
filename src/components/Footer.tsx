@@ -75,6 +75,18 @@ export default function Footer() {
   const settings = useStoreSettings();
   const instagramUrl = settings.instagram_url || "";
 
+  const renderLink = (link: FooterLink) => (
+    <li key={link.path}>
+      <a
+        href={link.external ? link.path : localizeHref(locale, link.path)}
+        className={s.link}
+        {...(link.external ? { target: "_blank", rel: "noopener" } : {})}
+      >
+        {t(link.labelKey)}
+      </a>
+    </li>
+  );
+
   return (
     <footer className={s.footer}>
       <div className={s.container}>
@@ -117,22 +129,27 @@ export default function Footer() {
             </div>
           </div>
 
+          {/* HP: tiap kelompok jadi baris buka-tutup. Bantuan terbuka dari awal (cek resi, cara pesan). */}
+          <div className={s.lipatan}>
+            {FOOTER_COLUMNS.map((column) => (
+              <details key={column.headingKey} open={column.headingKey === "footer.help"}>
+                <summary>
+                  <span>{t(column.headingKey)}</span>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </summary>
+                <ul>{column.links.map(renderLink)}</ul>
+              </details>
+            ))}
+          </div>
+
           <div className={s.linkColumns}>
             {FOOTER_COLUMNS.map((column) => (
               <nav key={column.headingKey} aria-label={column.ariaKey} className={s.linkColumn}>
                 <p className={s.heading}>{t(column.headingKey)}</p>
                 <ul className={s.links}>
-                  {column.links.map((link) => (
-                    <li key={link.path}>
-                      <a
-                        href={link.external ? link.path : localizeHref(locale, link.path)}
-                        className={s.link}
-                        {...(link.external ? { target: "_blank", rel: "noopener" } : {})}
-                      >
-                        {t(link.labelKey)}
-                      </a>
-                    </li>
-                  ))}
+                  {column.links.map(renderLink)}
                 </ul>
               </nav>
             ))}

@@ -848,6 +848,9 @@
     "ctaImageAlt": "Illustration of a man in a peci and white thobe walking casually with coffee and a canvas bag"
   },
   "chat": {
+    "tanyaJudul": "How can we help?",
+    "waAdmin": "WhatsApp Admin",
+    "waAdminHint": "Chat directly with the SAMAQU team",
     "title": "Samaqu Assistant",
     "greeting": "Hi! 👋 I'm Samaqu Assistant. Ask me anything about our products, fabric, sizing, or how to order. 😊",
     "placeholder": "Type your question…",
