@@ -159,3 +159,39 @@
   /* Di atas, supaya pesan berhasil tidak menutupi tombol Salin Tautan. */
   .af-root .toasts{top:16px;bottom:auto}
 }
+
+/* ── Detail produk versi HP (< 768px). Tablet dan desktop memakai susunan lama. ── */
+.af-root .pd-hitung,.af-root .pd-komisi{display:none}
+.af-root .pd-bar{display:contents}
+@media(max-width:767px){
+  .af-root .pd{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .af-root .pd .pd-balik{height:44px;margin-bottom:10px!important;padding:0 14px 0 10px;border-radius:14px;font-size:13.5px}
+  .af-root .pd-kartu{padding:0;border:0;background:none;box-shadow:none}
+  .af-root .pd .pd-isi{gap:18px!important}
+  .af-root .pd-foto{position:relative;aspect-ratio:4/5!important;border-radius:22px!important;touch-action:pan-y pinch-zoom}
+  .af-root .pd-hitung{display:block;position:absolute;top:12px;right:12px;padding:5px 11px;border-radius:99px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
+  .af-root .pd-kecil{gap:8px;margin:10px -16px 0;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+  .af-root .pd-kecil::-webkit-scrollbar{display:none}
+  .af-root .pd-kecil button{flex:none;width:60px!important;height:74px!important}
+  .af-root .pd .aff-info{min-height:36px;margin:0;font-size:13px}
+  .af-root .pd .pd-nama{margin-top:2px!important}
+  .af-root .pd .pd-harga{margin-top:4px!important;font-size:22px!important;font-weight:700!important}
+  .af-root .pd .fl{font-size:14.5px}
+
+  .af-root .pd .pd-pilih{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .af-root .pd .pd-ukuran{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+  .af-root .pd .pd-ukuran .chip{order:var(--urut)}
+  .af-root .pd .chip{min-height:46px;padding:0 4px;border-radius:13px;color:#111;font-size:13.5px}
+  .af-root .pd .chip.on{background:#111;border-color:#111;color:#fff}
+  .af-root .pd .box{padding:16px;border-radius:18px;background:#fff}
+  .af-root .pd .kv{font-size:14px}
+  .af-root .pd ul.small{font-size:13px}
+
+  .af-root .pd .pd-aksi>.btn{width:100%;height:50px;border-radius:15px;font-size:14.5px}
+  .af-root .pd-bar{position:fixed;inset:auto 0 0;z-index:29;display:flex;align-items:center;gap:14px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--af-bd);background:#fff}
+  .af-root .pd-komisi{display:block;flex:none;color:#5b5b5b;font-size:11.5px;line-height:1.3}
+  .af-root .pd-komisi b{display:block;color:#0b5a2d;font-size:18px;font-weight:800}
+  .af-root .pd-bar .btn.p{flex:1;min-width:0;height:52px;border-radius:15px;background:#111;font-size:clamp(14px,4vw,16px);font-weight:700;touch-action:manipulation}
+  .af-root .pd-bar .btn.p:active{background:#3a3b3f;transform:scale(.98)}
+  .af-root .pd button:focus-visible,.af-root .pd a:focus-visible{outline:2px solid #111;outline-offset:2px}
+}

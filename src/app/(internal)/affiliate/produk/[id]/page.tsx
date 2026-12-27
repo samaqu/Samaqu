@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/affiliate/icons";
 import { Badge, useModal, useToast } from "@/components/affiliate/ui";
@@ -33,6 +33,13 @@ interface AffiliateProduct {
   minimumPrice: number | null;
 }
 
+/** Urutan ukuran di HP; yang tidak dikenal ditaruh paling belakang. */
+const URUTAN_UKURAN = ["XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "XXXL", "4XL", "5XL"];
+const urutanUkuran = (s: string) => {
+  const i = URUTAN_UKURAN.indexOf(s.toUpperCase());
+  return i < 0 ? 99 : i;
+};
+
 function stockLabel(stock: number) {
   if (stock === 0) return "Habis";
   if (stock < 15) return "Stok Terbatas";
@@ -50,6 +57,7 @@ export default function AffiliateProductDetailPage({
   const [variant, setVariant] = useState("");
   const [zoom, setZoom] = useState(false);
   const [loading, setLoading] = useState(true);
+  const sentuh = useRef<{ x: number; y: number } | null>(null);
   const { open } = useModal();
   const { toast } = useToast();
 
@@ -180,17 +188,36 @@ export default function AffiliateProductDetailPage({
 
   const main = gallery[active];
 
+  // Geser foto ke samping (HP). 64px terbawah video dibiarkan untuk tombol dan garis waktunya.
+  const mulaiGeser = (e: TouchEvent<HTMLDivElement>) => {
+    const t = e.touches[0];
+    const kendaliVideo = main?.type === "video" && t.clientY > e.currentTarget.getBoundingClientRect().bottom - 64;
+    sentuh.current = e.touches.length === 1 && !kendaliVideo ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const selesaiGeser = (e: TouchEvent<HTMLDivElement>) => {
+    const awal = sentuh.current;
+    sentuh.current = null;
+    if (!awal) return;
+    const dx = e.changedTouches[0].clientX - awal.x;
+    const dy = e.changedTouches[0].clientY - awal.y;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    setActive((i) => Math.min(gallery.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1))));
+  };
+
   return (
-    <div>
-      <Link href="/affiliate/produk" className="btn s sm" style={{ marginBottom: 14 }}>
+    <div className="pd">
+      <Link href="/affiliate/produk" className="btn s sm pd-balik" style={{ marginBottom: 14 }}>
         <Icon name="back" className="sm" />
         Kembali ke Katalog
       </Link>
 
-      <div className="card cp">
-        <div className="grid g2" style={{ gap: 40, alignItems: "start" }}>
+      <div className="card cp pd-kartu">
+        <div className="grid g2 pd-isi" style={{ gap: 40, alignItems: "start" }}>
           <div className="prod-media">
             <div
+              className="pd-foto"
+              onTouchStart={mulaiGeser}
+              onTouchEnd={selesaiGeser}
               style={{
                 aspectRatio: "3 / 4",
                 borderRadius: 24,
@@ -221,9 +248,10 @@ export default function AffiliateProductDetailPage({
                   />
                 )
               ) : null}
+              {gallery.length > 1 ? <span className="pd-hitung">{active + 1} / {gallery.length}</span> : null}
             </div>
             {gallery.length > 1 && (
-              <div className="row mt">
+              <div className="row mt pd-kecil">
                 {gallery.map((g, i) => (
                   <button
                     key={g.src + i}
@@ -282,6 +310,7 @@ export default function AffiliateProductDetailPage({
             ) : null}
 
             <h2
+              className="pd-nama"
               style={{
                 fontFamily: "var(--font-cormorant), Georgia, serif",
                 fontSize: 30,
@@ -293,7 +322,7 @@ export default function AffiliateProductDetailPage({
             >
               {product.name}
             </h2>
-            <div style={{ fontSize: 20, fontWeight: 600, color: "#000", marginTop: 8 }}>
+            <div className="pd-harga" style={{ fontSize: 20, fontWeight: 600, color: "#000", marginTop: 8 }}>
               {money(product.price)}
             </div>
 
@@ -313,7 +342,7 @@ export default function AffiliateProductDetailPage({
                     Info series
                   </button>
                 </div>
-                <div className="row wrap">
+                <div className="row wrap pd-pilih">
                   {seriesOptions.map(([series, memberId]) => (
                     <button
                       key={series}
@@ -336,11 +365,12 @@ export default function AffiliateProductDetailPage({
             {product.sizes.length > 0 && (
               <div className="mt">
                 <div className="fl">Pilihan Variasi</div>
-                <div className="row wrap">
+                <div className="row wrap pd-pilih pd-ukuran">
                   {product.sizes.map((s) => (
                     <button
                       key={s}
                       className={`chip ${variant === s ? "on" : ""}`}
+                      style={{ "--urut": urutanUkuran(s) } as CSSProperties}
                       onClick={() => setVariant(s)}
                       type="button"
                     >
@@ -378,7 +408,13 @@ export default function AffiliateProductDetailPage({
               </ul>
             </div>
 
-            <div className="row wrap mt2">
+            <div className="row wrap mt2 pd-aksi">
+              {/* HP: bar tetap di dasar layar. Selain itu pembungkus ini tidak ikut mengatur susunan (lihat .pd-bar). */}
+              <div className="pd-bar">
+              <div className="pd-komisi">
+                Komisi per terjual
+                <b>{money(product.estimatedCommission)}</b>
+              </div>
               <button
                 className="btn p"
                 type="button"
@@ -401,8 +437,10 @@ export default function AffiliateProductDetailPage({
                 }
               >
                 <Icon name="link" className="sm" />
-                Buat Tautan Affiliate
+                <span className="kt-desk">Buat Tautan Affiliate</span>
+                <span className="kt-hp">Promosikan</span>
               </button>
+              </div>
               <button
                 className="btn s"
                 type="button"
@@ -412,6 +450,7 @@ export default function AffiliateProductDetailPage({
                       method: "POST",
                       body: JSON.stringify({ productId: product.id, promoted: !product.promoted }),
                     });
+                    setProducts((rows) => rows.map((p) => (p.id === product.id ? { ...p, promoted: !product.promoted } : p)));
                     toast(
                       product.promoted
                         ? "Produk ditandai tidak dipromosikan"
