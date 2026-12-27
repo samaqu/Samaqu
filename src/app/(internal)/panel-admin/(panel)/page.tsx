@@ -6,6 +6,7 @@
  *   - kartu statistik & "Pesanan terbaru" ← GET /api/ops/transaksi
  *   - "Stok menipis"                      ← GET /api/ops/product-variants
  *   - "Lead hari ini"                     ← GET /api/ops/leads (hanya jumlahnya)
+ *   - "Minta dikabari Open Order"         ← GET /api/admin/open-order-reminders (jumlah per status)
  * Omset mengikuti aturan bersama `SALE_STATUSES` (diproses/dikirim/selesai) seperti dashboard lain.
  */
 import { useEffect, useState } from "react";
@@ -133,7 +134,7 @@ function Hand() {
   );
 }
 
-type StatIconName = "bag" | "basket" | "truck" | "box" | "lead";
+type StatIconName = "bag" | "basket" | "truck" | "box" | "lead" | "bell";
 
 function StatIcon({ name }: { name: StatIconName }) {
   switch (name) {
@@ -162,6 +163,12 @@ function StatIcon({ name }: { name: StatIconName }) {
         <svg viewBox="0 0 24 24">
           <circle cx="10" cy="8" r="4" />
           <path d="M3 20a7 7 0 0114 0M19 8v6M16 11h6" />
+        </svg>
+      );
+    case "bell":
+      return (
+        <svg viewBox="0 0 24 24">
+          <path d="M6 9a6 6 0 0112 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 004 0" />
         </svg>
       );
     case "box":
@@ -201,6 +208,9 @@ function EmptyStockArt() {
   );
 }
 
+/** Pendaftar "Kabari Saya" di halaman Open Order website, per status. */
+type Pendaftar = { menunggu: number; dikabari: number; gagal: number };
+
 type LeadCounts = { today: number; yesterday: number; month: number };
 
 /** Jumlah lead (bot + admin) pada rentang tanggal; `limit=1` karena yang dipakai hanya `count`. */
@@ -224,6 +234,11 @@ export default function PanelAdminHome() {
   const [orders, setOrders] = useState<TxRow[]>(panelCache?.orders ?? []);
   const [variants, setVariants] = useState<VariantRow[]>(panelCache?.variants ?? []);
   const [leads, setLeads] = useState<LeadCounts | null>(panelCache?.leads ?? null);
+  // Gagal dibaca = baris ini tidak ditampilkan; kartu lain tidak terpengaruh.
+  const [pendaftar, setPendaftar] = useState<Pendaftar | null>(null);
+  useEffect(() => {
+    opsGet<Pendaftar>("/api/admin/open-order-reminders").then(setPendaftar).catch(() => {});
+  }, []);
   // Kunci tanggal WIB hari ini — ikut berubah otomatis saat lewat tengah malam WIB.
   const today = useWibToday();
   const greeting = useWibGreeting();
@@ -412,6 +427,34 @@ export default function PanelAdminHome() {
           </div>
         ))}
       </section>
+
+      {pendaftar ? (
+        <section className={styles.grid2} style={{ gridTemplateColumns: "1fr" }}>
+          <div className={styles.card} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className={styles.ph} style={{ minWidth: 0 }}>
+              <div
+                className={styles.ic}
+                style={{ background: "var(--panel-soon-bg, #fde4ec)", color: "var(--panel-soon-fg, #d6336c)" }}
+              >
+                <StatIcon name="bell" />
+              </div>
+              <div>
+                <b>Minta dikabari Open Order</b>
+                <small>
+                  Customer yang daftar lewat &quot;Kabari Saya&quot; di website. WhatsApp terkirim otomatis saat Open Order dibuka.
+                </small>
+              </div>
+            </div>
+            <div className={styles.listVal} style={{ flexShrink: 0 }}>
+              {pendaftar.menunggu.toLocaleString("id-ID")} menunggu
+              {pendaftar.dikabari > 0 ? <small>{pendaftar.dikabari.toLocaleString("id-ID")} sudah dikabari</small> : null}
+              {pendaftar.gagal > 0 ? (
+                <small style={{ color: "var(--panel-danger, #e8365d)" }}>{pendaftar.gagal.toLocaleString("id-ID")} gagal terkirim</small>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className={styles.grid2}>
         <div className={styles.card}>
