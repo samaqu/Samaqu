@@ -37,11 +37,11 @@ const LANGKAH: [string, string][] = [
 
 const KALIMAT: [string, string][] = [
   ["Ngecas HP atau ke bawah sebentar", "Lagi ngecas HP di bawah Ka, 5 menit lagi naik, chat tolong dipegang dulu."],
-  ["Mulai packing", "Ka, saya packing dulu ya, sekitar 30 menit, chat tolong dipegang."],
-  ["Packing selesai", "Ka, packing udah, chat saya pegang lagi."],
-  ["Diminta bantu orang lain", "Ka, saya diminta bantu Dimas siapin photoshoot sekitar 45 menit. Chat tolong dipegang dulu ya."],
+  ["Mulai packing", "Ka, Lea packing dulu ya, sekitar 30 menit, chat tolong dipegang."],
+  ["Packing selesai", "Ka, packing udah, chat Lea pegang lagi."],
+  ["Diminta bantu orang lain", "Ka, Lea diminta bantu Dimas siapin photoshoot sekitar 45 menit. Chat tolong dipegang dulu ya."],
   ["Ternyata lebih lama", "Ka, packing masih sekitar 15 menit lagi, chat tolong dipegang dulu ya."],
-  ["Ditanya lagi ngapain", "Lagi input pesanan Ka, 10 menit lagi selesai. Chat aman, saya yang pegang."],
+  ["Ditanya lagi ngapain", "Lagi input pesanan Ka, 10 menit lagi selesai. Chat aman, Lea yang pegang."],
 ];
 
 const rp = (v: number) => `Rp${Math.round(v).toLocaleString("id-ID")}`;
