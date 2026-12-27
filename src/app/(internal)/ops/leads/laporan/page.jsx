@@ -34,6 +34,7 @@ import {
   Sparkles,
   Star,
   TrendingUp,
+  Trophy,
   AlertTriangle,
   Bot,
   Users,
@@ -877,6 +878,9 @@ function DailyTable({ days = [], totals, todayKey = null }) {
     [days, todayKey],
   );
   const visible = expanded ? newestFirst : newestFirst.slice(0, 7);
+  // Hari dengan closing terbanyak bulan ini; seri = semuanya ditandai.
+  const puncak = Math.max(0, ...newestFirst.map((d) => Number(d.closing) || 0));
+  const hariPuncak = puncak > 0 ? newestFirst.filter((d) => Number(d.closing) === puncak).map((d) => d.tanggal) : [];
   const th = { fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: COLORS.muted, padding: "10px 12px", whiteSpace: "nowrap" };
   const td = { fontSize: 14, padding: "10px 12px", borderTop: `1px solid ${COLORS.rowLine}`, whiteSpace: "nowrap" };
 
@@ -909,7 +913,7 @@ function DailyTable({ days = [], totals, todayKey = null }) {
               </tr>
             ) : null}
             {visible.map((d) => (
-              <tr key={d.tanggal} className="lt-row" style={d.tanggal === todayKey ? { background: "#FFF7ED" } : undefined}>
+              <tr key={d.tanggal} className="lt-row" style={hariPuncak.includes(d.tanggal) ? { background: "#ECFDF3" } : d.tanggal === todayKey ? { background: "#FFF7ED" } : undefined}>
                 <td style={{ ...td, fontWeight: 700, color: COLORS.ink }}>
                   {formatTanggalPendek(d.tanggal)}
                   {d.tanggal === todayKey ? (
@@ -917,12 +921,25 @@ function DailyTable({ days = [], totals, todayKey = null }) {
                       Hari ini
                     </span>
                   ) : null}
+                  {hariPuncak.includes(d.tanggal) ? (
+                    <span style={{ marginLeft: 8, display: "inline-flex", alignItems: "center", gap: 4, verticalAlign: "middle", fontSize: 11, fontWeight: 700, color: "#166534", background: "#D1FADF", borderRadius: 999, padding: "2px 9px" }}>
+                      <Trophy size={12} aria-hidden="true" />
+                      Closing terbanyak
+                    </span>
+                  ) : null}
                 </td>
                 {SOURCES.map((s) => (
                   <td key={s} style={{ ...td, textAlign: "right", color: d.bySource?.[s] ? "#374151" : COLORS.faint }}>{nfmt(d.bySource?.[s])}</td>
                 ))}
                 <td style={{ ...td, textAlign: "right", fontWeight: 800, color: COLORS.ink }}>{nfmt(d.total)}</td>
-                <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{nfmt(d.closing)}</td>
+                <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>
+                  {hariPuncak.includes(d.tanggal) ? (
+                    // Margin negatif supaya angkanya tetap sejajar dengan baris lain.
+                    <span style={{ display: "inline-block", margin: "-4px -10px", padding: "4px 10px", borderRadius: 999, background: "#15803D", color: "#FFFFFF", fontWeight: 800 }}>{nfmt(d.closing)}</span>
+                  ) : (
+                    nfmt(d.closing)
+                  )}
+                </td>
                 <td style={{ ...td, textAlign: "right" }}>{rp(d.nominal)}</td>
               </tr>
             ))}
@@ -940,6 +957,11 @@ function DailyTable({ days = [], totals, todayKey = null }) {
           </tbody>
         </table>
       </div>
+      {hariPuncak.length ? (
+        <p style={{ margin: "12px 0 0", fontSize: 13, color: COLORS.muted }}>
+          Closing terbanyak <b style={{ color: "#15803D" }}>{nfmt(puncak)}</b> di tanggal {[...hariPuncak].reverse().map(formatTanggalPendek).join(", ")}
+        </p>
+      ) : null}
       {newestFirst.length > 7 ? (
         <button
           type="button"
