@@ -109,7 +109,7 @@ export default function AffiliateLinksPage() {
   const openForm = () => {
     open({
       title: "Buat Tautan Affiliate",
-      body: <LinkFormModal products={products} />,
+      body: <LinkFormModal products={products} onCreated={load} />,
     });
   };
 
@@ -130,7 +130,8 @@ export default function AffiliateLinksPage() {
 
   return (
     <div className="split" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,2fr)" }}>
-      <div className="card">
+      {/* HP: formulir ini dibuka lewat tombol "Buat Tautan" di atas daftar. */}
+      <div className="card kt-desk">
         <div className="ch">
           <div>
             <h3>Buat Tautan Baru</h3>
@@ -142,7 +143,7 @@ export default function AffiliateLinksPage() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card ps taut">
         <div className="ch">
           <div>
             <h3>Daftar Tautan</h3>
@@ -194,7 +195,9 @@ export default function AffiliateLinksPage() {
           />
         </div>
 
-        {pg.total === 0 ? (
+        {loading ? (
+          <div className="cp muted small">Memuat tautan…</div>
+        ) : pg.total === 0 ? (
           <Empty icon="link" title="Tautan tidak ditemukan" text="Belum ada tautan untuk filter ini." />
         ) : (
           <>
@@ -218,6 +221,7 @@ export default function AffiliateLinksPage() {
                 },
                 {
                   label: "Tautan Affiliate",
+                  className: "tl-url",
                   render: (l) => (
                     <div className="row" style={{ gap: 6 }}>
                       <code className="small" style={{ color: "var(--af-pri)" }}>
@@ -229,13 +233,15 @@ export default function AffiliateLinksPage() {
                 },
                 {
                   label: "Sumber",
+                  className: "tl-sumber",
                   render: (l) => <span className="badge b-gray">{l.source || "-"}</span>,
                 },
-                { label: "Dibuat", render: (l) => tgl(l.created_at) },
-                { label: "Klik", num: true, render: (l) => num(l.click_count) },
-                { label: "Pesanan", num: true, render: (l) => num(l.orders) },
+                { label: "Dibuat", labelHp: "Dibuat", render: (l) => tgl(l.created_at) },
+                { label: "Klik", labelHp: "Klik", num: true, render: (l) => num(l.click_count) },
+                { label: "Pesanan", labelHp: "Pesanan", num: true, render: (l) => num(l.orders) },
                 {
                   label: "Aksi",
+                  className: "tl-aksi",
                   render: (l) => (
                     <div className="row" style={{ gap: 4 }}>
                       <button
@@ -246,6 +252,7 @@ export default function AffiliateLinksPage() {
                         type="button"
                       >
                         <Icon name="trash" className="sm" />
+                        <span className="kt-hp">Hapus</span>
                       </button>
                     </div>
                   ),

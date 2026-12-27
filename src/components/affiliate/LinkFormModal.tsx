@@ -22,9 +22,11 @@ interface AffiliateProduct {
 
 const SOURCES = ["TikTok", "Instagram", "WhatsApp", "Facebook", "YouTube", "Lainnya"];
 
-export default function LinkFormModal({ products, initialProductId }: {
+export default function LinkFormModal({ products, initialProductId, onCreated }: {
   products: AffiliateProduct[];
   initialProductId?: string;
+  /** Dipanggil setelah tautan tersimpan, mis. untuk memuat ulang daftar. */
+  onCreated?: () => void;
 }) {
   const { open, close } = useModal();
   const { toast } = useToast();
@@ -64,6 +66,7 @@ export default function LinkFormModal({ products, initialProductId }: {
       });
       setCreated({ code: res.link.code, url: referralUrl(res.link.code) });
       toast("Tautan affiliate berhasil dibuat");
+      onCreated?.();
     } catch (e) {
       toast(e instanceof Error ? e.message : "Gagal membuat tautan", "err");
     } finally {

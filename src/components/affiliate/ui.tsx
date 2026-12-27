@@ -255,6 +255,8 @@ export interface Column<T> {
   render: (row: T) => ReactNode;
   num?: boolean;
   className?: string;
+  /** Keterangan di samping nilai saat baris tabel disusun jadi kartu di HP. */
+  labelHp?: string;
 }
 
 export function Table<T>({
@@ -283,7 +285,7 @@ export function Table<T>({
           {rows.map((row, ri) => (
             <tr key={ri}>
               {columns.map((c, i) => (
-                <td key={i} className={c.num ? "num" : ""}>
+                <td key={i} className={`${c.num ? "num" : ""} ${c.className || ""}`.trim()} data-label={c.labelHp}>
                   {c.render(row)}
                 </td>
               ))}
@@ -530,7 +532,7 @@ export function CopyButton({ value, label = "Salin" }: { value: string; label?: 
   };
 
   return (
-    <button className="btn s sm" onClick={copy} type="button">
+    <button className="btn s sm" onClick={copy} type="button" aria-label={label || "Salin tautan"}>
       <Icon name="copy" className="sm" />
       {label}
     </button>
