@@ -27,7 +27,7 @@ import styles from "../../panel.module.css";
  * Beda dengan widget live chat di website:
  *  - memanggil `/api/panel-ai/chat` yang WAJIB sesi admin (server yang memverifikasi);
  *  - sesi & riwayat disimpan dengan kunci localStorage TERPISAH dari chat customer;
- *  - aksi (kirim balasan WA, catat closing + draft) hanya dari kartu usulan, setelah admin menyetujui.
+ *  - aksi (kirim balasan WA, catat closing + draft, input Pre-Order) hanya dari kartu usulan, setelah admin menyetujui.
  *
  * Pembatalan (R8): tombol Stop meng-abort request; jawaban yang terpotong ditandai
  * "belum lengkap" dan TIDAK ikut disimpan sebagai jawaban penuh.
@@ -37,7 +37,11 @@ import styles from "../../panel.module.css";
 type Msg = HistoryMsg;
 
 /** Kartu aksi dari server; dijalankan hanya setelah admin menyetujui. */
-type Usulan = { jenis: "balasan" | "closing"; sender: string; nama: string; pesan: string; args?: Record<string, unknown>; bukti?: string };
+type Usulan = { jenis: "balasan" | "closing" | "preorder"; sender: string; nama: string; pesan: string; args?: Record<string, unknown>; bukti?: string };
+
+const JUDUL = { balasan: "Balasan WhatsApp", closing: "Catat closing + draft", preorder: "Input Pre-Order" };
+const BELUM = { balasan: "Belum terkirim", closing: "Belum dicatat", preorder: "Belum disimpan" };
+const rp = (n: unknown) => `Rp${(Number(n) || 0).toLocaleString("id-ID")}`;
 
 const SUGGESTIONS = [
   "Bagaimana kondisi operasional hari ini?",
@@ -226,7 +230,7 @@ export default function AssistantPage() {
     inputRef.current?.focus();
   }
 
-  /** Kirim kartu usulan lewat jalur balas panel yang sudah ada (gembok PIC, catatan admin, kasus terjawab). */
+  /** Jalankan kartu lewat jalur yang sudah ada: wa-panel untuk balasan/closing, ops/transaksi (sama dengan form) untuk Pre-Order. */
   async function jalankan(ketikan?: string) {
     if (!usulan || sendingRef.current) return;
     sendingRef.current = true;
@@ -234,18 +238,28 @@ export default function AssistantPage() {
     setError(null);
     try {
       const token = await authToken();
-      const res = await fetch("/api/ops/wa-panel", {
+      const po = usulan.jenis === "preorder";
+      const res = await fetch(po ? "/api/ops/transaksi" : "/api/ops/wa-panel", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(
-          usulan.jenis === "closing"
+          po
+            ? usulan.args
+            : usulan.jenis === "closing"
             ? { action: "closing", args: usulan.args }
             : { action: "reply", sender: usulan.sender, message: usulan.pesan },
         ),
       });
-      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; text?: string } | null;
-      if (!res.ok || !body?.ok) {
-        setError(`Belum ${usulan.jenis === "closing" ? "tercatat" : "terkirim"}: ${body?.error || res.status}`);
+      const body = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; text?: string; code?: string; order_number?: string; total?: number; preorder_dp_amount?: number; balance_due?: number }
+        | null;
+      if (po && res.status === 409 && body?.code === "possible_duplicate") {
+        // Sama dengan form: pesanan mirip hanya peringatan, disimpan kalau admin menjalankan sekali lagi.
+        setUsulan({ ...usulan, args: { ...usulan.args, confirm_duplicate: true }, pesan: `${usulan.pesan}\n**Mungkin dobel:** ${body.error} Jalankan sekali lagi kalau memang pesanan baru.` });
+        return;
+      }
+      if (!res.ok || !(po ? body?.order_number : body?.ok)) {
+        setError(`${BELUM[usulan.jenis]}: ${body?.error || res.status}`);
         return;
       }
       setMessages((prev) => [
@@ -254,15 +268,17 @@ export default function AssistantPage() {
         {
           role: "assistant" as const,
           content:
-            usulan.jenis === "closing"
-              ? `Hasil untuk ${usulan.nama}: ${body.text}`
+            po
+              ? `Pre-Order ${body?.order_number} untuk ${usulan.nama} tersimpan, total ${rp(body?.total)}. ${body?.preorder_dp_amount ? `DP ${rp(body.preorder_dp_amount)}, sisa ${rp(body.balance_due)}.` : "Sudah lunas."} Cek di menu Pre-Order.`
+              : usulan.jenis === "closing"
+              ? `Hasil untuk ${usulan.nama}: ${body?.text}`
               : `Terkirim ke ${usulan.nama}:\n${usulan.pesan}\nBot sekarang diam untuk chat ini sampai dikembalikan dari menu chat.`,
         },
       ]);
       setUsulan(null);
       setInput("");
     } catch {
-      setError("Koneksi terputus. Cek menu chat dulu sebelum mengirim ulang.");
+      setError(`Koneksi terputus. Cek menu ${usulan.jenis === "preorder" ? "Pre-Order" : "chat"} dulu sebelum menjalankan ulang.`);
     } finally {
       sendingRef.current = false;
       setBusy(false);
@@ -388,7 +404,7 @@ export default function AssistantPage() {
         <div className={styles.aiHeadText}>
           <h1 className={styles.aiTitle}>Asisten Operasional</h1>
           <p className={styles.aiSub}>
-            Tanya kondisi toko dengan bahasa biasa. Asisten membaca data langsung dari database. Balasan dan closing baru dijalankan setelah Anda setujui.
+            Tanya kondisi toko dengan bahasa biasa. Asisten membaca data langsung dari database. Balasan, closing, dan Pre-Order baru dijalankan setelah Anda setujui.
           </p>
         </div>
         <button
@@ -433,8 +449,8 @@ export default function AssistantPage() {
                 "--ac-muted-fg": "var(--mut, #6b6b6b)",
                 "--ac-title": "var(--plum, #111)",
               } as CSSProperties}
-              title={`${usulan.jenis === "closing" ? "Catat closing + draft" : "Balasan WhatsApp"}: ${usulan.nama}`}
-              description={`${usulan.jenis === "closing" ? "Belum dicatat" : "Belum terkirim"} · ketik gas atau tekan Jalankan`}
+              title={`${JUDUL[usulan.jenis]}: ${usulan.nama}`}
+              description={`${BELUM[usulan.jenis]} · ketik gas atau tekan Jalankan`}
               options={[
                 { label: "Jalankan", value: "jalankan" },
                 { label: "Batal", value: "batal" },
