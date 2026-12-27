@@ -25,7 +25,7 @@ import { applyFilters, urutkanUkuran, warnaProduk, type FilterState } from "@/li
 import { getKainGradient, getKainSwatchColor } from "@/lib/kain-series-color";
 import { SITE_URL } from "@/lib/site-config";
 import { useWishlist } from "@/lib/use-wishlist";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import { trackSearch } from "@/lib/meta-pixel";
 import CariHp from "@/components/katalog/CariHp";
 
@@ -207,6 +207,7 @@ const BADGE_STYLES: Record<string, { label: string; bg: string; color: string; b
 /* ── Product Card ── */
 function ProductCard({ product, index, wishlist, colorHex, totalStock }: { product: CatalogProduct; index: number; wishlist: { isWishlisted: (id: string) => boolean; toggle: (id: string) => Promise<boolean | null>; isLoggedIn: boolean }; colorHex: Record<string, string>; totalStock: number | null }) {
   const t = useSafeTranslations("katalog");
+  const locale = useSafeLocale();
   const toast = useToast();
   const kainName = product.jenis_kain?.name || product.kain;
   const c0 = colorHex[`${product.id}::${product.colors[0]}`] || colorMap[product.colors[0]];
@@ -227,7 +228,7 @@ function ProductCard({ product, index, wishlist, colorHex, totalStock }: { produ
       custom={index}
     >
       <Link
-        href={`/katalog/${product.id}`}
+        href={`/${locale}/katalog/${product.id}`}
         prefetch={false}
         className="group relative flex flex-col h-full rounded-2xl overflow-hidden cursor-pointer"
         style={{

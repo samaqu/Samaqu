@@ -247,6 +247,7 @@ export default function Navbar() {
                     const isActive = pathname === href || pathname === `${href}/`;
                     return (
                       <Link
+                        prefetch={false}
                         key={item.label}
                         href={href}
                         className={`rounded-full px-4 py-2 text-[13px] tracking-[0.14em] uppercase font-ui font-medium transition-colors ${
@@ -294,6 +295,7 @@ export default function Navbar() {
                           >
                             {bantuanLinks.map((link) => (
                               <Link
+                                prefetch={false}
                                 key={link.label}
                                 href={`/${locale}${resolveHref(link.href, isHome)}`}
                                 onClick={() => setOpenDropdown(false)}

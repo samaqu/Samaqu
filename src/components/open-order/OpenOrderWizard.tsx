@@ -837,7 +837,7 @@ export default function OpenOrderWizard({
             </button>
           ) : (
             <Link
-              href="/"
+              href={`/${locale}`}
               aria-label="Tutup"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/15 transition hover:bg-white"
             >

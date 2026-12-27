@@ -110,7 +110,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                   <p className="text-[12px] font-ui mb-5" style={{ color: "var(--stone)" }}>
                     Tambahkan produk untuk mulai belanja.
                   </p>
-                  <button onClick={() => { onClose(); router.push("/katalog"); }}
+                  <button onClick={() => { onClose(); router.push(`/${locale}/katalog`); }}
                     className="px-6 py-2.5 rounded-xl text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200 hover:scale-105"
                     style={{ background: "#000000", color: "white" }}>
                     Lihat Katalog

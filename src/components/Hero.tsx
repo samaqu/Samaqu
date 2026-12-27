@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import { getWhatsAppLink } from "@/lib/store-settings";
 import { trackWhatsAppClick } from "@/lib/meta-pixel";
 import { supabase } from "@/lib/supabase";
@@ -18,6 +18,7 @@ const HERO_TEXT = "#000000";
 
 export default function Hero() {
   const t = useSafeTranslations("hero");
+  const locale = useSafeLocale();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
   const [showUnmuteHint, setShowUnmuteHint] = useState(true);
@@ -261,7 +262,7 @@ export default function Hero() {
             <div data-hero-stagger className="hero-enter mt-7 flex flex-col sm:flex-row gap-3 sm:gap-4">
               {/* Primary — light filled */}
               <a
-                href="/katalog"
+                href={`/${locale}/katalog`}
                 className="group relative inline-flex items-center justify-center gap-3 overflow-hidden rounded-full px-8 py-3.5 text-[13px] font-bold tracking-wide font-ui w-full sm:w-auto transition active:scale-[0.97]"
                 style={{ background: "#000000", color: "#ffffff", boxShadow: "0 18px 44px -16px rgba(0,0,0,.5)" }}
               >

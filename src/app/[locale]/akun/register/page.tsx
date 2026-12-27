@@ -159,7 +159,7 @@ export default function RegisterPage() {
 
           <p className="mt-8 text-center text-xs" style={{ color: "var(--text-muted)" }}>
             Sudah punya akun?{" "}
-            <Link href={`/akun/login${query}`} className="font-semibold" style={{ color: "var(--gold)" }}>Masuk</Link>
+            <Link href={`/${locale}/akun/login${query}`} className="font-semibold" style={{ color: "var(--gold)" }}>Masuk</Link>
           </p>
         </div>
       </div>

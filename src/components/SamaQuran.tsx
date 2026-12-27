@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
 import { cloudinaryUrl } from "@/lib/cloudinary";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import s from "./SamaQuran.module.css";
 
 const READING_IMAGE_SRC = cloudinaryUrl(
@@ -129,6 +129,7 @@ function QuranIllustration({ alt }: { alt: string }) {
 
 export default function SamaQuran() {
   const t = useSafeTranslations("samaQuran");
+  const locale = useSafeLocale();
   const maknaLabels = MAKNA_ITEMS.map((item) => t(`makna.${item.idKey}`));
   const heroHeadingLabel = `${t("heroTitle")} ${t("heroTitleLead")} ${maknaLabels.join(", ")}.`;
 
@@ -137,7 +138,7 @@ export default function SamaQuran() {
       <section className={`${s.topsec} ${s.onDark}`}>
         <div className={s.wrap}>
           <nav aria-label={t("breadcrumbLabel")} className={s.crumbs}>
-            <Link href="/">{t("breadcrumbHome")}</Link>
+            <Link href={`/${locale}`}>{t("breadcrumbHome")}</Link>
             <span aria-hidden="true">/</span>
             <span aria-current="page">{t("breadcrumbCurrent")}</span>
           </nav>

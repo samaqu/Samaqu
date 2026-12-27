@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 
 const LINK_KEYS = [
   { titleKey: "item1Title", subKey: "item1Sub", href: "/testimoni", shot: "/images/a200b6ee-90f6-46cb-a882-c85bc6cdb479.webp",
@@ -15,6 +15,7 @@ const LINK_KEYS = [
 
 export default function AboutSamaquLinks() {
   const t = useSafeTranslations("aboutLinks");
+  const locale = useSafeLocale();
 
   return (
     <section className="relative overflow-hidden" style={{ background: "#F3F3F3" }}>
@@ -77,7 +78,8 @@ export default function AboutSamaquLinks() {
           {LINK_KEYS.map((link) => (
             <Link
               key={link.href}
-              href={link.href}
+              prefetch={false}
+              href={`/${locale}${link.href}`}
               className="about-card group flex items-center gap-4 sm:gap-5 p-4 sm:p-5"
             >
               {/* Background photo */}

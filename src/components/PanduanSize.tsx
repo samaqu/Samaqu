@@ -1,6 +1,6 @@
 "use client";
 
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 
 const sizes = [
   { size: "S", tinggi: "160–165", dada: "52", panjang: "140" },
@@ -12,6 +12,7 @@ const sizes = [
 
 export default function PanduanSize() {
   const t = useSafeTranslations("sizeGuide");
+  const locale = useSafeLocale();
   return (
     <section id="size" className="py-14 sm:py-24 lg:py-32" style={{ background: "var(--cream)" }}>
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
@@ -30,7 +31,7 @@ export default function PanduanSize() {
               {t("desc")}
             </p>
             <a
-              href="/panduan-ukuran"
+              href={`/${locale}/panduan-ukuran`}
               className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-[12px] tracking-[0.18em] uppercase text-white transition hover:opacity-90"
               style={{ background: "var(--espresso)" }}
             >

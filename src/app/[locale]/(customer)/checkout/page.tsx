@@ -3,6 +3,7 @@
 import { realEmail } from "@/lib/customer-id";
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useSafeLocale } from "@/lib/safe-i18n";
 import { Lock, Truck, Loader2, RefreshCw, Check, ChevronDown, Tag } from "lucide-react";
 import { getProductById as getStaticProductById, type Product } from "@/lib/katalog-data";
 import { getProductById as getDbProductById } from "@/lib/db";
@@ -165,6 +166,7 @@ async function fetchShippingCost(originId: number, destinationId: number, weight
 }
 
 function CheckoutContent() {
+  const locale = useSafeLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const productId = searchParams.get("id") || "";
@@ -901,7 +903,7 @@ function CheckoutContent() {
       // customer belum login (lihat src/lib/order-token.ts).
       const lookupQuery = data.orderToken ? `&t=${encodeURIComponent(data.orderToken)}` : "";
       console.log("[CHECKOUT] ✅ Redirecting to:", `/checkout/success?order=${orderNum}${lookupQuery}`);
-      router.push(`/checkout/success?order=${orderNum}${lookupQuery}`);
+      router.push(`/${locale}/checkout/success?order=${orderNum}${lookupQuery}`);
     } catch (err) {
       console.error("[CHECKOUT] ❌ Order submit error:", err);
       trackCheckout("gagal_buat_pesanan", { alasan: "server", pesan: err instanceof Error ? err.message.slice(0, 50) : "tidak diketahui" });
@@ -951,7 +953,7 @@ function CheckoutContent() {
       {/* Header */}
       <header style={{ borderBottom: "1px solid rgba(0,0,0,.08)" }}>
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-3">
+          <a href={`/${locale}`} className="flex items-center gap-3">
             <span className="text-2xl sm:text-3xl tracking-[0.2em] font-medium" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "var(--espresso)" }}>SAMAQU</span>
           </a>
           <div className="flex items-center gap-2 text-[13px] sm:text-sm font-ui" style={{ color: "var(--text-secondary)" }}>

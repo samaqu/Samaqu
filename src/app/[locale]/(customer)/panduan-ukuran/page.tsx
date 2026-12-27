@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { Ruler, Loader2, ArrowLeft, MessageCircle, Eye, X, ChevronLeft, ChevronRight } from "lucide-react";
 import Breadcrumb from "@/components/Breadcrumb";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import { supabase } from "@/lib/supabase";
 import { getWhatsAppLink } from "@/lib/store-settings";
 
@@ -49,6 +49,7 @@ const containerVariants = {
 
 export default function PanduanUkuranPage() {
   const t = useSafeTranslations("sizeGuide");
+  const locale = useSafeLocale();
   const [sizeGuides, setSizeGuides] = useState<SizeGuideImage[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("Semua");
@@ -132,7 +133,7 @@ export default function PanduanUkuranPage() {
               <a href={getWhatsAppLink("Halo SAMAQU, saya ingin konsultasi ukuran")} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200" style={{ background: "#ffffff", color: "#000000", boxShadow: "0 10px 24px -14px rgba(0,0,0,.4)" }}>
                 <MessageCircle size={16} strokeWidth={1.5} /> {t("consultWA")}
               </a>
-              <a href="/" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200" style={{ border: "1px solid rgba(255,255,255,.14)", color: "var(--cream)" }}>
+              <a href={`/${locale}`} className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200" style={{ border: "1px solid rgba(255,255,255,.14)", color: "var(--cream)" }}>
                 <ArrowLeft size={16} strokeWidth={1.5} /> {t("backToHome")}
               </a>
             </motion.div>

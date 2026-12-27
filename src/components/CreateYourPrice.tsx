@@ -2,10 +2,11 @@
 
 import { useState, useCallback } from "react";
 import Link from "next/link";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 
 export default function CreateYourPrice() {
   const t = useSafeTranslations("cyp");
+  const locale = useSafeLocale();
   const [price, setPrice] = useState(249000);
   const minPrice = 249000;
   const maxPrice = 599000;
@@ -119,7 +120,8 @@ export default function CreateYourPrice() {
           </ul>
 
           <Link
-            href="/create-your-price"
+            prefetch={false}
+            href={`/${locale}/create-your-price`}
             className="mt-10 inline-flex items-center gap-3 rounded-full font-bold text-[13px] tracking-wide px-8 py-4 transition-colors duration-200"
             style={{
               background: "#ffffff",

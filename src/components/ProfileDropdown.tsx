@@ -7,6 +7,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { User, LogOut } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getWhatsAppLink } from "@/lib/store-settings";
+import { useSafeLocale } from "@/lib/safe-i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 export default function ProfileDropdown() {
+  const locale = useSafeLocale();
   const router = useRouter();
   const pathname = usePathname();
   const isDashboard = pathname.startsWith("/akun");
@@ -64,13 +66,13 @@ export default function ProfileDropdown() {
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href="/akun" className="gap-2.5">
+                <Link prefetch={false} href={`/${locale}/akun`} className="gap-2.5">
                   <User size={16} style={{ color: "var(--text-muted)" }} />
                   <span style={{ color: "var(--espresso)" }}>Dashboard Saya</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={async () => { setCustomer(null); await supabase.auth.signOut(); router.push("/"); }} className="gap-2.5 text-red-500 focus:text-red-600 focus:bg-red-50">
+              <DropdownMenuItem onClick={async () => { setCustomer(null); await supabase.auth.signOut(); router.push(`/${locale}`); }} className="gap-2.5 text-red-500 focus:text-red-600 focus:bg-red-50">
                 <LogOut size={16} />
                 <span>Keluar</span>
               </DropdownMenuItem>
@@ -81,7 +83,7 @@ export default function ProfileDropdown() {
                 <p className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>{customer.email}</p>
               </div>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={async () => { setCustomer(null); await supabase.auth.signOut(); router.push("/"); }} className="gap-2.5 text-red-500 focus:text-red-600 focus:bg-red-50">
+              <DropdownMenuItem onClick={async () => { setCustomer(null); await supabase.auth.signOut(); router.push(`/${locale}`); }} className="gap-2.5 text-red-500 focus:text-red-600 focus:bg-red-50">
                 <LogOut size={16} />
                 <span>Keluar</span>
               </DropdownMenuItem>
@@ -90,13 +92,13 @@ export default function ProfileDropdown() {
         ) : (
           <>
             <DropdownMenuItem asChild>
-              <Link href="/akun/login" className="gap-2.5">
+              <Link prefetch={false} href={`/${locale}/akun/login`} className="gap-2.5">
                 <User size={16} style={{ color: "var(--text-muted)" }} />
                 <span style={{ color: "var(--espresso)" }}>Masuk</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/akun/register" className="gap-2.5">
+              <Link prefetch={false} href={`/${locale}/akun/register`} className="gap-2.5">
                 <User size={16} style={{ color: "var(--text-muted)" }} />
                 <span style={{ color: "var(--espresso)" }}>Daftar</span>
               </Link>

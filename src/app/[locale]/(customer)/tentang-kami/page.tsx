@@ -5,7 +5,7 @@ import Image from "next/image";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
 import Footer from "@/components/Footer";
 import { getWhatsAppLink } from "@/lib/store-settings";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import s from "./tentang-kami.module.css";
 
 function FabricIcon() {
@@ -42,6 +42,7 @@ const OFFER_ICONS = [FabricIcon, FeatherIcon, PriceTagIcon];
 
 export default function TentangKamiPage() {
   const t = useSafeTranslations("tentangKami");
+  const locale = useSafeLocale();
   const heroTitle = `${t("heroTitleLead")} ${t("heroTitleAccent")}`;
   const peopleTags = [t("peopleTag1"), t("peopleTag2"), t("peopleTag3")];
   const offerTags = [t("offerTag1"), t("offerTag2"), t("offerTag3")];
@@ -52,7 +53,7 @@ export default function TentangKamiPage() {
         <section className={`${s.hero} ${s.onDark}`}>
           <div className={s.wrap}>
             <nav aria-label={t("breadcrumbLabel")} className={s.crumbs}>
-              <Link href="/">{t("breadcrumbHome")}</Link>
+              <Link href={`/${locale}`}>{t("breadcrumbHome")}</Link>
               <span aria-hidden="true">/</span>
               <span aria-current="page">{t("breadcrumbCurrent")}</span>
             </nav>
@@ -398,7 +399,7 @@ export default function TentangKamiPage() {
                 </div>
 
                 <div className={s.ctaActions}>
-                  <Link href="/katalog" className={`${s.ctaAction} ${s.ctaActionWhite}`}>
+                  <Link href={`/${locale}/katalog`} className={`${s.ctaAction} ${s.ctaActionWhite}`}>
                     <span className={`${s.ctaActionIcon} ${s.ctaActionIconDark}`} aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M7 17 17 7M9 7h8v8" />

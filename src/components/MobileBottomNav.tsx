@@ -124,6 +124,7 @@ export default function MobileBottomNav() {
           return (
             <li key={item.href}>
               <Link
+                prefetch={false}
                 href={tujuan(item.href)}
                 aria-current={on ? "page" : undefined}
                 className="flex h-full flex-col items-center justify-center gap-1 font-ui text-[11px] leading-none whitespace-nowrap transition-colors duration-200 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"

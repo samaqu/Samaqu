@@ -3,7 +3,7 @@
 import { m as motion, type Variants } from "framer-motion";
 import { getWhatsAppLink } from "@/lib/store-settings";
 import { trackWhatsAppClick } from "@/lib/meta-pixel";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 
 const revealVariants: Variants = {
   hidden: { opacity: 0, y: 24 },
@@ -16,6 +16,7 @@ const revealVariants: Variants = {
 
 export default function FinalCta() {
   const t = useSafeTranslations("finalCta");
+  const locale = useSafeLocale();
   return (
     <section
       className="relative overflow-hidden py-14 sm:py-24 lg:py-32"
@@ -127,7 +128,7 @@ export default function FinalCta() {
             <motion.a
               variants={revealVariants}
               custom={0.48}
-              href="/katalog"
+              href={`/${locale}/katalog`}
               className="inline-flex items-center gap-2 rounded-full px-7 sm:px-9 py-3.5 sm:py-4 text-[0.82rem] sm:text-[0.9rem] font-semibold uppercase tracking-[0.1em] font-ui border transition-all duration-350 hover:-translate-y-0.5 hover:shadow-md group w-full sm:w-auto justify-center"
               style={{
                 borderColor: "rgba(0,0,0,.25)",

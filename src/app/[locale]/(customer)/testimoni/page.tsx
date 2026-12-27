@@ -7,7 +7,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import { getTestimonials, type DbTestimonial } from "@/lib/db";
 import { getWhatsAppLink } from "@/lib/store-settings";
 import { supabase } from "@/lib/supabase";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import { toImgUrl } from "@/lib/image-url";
 import PublicPhoto from "@/components/PublicPhoto";
@@ -196,6 +196,7 @@ function ImageLightbox({ url, onClose }: { url: string; onClose: () => void }) {
 
 export default function TestimoniPage() {
   const t = useSafeTranslations("testimoni");
+  const locale = useSafeLocale();
   const [testimoniData, setTestimoniData] = useState<Testimoni[]>([]);
   const [loading, setLoading] = useState(true);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -402,7 +403,7 @@ export default function TestimoniPage() {
             {t("ctaSubtext")}
           </p>
           <div className="mt-7 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 max-w-lg mx-auto">
-            <a href="/katalog" className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200" style={{ background: "#ffffff", color: "#000000", boxShadow: "0 10px 24px -14px rgba(0,0,0,.4)" }}>
+            <a href={`/${locale}/katalog`} className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200" style={{ background: "#ffffff", color: "#000000", boxShadow: "0 10px 24px -14px rgba(0,0,0,.4)" }}>
               <Shirt size={16} strokeWidth={1.5} /> {t("ctaCollection")}
             </a>
             <a href={getWhatsAppLink("Halo SAMAQU, saya ingin konsultasi produk")} target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200" style={{ border: "1px solid rgba(255,255,255,.14)", color: "#ffffff" }}>

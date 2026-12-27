@@ -184,9 +184,10 @@ function InfoAccordionGroup() {
 
 /* ── Related product tile (produk lain dari kain yang sama) ── */
 function RelatedProductCard({ p }: { p: Product }) {
+  const locale = useSafeLocale();
   return (
     <a
-      href={`/katalog/${p.id}`}
+      href={`/${locale}/katalog/${p.id}`}
       className="group block rounded-2xl overflow-hidden"
       style={{ background: "white", border: "1px solid rgba(0,0,0,.06)" }}
     >
@@ -760,7 +761,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           <p className="text-lg font-medium mb-4" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#000000" }}>
             Produk tidak ditemukan
           </p>
-          <a href="/katalog" className="text-sm font-ui underline" style={{ color: "#000000" }}>
+          <a href={`/${locale}/katalog`} className="text-sm font-ui underline" style={{ color: "#000000" }}>
             Kembali ke Katalog
           </a>
         </div>
@@ -1449,7 +1450,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <h2 className="text-[1.4rem] sm:text-[1.7rem] font-semibold" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "#000000" }}>
               Produk lain dari kain ini
             </h2>
-            <a href="/katalog" className="text-[12.5px] font-ui font-medium shrink-0" style={{ color: "#000000" }}>
+            <a href={`/${locale}/katalog`} className="text-[12.5px] font-ui font-medium shrink-0" style={{ color: "#000000" }}>
               Lihat semua &rsaquo;
             </a>
           </div>

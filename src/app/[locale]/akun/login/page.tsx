@@ -145,7 +145,7 @@ export default function LoginPage() {
 
           <p className="mt-8 text-center text-xs" style={{ color: "var(--text-muted)" }}>
             Belum punya akun?{" "}
-            <Link href={`/akun/register${query}`} className="font-semibold" style={{ color: "var(--gold)" }}>Daftar sekarang</Link>
+            <Link href={`/${locale}/akun/register${query}`} className="font-semibold" style={{ color: "var(--gold)" }}>Daftar sekarang</Link>
           </p>
         </div>
       </div>

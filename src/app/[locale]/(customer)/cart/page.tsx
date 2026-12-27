@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSafeLocale } from "@/lib/safe-i18n";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ChevronDown, Minus, Plus, Trash2, Tag, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
@@ -11,6 +12,7 @@ import { isPaketItem, showItemColor } from "@/lib/item-label";
 import { PreorderBadge, PreorderCartNote } from "@/components/PreorderNotice";
 
 export default function CartPage() {
+  const locale = useSafeLocale();
   const router = useRouter();
   const { items, removeItem, updateQty, updatePrice, subtotal } = useCart();
   const [promoCode, setPromoCode] = useState("");
@@ -40,7 +42,7 @@ export default function CartPage() {
 
   function checkoutAll() {
     if (items.length === 0) return;
-    router.push("/checkout");
+    router.push(`/${locale}/checkout`);
   }
 
   return (
@@ -78,7 +80,7 @@ export default function CartPage() {
             <p className="text-[12px] font-ui mb-5" style={{ color: "var(--stone)" }}>
               Mulai belanja dan tambahkan produk ke keranjang.
             </p>
-            <button onClick={() => router.push("/katalog")}
+            <button onClick={() => router.push(`/${locale}/katalog`)}
               className="px-6 py-3 rounded-xl text-[12px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-200 hover:scale-105"
               style={{ background: "var(--gold)", color: "white" }}>
               Lihat Katalog

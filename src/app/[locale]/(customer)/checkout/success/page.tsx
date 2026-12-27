@@ -4,6 +4,7 @@ import { PreorderBadge } from "@/components/PreorderNotice";
 import { WEB_PO_ESTIMATE, formatReadyDate, webPreorderReadyDate } from "@/lib/preorder-web";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useSafeLocale } from "@/lib/safe-i18n";
 
 export const dynamic = "force-dynamic";
 import { motion } from "framer-motion";
@@ -33,6 +34,7 @@ interface OrderData {
 }
 
 function CheckoutSuccessContent() {
+  const locale = useSafeLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams.get("order");
@@ -174,7 +176,7 @@ function CheckoutSuccessContent() {
       <section className="min-h-screen flex items-center justify-center grain" style={{ background: "var(--cream)" }}>
         <div className="text-center px-6">
           <p className="text-lg font-medium mb-4" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "var(--espresso)" }}>Pesanan tidak ditemukan</p>
-          <button onClick={() => router.push("/katalog")} className="text-sm font-ui underline" style={{ color: "var(--gold)" }}>Kembali ke Katalog</button>
+          <button onClick={() => router.push(`/${locale}/katalog`)} className="text-sm font-ui underline" style={{ color: "var(--gold)" }}>Kembali ke Katalog</button>
         </div>
       </section>
     );
@@ -203,7 +205,7 @@ function CheckoutSuccessContent() {
 
       {/* Header */}
       <header className="relative z-10 px-5 sm:px-8 py-5 flex items-center justify-between max-w-2xl mx-auto">
-        <a href="/" className="text-xl sm:text-2xl tracking-[0.25em] font-medium" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "var(--espresso)" }}>SAMAQU</a>
+        <a href={`/${locale}`} className="text-xl sm:text-2xl tracking-[0.25em] font-medium" style={{ fontFamily: "var(--font-cormorant), Georgia, serif", color: "var(--espresso)" }}>SAMAQU</a>
         <span className="inline-flex items-center gap-1.5 text-xs tracking-wide font-ui" style={{ color: "var(--text-muted)" }}>
           <ShieldCheck className="w-3.5 h-3.5" style={{ color: "#4b7a4e" }} />
           Transaksi aman
@@ -458,7 +460,7 @@ function CheckoutSuccessContent() {
 
         {/* Back to home */}
         <div className="text-center">
-          <a href="/" className="inline-flex items-center gap-2 text-sm tracking-wide transition-opacity hover:opacity-70 font-ui" style={{ color: "var(--text-secondary)" }}>
+          <a href={`/${locale}`} className="inline-flex items-center gap-2 text-sm tracking-wide transition-opacity hover:opacity-70 font-ui" style={{ color: "var(--text-secondary)" }}>
             <ArrowLeft className="w-4 h-4" />
             Kembali ke Beranda
           </a>

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import Link from "next/link";
 import { getWhatsAppLink } from "@/lib/store-settings";
-import { useSafeTranslations } from "@/lib/safe-i18n";
+import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import s from "./cara-pesan.module.css";
 
 type TabKey = "normal" | "open";
@@ -41,6 +41,7 @@ const PAYMENT_LOGOS: PaymentLogo[][] = [
 
 export default function CaraPesanPage() {
   const t = useSafeTranslations("caraPesanPage");
+  const locale = useSafeLocale();
   const [tab, setTab] = useState<TabKey>("normal");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -113,7 +114,7 @@ export default function CaraPesanPage() {
 
         <div className={s.wrap} style={{ position: "relative" }}>
           <nav aria-label={t("breadcrumbLabel")} className={s.crumbs}>
-            <Link href="/">{t("breadcrumbHome")}</Link>
+            <Link href={`/${locale}`}>{t("breadcrumbHome")}</Link>
             <span className={s.sep} aria-hidden="true">
               /
             </span>
@@ -137,7 +138,7 @@ export default function CaraPesanPage() {
               <p className={`${s.rv} ${s.heroSub}`}>{t("heroDesc")}</p>
 
               <div className={`${s.rv} ${s.heroActions} ${s.stack}`}>
-                <Link className={`${s.btn} ${s.btnPrimary}`} href="/katalog">
+                <Link className={`${s.btn} ${s.btnPrimary}`} href={`/${locale}/katalog`}>
                   {t("heroCtaShop")} <span className={s.ar}>→</span>
                 </Link>
                 <a className={`${s.btn} ${s.btnOutlineDark}`} href="#jalur">
@@ -240,7 +241,7 @@ export default function CaraPesanPage() {
             </ol>
 
             <div className={`${s.rv} ${s.secCta}`}>
-              <Link className={`${s.btn} ${s.btnDark}`} href="/katalog">
+              <Link className={`${s.btn} ${s.btnDark}`} href={`/${locale}/katalog`}>
                 {t("normalCta")} <span className={s.ar}>→</span>
               </Link>
             </div>
@@ -268,10 +269,10 @@ export default function CaraPesanPage() {
             </ol>
 
             <div className={`${s.rv} ${s.secCta}`}>
-              <Link className={`${s.btn} ${s.btnDark}`} href="/open-order">
+              <Link className={`${s.btn} ${s.btnDark}`} href={`/${locale}/open-order`}>
                 {t("openCta1")} <span className={s.ar}>→</span>
               </Link>
-              <Link className={`${s.btn} ${s.btnOutline}`} href="/create-your-price">
+              <Link className={`${s.btn} ${s.btnOutline}`} href={`/${locale}/create-your-price`}>
                 {t("openCta2")}
               </Link>
             </div>
@@ -366,7 +367,7 @@ export default function CaraPesanPage() {
           </div>
 
           <p className={s.sc} style={{ margin: "28px 0 0" }}>
-            <Link className={s.linkMore} href="/garansi-retur">
+            <Link className={s.linkMore} href={`/${locale}/garansi-retur`}>
               {t("warrantyMore")}
             </Link>
           </p>
