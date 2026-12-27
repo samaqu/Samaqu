@@ -131,31 +131,34 @@ export async function findMatchableLead(
   );
 
   // Jendela sudah disaring di query, lalu dibandingkan di aplikasi dengan normalisasi yang
-  // sama (SQL tidak punya fungsi normalisasi nomor). Tabel `leads` kecil (ribuan baris).
-  const { data, error } = await admin
-    .from("leads")
-    .select("id, kontak, tanggal, jam, status, order_id")
-    // Closing tanpa order (admin mencatat Closing langsung) ikut: kalau tidak, tidak pernah tertaut.
-    .in("status", ["belum_closing", "closing"])
-    .gte("tanggal", earliest)
-    .lte("tanggal", latest)
-    .order("tanggal", { ascending: false })
-    .order("jam", { ascending: false })
-    .limit(2000);
+  // sama (SQL tidak punya fungsi normalisasi nomor).
+  // Dibaca per halaman: server memotong satu permintaan di 1000 baris tanpa error.
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin
+      .from("leads")
+      .select("id, kontak, tanggal, jam, status, order_id")
+      // Closing tanpa order (admin mencatat Closing langsung) ikut: kalau tidak, tidak pernah tertaut.
+      .in("status", ["belum_closing", "closing"])
+      .gte("tanggal", earliest)
+      .lte("tanggal", latest)
+      .order("tanggal", { ascending: false })
+      .order("jam", { ascending: false })
+      // Penentu akhir supaya batas antar halaman stabil.
+      .order("id")
+      .range(from, from + PAGE - 1);
 
-  if (error) {
-    console.error("[LEAD-SYNC] Gagal membaca leads:", error.message);
-    return null;
+    if (error) {
+      console.error("[LEAD-SYNC] Gagal membaca leads:", error.message);
+      return null;
+    }
+
+    const rows = (data || []) as LeadRow[];
+    // Urutan sudah paling baru dulu, jadi yang pertama cocok = yang dipakai.
+    const match = rows.find((l) => normalizeLeadPhone(l.kontak) === target && !l.order_id);
+    if (match) return match;
+    if (rows.length < PAGE) return null;
   }
-
-  const candidates = ((data || []) as LeadRow[]).filter(
-    (l) => normalizeLeadPhone(l.kontak) === target && !l.order_id
-  );
-  if (candidates.length === 0) return null;
-
-  // Query sudah menurunkan tanggal+jam; `.order` PostgREST tidak menyentuh `created_at`,
-  // jadi urutkan ulang di sini supaya "paling baru" pasti benar.
-  return candidates[0];
 }
 
 /**
