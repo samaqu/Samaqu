@@ -1,7 +1,7 @@
 // Jalankan: node --test src/lib/affiliate/performa-group.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupPerforma } from "./performa-group.ts";
+import { countOrdersByProduct, groupPerforma } from "./performa-group.ts";
 
 const links = [
   { id: "a", code: "AF-001", campaign: "Akhir tahun", source: "TikTok", product_name: "Thobe Hitam" },
@@ -43,4 +43,15 @@ test("pesanan tanpa tautan memakai produk yang dibeli", () => {
   assert.equal(cari("byLink", "Tanpa tautan").orders, 3);
   assert.equal(cari("byProduct", "Kandora").orders, 2);
   assert.equal(cari("byProduct", "Beberapa produk").sales, 300);
+});
+
+test("pesanan per produk: tautan, catatan admin, dan ukuran ganda", () => {
+  const isi = (...ids) => ids.map((productId) => ({ productId }));
+  const jumlah = countOrdersByProduct(new Map([["a", "thobe"]]), [
+    { link_id: "a", breakdown: isi("koko") },
+    { link_id: null, breakdown: isi("vest", "vest") },
+    { link_id: null, breakdown: isi("vest", "thobe") },
+    { link_id: null, breakdown: null },
+  ]);
+  assert.deepEqual(Object.fromEntries(jumlah), { thobe: 2, vest: 2 });
 });

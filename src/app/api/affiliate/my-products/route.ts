@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { affiliateSession, affiliateUnauthorized } from "@/lib/affiliate/auth";
+import { countOrdersByProduct } from "@/lib/affiliate/performa-group";
+import { affiliateFabric } from "@/lib/affiliate/product-label";
 
 /**
  * "Produk Saya" — produk yang dipilih affiliate untuk dipromosikan.
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
   const productIds = rows.map((r) => r.product_id);
   const { data: products } = await supabase
     .from("products")
-    .select("id, name, category, price, image")
+    .select("id, name, category, series, kain, jenis_kain(name), price, image")
     .in("id", productIds);
 
   const { data: images } = await supabase
@@ -43,8 +45,18 @@ export async function GET(req: NextRequest) {
     .select("id, product_id")
     .eq("affiliate_id", session.affiliate.id);
 
-  const productMap = new Map<string, { name: string; category: string; price: number; image: string | null }>();
-  for (const p of (products || []) as { id: string; name: string; category: string; price: number; image: string | null }[]) {
+  type ProductRow = {
+    id: string;
+    name: string;
+    category: string;
+    series: string | null;
+    kain: string | null;
+    jenis_kain: { name: string | null } | { name: string | null }[] | null;
+    price: number;
+    image: string | null;
+  };
+  const productMap = new Map<string, ProductRow>();
+  for (const p of (products || []) as ProductRow[]) {
     productMap.set(p.id, p);
   }
 
@@ -72,7 +84,6 @@ export async function GET(req: NextRequest) {
 
   // Klik per produk (dari jejak klik tautan) & pesanan per produk (dari komisi).
   const clicksByProduct = new Map<string, number>();
-  const ordersByProduct = new Map<string, number>();
 
   const allLinkIds = Array.from(linkIdsByProduct.values()).flat();
   if (allLinkIds.length > 0) {
@@ -94,17 +105,16 @@ export async function GET(req: NextRequest) {
 
   const { data: commissionRows } = await supabase
     .from("affiliate_commissions")
-    .select("link_id")
+    .select("link_id, breakdown")
     .eq("affiliate_id", session.affiliate.id);
 
-  for (const row of (commissionRows || []) as { link_id: string | null }[]) {
-    if (!row.link_id) continue;
-    for (const [productId, ids] of linkIdsByProduct) {
-      if (ids.includes(row.link_id)) {
-        ordersByProduct.set(productId, (ordersByProduct.get(productId) || 0) + 1);
-      }
-    }
-  }
+  const productByLink = new Map(
+    [...linkIdsByProduct].flatMap(([productId, ids]) => ids.map((id) => [id, productId] as [string, string])),
+  );
+  const ordersByProduct = countOrdersByProduct(
+    productByLink,
+    (commissionRows || []) as { link_id: string | null; breakdown: { productId: string }[] | null }[],
+  );
 
   const items = rows.map((row) => {
     const product = productMap.get(row.product_id);
@@ -113,6 +123,8 @@ export async function GET(req: NextRequest) {
       productId: row.product_id,
       name: product?.name ?? row.product_id,
       category: product?.category ?? "",
+      series: product?.series ?? null,
+      kain: product ? affiliateFabric(product.category, product.jenis_kain, product.kain) : null,
       price: product?.price ?? 0,
       image: imageMap.get(row.product_id) || product?.image || "",
       stock: stockMap.get(row.product_id) || 0,

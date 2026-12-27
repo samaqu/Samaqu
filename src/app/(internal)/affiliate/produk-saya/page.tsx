@@ -6,6 +6,7 @@ import { Icon } from "@/components/affiliate/icons";
 import { Empty, Pager, ProductCell, Search, Tabs, paginate, useToast } from "@/components/affiliate/ui";
 import { affiliateFetch } from "@/lib/affiliate/client";
 import { money, num } from "@/lib/affiliate/format";
+import { productLabel, productVariantDetail } from "@/lib/affiliate/product-label";
 
 /**
  * "Produk Saya" — produk yang dipilih affiliate untuk dipromosikan.
@@ -17,6 +18,8 @@ interface MyProduct {
   productId: string;
   name: string;
   category: string;
+  series: string | null;
+  kain: string | null;
   price: number;
   image: string;
   stock: number;
@@ -88,7 +91,7 @@ export default function AffiliateMyProductsPage() {
       items.filter(
         (i) =>
           (tab === "all" || (tab === "on" ? i.promoted : !i.promoted)) &&
-          (!q || i.name.toLowerCase().includes(q.toLowerCase())),
+          (!q || productLabel(i).toLowerCase().includes(q.toLowerCase())),
       ),
     [items, tab, q],
   );
@@ -166,7 +169,7 @@ export default function AffiliateMyProductsPage() {
                 {pg.rows.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <ProductCell name={item.name} category={item.category} image={item.image} />
+                      <ProductCell name={item.name} category={productVariantDetail(item) || item.category} image={item.image} />
                     </td>
                     <td className="ps-harga">{money(item.price)}</td>
                     <td className="num" data-label="Tautan">{num(item.links)}</td>

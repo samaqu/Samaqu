@@ -68,3 +68,20 @@ export function groupPerforma(
     bySource: group((link) => (link ? link.source || "Tanpa sumber" : NO_LINK)),
   };
 }
+
+/**
+ * Jumlah pesanan per id produk. Pesanan lewat tautan dihitung ke produk tautannya; pesanan yang
+ * dicatat admin (tanpa tautan) ke tiap produk di dalamnya, satu kali walau ukurannya beberapa.
+ */
+export function countOrdersByProduct(
+  productByLink: Map<string, string>,
+  commissions: { link_id: string | null; breakdown: { productId: string }[] | null }[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const c of commissions) {
+    const linked = productByLink.get(c.link_id || "");
+    const products = linked ? [linked] : new Set((c.breakdown || []).map((b) => b.productId));
+    for (const id of products) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  return counts;
+}
