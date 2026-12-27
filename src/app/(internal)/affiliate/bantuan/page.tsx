@@ -84,9 +84,9 @@ export default function AffiliateHelpPage() {
   );
 
   return (
-    <div>
+    <div className="bnt">
       <div
-        className="card cp"
+        className="card cp bnt-atas"
         style={{ textAlign: "center", padding: "32px 20px", background: "var(--af-soft2)", borderColor: "var(--af-soft)" }}
       >
         <h2 style={{ fontSize: 22, fontWeight: 800, color: "#111827" }}>Ada yang bisa kami bantu?</h2>
@@ -98,7 +98,7 @@ export default function AffiliateHelpPage() {
         </div>
       </div>
 
-      <div className="grid g5 mt">
+      <div className="grid g5 mt bnt-topik">
         {cats.map((c) => (
           <button
             key={c}

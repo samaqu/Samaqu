@@ -52,7 +52,8 @@ export default function AffiliateMaterialsPage() {
     () =>
       materials.filter((m) => {
         if (q && !`${m.name} ${m.category}`.toLowerCase().includes(q.toLowerCase())) return false;
-        if (cat && m.category !== cat) return false;
+        // `m.category` = kategori baju, bukan jenis materi; jenisnya dilihat dari berkas yang ada.
+        if (cat && !(cat === "Foto Produk" ? m.image : cat === "Video Produk" ? m.video : null)) return false;
         return true;
       }),
     [materials, q, cat],
@@ -140,11 +141,11 @@ export default function AffiliateMaterialsPage() {
   };
 
   return (
-    <div>
-      <div className="card">
+    <div className="mtr">
+      <div className="card ps">
         <div className="filters">
           <Search value={q} onChange={setQ} placeholder="Cari materi…" />
-          <div className="row wrap" style={{ gap: 6 }}>
+          <div className="row wrap af-geser" style={{ gap: 6 }}>
             <button className={`chip ${!cat ? "on" : ""}`} onClick={() => setCat("")} type="button">
               Semua
             </button>
@@ -172,7 +173,15 @@ export default function AffiliateMaterialsPage() {
         <div className="grid g3 mt">
           {list.map((m) => (
             <div className="card pc" key={m.id}>
-              <div className="im" style={{ aspectRatio: "4/3" }} onClick={() => showMaterial(m)}>
+              <div
+                className="im"
+                style={{ aspectRatio: "4/3" }}
+                role="button"
+                tabIndex={0}
+                aria-label={`Lihat ${m.name}`}
+                onClick={() => showMaterial(m)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showMaterial(m); } }}
+              >
                 {m.image ? (
                   <img src={m.image} alt={m.name} loading="lazy" />
                 ) : (
@@ -217,14 +226,14 @@ export default function AffiliateMaterialsPage() {
               <div className="bd">
                 <div className="row between">
                   <span className="badge b-pri">{categoryOf(m)}</span>
-                  <span className="small muted">{tgl(new Date())}</span>
+                  <span className="small muted kt-desk">{tgl(new Date())}</span>
                 </div>
                 <div className="nm" style={{ minHeight: 0 }}>
                   {m.name}
                 </div>
                 <p className="small muted">Komisi {m.rate}% · {money(m.price)}</p>
                 <div className="row" style={{ marginTop: "auto", paddingTop: 8 }}>
-                  <button className="btn s sm" style={{ flex: 1 }} onClick={() => showMaterial(m)} type="button">
+                  <button className="btn s sm kt-desk" style={{ flex: 1 }} onClick={() => showMaterial(m)} type="button">
                     <Icon name="eye" className="sm" />
                     Lihat
                   </button>

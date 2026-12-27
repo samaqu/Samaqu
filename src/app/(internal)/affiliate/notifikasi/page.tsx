@@ -84,7 +84,7 @@ export default function AffiliateNotificationsPage() {
   const unreadCount = notifications.filter((n) => !read.includes(n.id)).length;
 
   return (
-    <div className="card">
+    <div className="card ps ntf">
       <div className="ch">
         <div>
           <h3>Notifikasi</h3>
@@ -101,7 +101,7 @@ export default function AffiliateNotificationsPage() {
         </button>
       </div>
 
-      <div style={{ padding: "0 16px" }}>
+      <div className="ps-tab" style={{ padding: "0 16px" }}>
         <Tabs
           items={[
             ["all", "Semua", notifications.length],
@@ -113,7 +113,7 @@ export default function AffiliateNotificationsPage() {
       </div>
 
       <div className="filters">
-        <div className="row wrap" style={{ gap: 6 }}>
+        <div className="row wrap af-geser" style={{ gap: 6 }}>
           <button className={`chip ${!cat ? "on" : ""}`} onClick={() => setCat("")} type="button">
             Semua Kategori
           </button>
@@ -162,6 +162,7 @@ export default function AffiliateNotificationsPage() {
                     className="btn s sm"
                     onClick={() => saveRead([...read, n.id])}
                     title="Tandai sudah dibaca"
+                    aria-label="Tandai sudah dibaca"
                     type="button"
                   >
                     <Icon name="check" className="sm" />

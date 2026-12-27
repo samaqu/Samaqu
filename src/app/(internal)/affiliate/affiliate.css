@@ -433,3 +433,72 @@
   .af-root .prf-tabel td[data-label]::after{content:" " attr(data-label)}
   .af-root .prf-tabel .t td:nth-child(5){order:3;flex-basis:100%}
 }
+
+/* ── Materi (.mtr), Notifikasi (.ntf), Bantuan (.bnt), Pengaturan (.stl) versi HP (< 768px) ── */
+@media(max-width:767px){
+  /* Deretan pilihan digeser ke samping, tidak ditumpuk. */
+  .af-root .af-geser{flex-wrap:nowrap;gap:8px!important;width:calc(100% + 32px);margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+  .af-root .af-geser::-webkit-scrollbar{display:none}
+  .af-root .af-geser .chip{flex:none;height:40px;padding:0 15px;color:#111827;font-size:13.5px}
+  .af-root .af-geser .chip.on{border-color:#111;background:#111;color:#fff}
+
+  .af-root .mtr .filters{padding:0}
+  .af-root .mtr>.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin-top:14px}
+  .af-root .mtr .pc .im{aspect-ratio:3/4!important}
+  .af-root .mtr .pc .nm{margin-top:4px}
+  .af-root .mtr .pc .btn{height:44px;padding:0 6px;border-radius:13px;background:#111;font-size:13.5px}
+  .af-root .mtr .pc .bd>.row:last-child{min-height:52px}
+
+  .af-root .ntf .ch{align-items:flex-start}
+  .af-root .ntf .ch .btn{border-color:var(--af-bd);background:#fff;color:#111}
+  .af-root .ntf .ch .btn:disabled{display:none}
+  .af-root .ntf .list-i{margin-bottom:10px;padding:14px;border:1px solid var(--af-bd);border-radius:16px;background:#fff!important}
+  .af-root .ntf .list-i b{font-size:14.5px;line-height:1.35}
+  .af-root .ntf .list-i .small{font-size:13px}
+  .af-root .ntf .list-i .btn{width:44px;height:44px;padding:0;border-radius:13px}
+  /* Yang sudah dibaca diredupkan judulnya, jadi yang baru langsung kelihatan. */
+  .af-root .ntf .list-i:not(:has(.btn)) b{color:#5b5b5b;font-weight:600}
+
+  .af-root .bnt-atas{padding:22px 16px!important;border-radius:20px}
+  .af-root .bnt-atas h2{font-size:20px!important}
+  .af-root .bnt-atas .search svg{left:15px;top:16px;width:18px;height:18px;color:#111827}
+  .af-root .bnt-atas .inp{height:50px;padding-left:44px;border-radius:16px;font-size:16px}
+  .af-root .bnt-topik{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .af-root .bnt-topik .qa{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px;min-height:64px;padding:10px 12px;border-radius:16px}
+  .af-root .bnt-topik .qa .aic{grid-row:1/3}
+  .af-root .bnt-topik .qa .b{align-self:end;font-size:13.5px;line-height:1.25}
+  .af-root .bnt-topik .qa .muted{align-self:start}
+  .af-root .bnt-topik .qa:last-child{grid-column:1/-1}
+  .af-root .bnt .acc{border-radius:16px}
+  .af-root .bnt .acc button.q{min-height:56px;font-size:14.5px;line-height:1.4}
+  .af-root .bnt .acc .a{font-size:14px}
+  .af-root .bnt .btn.g{min-height:44px}
+  .af-root .bnt .btn.p{height:50px;border-radius:15px;background:#111;font-size:14.5px}
+
+  .af-root .stl .ps-tab{margin-top:0}
+  .af-root .stl .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .af-root .stl .tab{height:44px;padding:0 4px;border-radius:13px;font-size:clamp(12px,3.4vw,13.5px)}
+  .af-root .stl>.cp{padding:18px 0 0!important}
+  .af-root .stl .fl{font-size:13.5px}
+  .af-root .stl .inp,.af-root .stl .sel{height:50px;border-radius:14px;font-size:16px}
+  .af-root .stl .inp:disabled{background:#f0f1f3;color:#5b5b5b;-webkit-text-fill-color:#5b5b5b;opacity:1}
+  .af-root .stl .stl-aksi .btn,.af-root .stl>.cp>div>.btn.p{height:50px;border-radius:15px;font-size:15px}
+  .af-root .stl .stl-aksi .btn{flex:1}
+  .af-root .stl .stl-aksi .btn.p{flex:2}
+  .af-root .stl .btn.p{background:#111}
+  .af-root .stl>.cp>div>.btn.p{width:100%}
+  .af-root .stl .pwd .inp{padding-right:52px}
+  .af-root .stl .pwd button{top:3px;right:3px;display:grid;place-items:center;width:44px;height:44px}
+  .af-root .stl .stl-rek{flex-direction:column;align-items:stretch;gap:12px}
+  .af-root .stl .stl-rek .btn{height:48px;border-radius:15px;font-size:14.5px}
+  .af-root .stl .stl-akun{padding:14px;border-radius:16px}
+  .af-root .stl .stl-akun>.row{width:100%}
+  .af-root .stl .stl-akun .b{line-height:1.45}
+  .af-root .stl .stl-akun .btn{flex:1;height:44px;padding:0 8px;border-radius:13px;font-size:13px}
+  .af-root .stl .stl-form{padding:16px;border-radius:18px;background:#fff;scroll-margin:84px 0 16px}
+  .af-root .stl .stl-form .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .af-root .stl .stl-form .chip{min-height:48px;border-radius:13px!important;color:#111;font-size:13.5px}
+  .af-root .stl .stl-form .chip.on{border-color:#111;background:#111;color:#fff}
+  .af-root .stl .row.between:has(>.sw){gap:16px}
+  .af-root :is(.mtr,.bnt,.stl,.ntf) :is(button,a,[role="button"]):focus-visible{outline:2px solid #111;outline-offset:2px}
+}

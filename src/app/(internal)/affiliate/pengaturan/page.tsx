@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/affiliate/icons";
 import { Badge, Empty, Field, Select, Tabs, useToast } from "@/components/affiliate/ui";
 import { useAffiliate } from "@/components/affiliate/AffiliateShell";
@@ -38,6 +38,12 @@ export default function AffiliateSettingsPage() {
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [accountForm, setAccountForm] = useState<{ id: string; method: string; bank: string; number: string; holder: string } | null>(null);
   const [accountErr, setAccountErr] = useState<Record<string, string>>({});
+  // Formulir muncul di bawah daftar rekening; di HP itu bisa di luar layar.
+  const accountFormRef = useRef<HTMLDivElement>(null);
+  const editingId = accountForm?.id;
+  useEffect(() => {
+    if (editingId !== undefined) accountFormRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [editingId]);
 
   const [pw, setPw] = useState({ cur: "", next: "", cf: "" });
   const [pwErr, setPwErr] = useState<Record<string, string>>({});
@@ -192,8 +198,8 @@ export default function AffiliateSettingsPage() {
   const affiliate = me.affiliate;
 
   return (
-    <div className="card">
-      <div style={{ padding: "0 16px" }}>
+    <div className="card ps stl">
+      <div className="ps-tab" style={{ padding: "0 16px" }}>
         <Tabs
           items={[
             ["profil", "Profil"],
@@ -270,7 +276,7 @@ export default function AffiliateSettingsPage() {
               </Field>
             </div>
 
-            <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
+            <div className="row stl-aksi" style={{ justifyContent: "flex-end", marginTop: 8 }}>
               <button className="btn p" onClick={saveProfile} disabled={saving} type="button">
                 {saving ? "Menyimpan…" : "Simpan Perubahan"}
               </button>
@@ -280,7 +286,7 @@ export default function AffiliateSettingsPage() {
 
         {tab === "pembayaran" ? (
           <div>
-            <div className="row between" style={{ marginBottom: 14 }}>
+            <div className="row between stl-rek" style={{ marginBottom: 14 }}>
               <p className="muted small">
                 Rekening tersimpan dalam bentuk tersamar. Rekening utama dipakai otomatis saat
                 penarikan.
@@ -301,7 +307,7 @@ export default function AffiliateSettingsPage() {
               <Empty icon="card" title="Belum ada rekening" text="Tambahkan rekening untuk penarikan dana." />
             ) : (
               accounts.map((a) => (
-                <div className="box row between wrap" style={{ marginBottom: 10, background: "#fff" }} key={a.id}>
+                <div className="box row between wrap stl-akun" style={{ marginBottom: 10, background: "#fff" }} key={a.id}>
                   <div className="row">
                     <div className="aic">
                       <Icon name={a.method === "E-wallet" ? "cash" : "card"} />
@@ -330,6 +336,7 @@ export default function AffiliateSettingsPage() {
                       type="button"
                     >
                       <Icon name="edit" className="sm" />
+                      <span className="kt-hp">Ubah</span>
                     </button>
                     <button
                       className="btn s sm"
@@ -338,6 +345,7 @@ export default function AffiliateSettingsPage() {
                       type="button"
                     >
                       <Icon name="trash" className="sm" />
+                      <span className="kt-hp">Hapus</span>
                     </button>
                   </div>
                 </div>
@@ -345,7 +353,7 @@ export default function AffiliateSettingsPage() {
             )}
 
             {accountForm ? (
-              <div className="box mt">
+              <div className="box mt stl-form" ref={accountFormRef}>
                 <div className="b dark" style={{ marginBottom: 12 }}>
                   {accountForm.id ? "Edit Rekening" : "Tambah Rekening"}
                 </div>
@@ -402,7 +410,7 @@ export default function AffiliateSettingsPage() {
                   />
                 </Field>
 
-                <div className="row" style={{ justifyContent: "flex-end", gap: 10 }}>
+                <div className="row stl-aksi" style={{ justifyContent: "flex-end", gap: 10 }}>
                   <button className="btn s" onClick={() => setAccountForm(null)} type="button">
                     Batal
                   </button>
