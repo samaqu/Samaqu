@@ -2,7 +2,7 @@
  * Uji: balasan admin (Academy WA Inbox) masuk ke riwayat bot. Jalankan: npx tsx scripts/test-wa-history-admin.mts
  */
 import assert from 'node:assert/strict';
-import { mergeAdminReplies, pickHistory, type HistoryRow, type AdminReplyRow } from '../src/lib/wa-history';
+import { gabungBalasan, mergeAdminReplies, pickHistory, type HistoryRow, type AdminReplyRow } from '../src/lib/wa-history';
 
 const row = (id: string, t: string, message: string | null, reply: string | null = null): HistoryRow => ({
   id, created_at: `2026-12-07T01:${t}:00+00:00`, message, reply_text: reply, media_key: null,
@@ -65,3 +65,8 @@ check('invoice format baru dikenali sebagai rekap', () => {
   assert.equal(pickHistory([...chatThobe, inv]).some((r) => r.id === 'inv'), true);
 });
 console.log(`\n${ok} uji lolos`);
+check('beberapa bubble untuk satu pesan customer disambung, tidak saling menimpa', () => {
+  const a = gabungBalasan(null, 'Ini Thobe Navy Imalah Ka.', true);
+  assert.equal(gabungBalasan(a, 'Mau yang mana Ka?'), '[foto] Ini Thobe Navy Imalah Ka.\n\nMau yang mana Ka?');
+  assert.equal(gabungBalasan(null, 'Siap Ka.'), 'Siap Ka.');
+});

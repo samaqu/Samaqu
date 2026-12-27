@@ -3,7 +3,7 @@ import { isOpsAdmin, unauthorized } from "@/lib/ops-auth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getFonnteConfigs, normalizeWhatsappTarget, sendFonnteMessage } from "@/lib/fonnte";
 import { waMediaSignedUrl } from "@/lib/wa-media";
-import { HISTORY_SCAN, mergeAdminReplies, pickHistory, type AdminReplyRow, type HistoryRow } from "@/lib/wa-history";
+import { gabungBalasan, HISTORY_SCAN, mergeAdminReplies, pickHistory, type AdminReplyRow, type HistoryRow } from "@/lib/wa-history";
 import { readBotMode } from "@/lib/wa-bot-mode";
 
 /**
@@ -201,6 +201,8 @@ export async function POST(req: NextRequest) {
   const target = normalizeWhatsappTarget(String(body?.target ?? ""));
   const message = String(body?.message ?? "").trim();
   const inboxId = body?.inbox_id ? String(body.inbox_id) : null;
+  // Bubble tambahan bot (tanpa inbox_id): pesan customer yang sedang dibalas, hanya untuk pencatatan riwayat.
+  const catatKe = !inboxId && body?.bubble_of ? String(body.bubble_of) : null;
   const mediaUrl = String(body?.url ?? "").trim();
   const mediaFilename = String(body?.filename ?? "").trim().slice(0, 120);
 
@@ -246,6 +248,7 @@ export async function POST(req: NextRequest) {
 
   const admin = getSupabaseAdmin();
 
+  let balasanLama = "";
   // Id pesan di Fonnte untuk fitur kutip. Hanya terisi kalau pemanggil meminta `quote: true`.
   let quoteInboxid = "";
 
@@ -255,12 +258,13 @@ export async function POST(req: NextRequest) {
   if (inboxId) {
     const { data: existing } = await admin
       .from("wa_inbox")
-      .select("status, replied_at, inboxid")
+      .select("status, replied_at, inboxid, reply_text")
       .eq("id", inboxId)
       .maybeSingle();
     if (!existing) {
       return NextResponse.json({ error: "Pesan masuk tidak ditemukan" }, { status: 404 });
     }
+    balasanLama = String(existing.reply_text ?? "");
     if (body?.quote === true && existing.inboxid) quoteInboxid = String(existing.inboxid);
     if (existing.status === "sent") {
       return NextResponse.json(
@@ -372,7 +376,7 @@ export async function POST(req: NextRequest) {
       .from("wa_inbox")
       .update({
         status: "sent",
-        reply_text: message,
+        reply_text: gabungBalasan(balasanLama, message, Boolean(mediaUrl && balasanLama)),
         replied_at: now,
         error: null,
         updated_at: now,
@@ -381,6 +385,23 @@ export async function POST(req: NextRequest) {
         ...(mediaUrl ? { reply_media_url: mediaUrl } : {}),
       })
       .eq("id", inboxId);
+  } else if (catatKe) {
+    // Hanya riwayat: status tidak disentuh, dan gagal mencatat tidak menggagalkan pesan yang sudah terkirim.
+    const { data: row } = await admin
+      .from("wa_inbox")
+      .select("sender, reply_text")
+      .eq("id", catatKe)
+      .maybeSingle();
+    if (row && normalizeWhatsappTarget(String(row.sender ?? "")) === target) {
+      const { error } = await admin
+        .from("wa_inbox")
+        .update({
+          reply_text: gabungBalasan(row.reply_text, message, Boolean(mediaUrl)),
+          ...(mediaUrl ? { reply_media_url: mediaUrl } : {}),
+        })
+        .eq("id", catatKe);
+      if (error) console.error("[WA-INBOX] gagal mencatat bubble tambahan:", error.message);
+    }
   }
 
   return NextResponse.json({ sent: true, target });

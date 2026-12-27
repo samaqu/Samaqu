@@ -66,6 +66,15 @@ export function mergeAdminReplies(recent: HistoryRow[], replies: AdminReplyRow[]
   return [...recent, ...extra].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
+/**
+ * Satu pesan customer bisa dibalas beberapa bubble (foto + teks penutup). Semuanya disambung di `reply_text` sesuai urutan
+ * kirim: dulu bubble tambahan tidak tercatat, jadi bot lupa foto yang sudah ia kirim (27 Des 2026: Imalah vs Nahawand).
+ */
+export function gabungBalasan(lama: string | null | undefined, baru: string, foto = false): string {
+  const isi = foto ? `[foto] ${baru}`.trim() : baru;
+  return [String(lama ?? "").trim(), isi].filter(Boolean).join("\n\n");
+}
+
 /** `recent` berurutan baru → lama. Hasil berurutan lama → baru, tanpa duplikat. */
 export function pickHistory(recent: HistoryRow[]): HistoryRow[] {
   const latest = recent.slice(0, HISTORY_RECENT);
