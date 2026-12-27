@@ -33,6 +33,7 @@ import PreorderReasonDialog from "@/components/ops/transaksi/PreorderReasonDialo
 import TransaksiFormModal from "@/components/ops/transaksi/TransaksiFormModal";
 import TransaksiDetailDrawer from "@/components/ops/transaksi/TransaksiDetailDrawer";
 import { KartuCekPesanan, LembarResiMassal } from "@/components/ops/transaksi/CetakResiMassal";
+import KartuSisaDp from "@/components/ops/transaksi/KartuSisaDp";
 import KartuCetakProduksi, { TandaProduksi } from "@/components/ops/transaksi/KartuCetakProduksi";
 import { alasanTidakMassal } from "@/lib/resi-massal";
 import ResellerEditItemModal from "@/components/ops/transaksi/ResellerEditItemModal";
@@ -580,11 +581,9 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
     // "Siap dikirim": stok sudah ready, belum dikirim. Yang sudah dikirim/selesai tinggal di Transaksi.
     const ready = listOrders.filter((order) => order.is_preorder && !order.preorder_waiting && order.status !== "dibatalkan" && !poSudahJalan(order)).length;
     const aktif = listOrders.filter((order) => !poSudahJalan(order)).length;
-    // PO ber-DP yang sisanya belum dilunasi (jumlah + total sisa tagihan).
-    const dpOrders = listOrders.filter((order) => order.dp_pending);
-    const dp = dpOrders.length;
-    const dpBalance = dpOrders.reduce((sum, order) => sum + (Number(order.balance_due) || 0), 0);
-    return { bayar, waiting, ready, aktif, total: listOrders.length, dp, dpBalance };
+    // PO ber-DP yang sisanya belum dilunasi (nominalnya di KartuSisaDp).
+    const dp = listOrders.filter((order) => order.dp_pending).length;
+    return { bayar, waiting, ready, aktif, total: listOrders.length, dp };
   }, [listOrders]);
 
   // Tab "Belum lunas" hilang saat pelunasan terakhir dicatat: jangan tinggal di filter yang kosong.
@@ -1011,6 +1010,10 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
             onCek={() => setDetail(cekBerikutnya())}
             onBuat={() => setResiMassal(antreanCek.filter((order) => order.packing_checked_at))}
           />
+        ) : null}
+
+        {isPoPage && poFilter === "dp" && !isLoading ? (
+          <KartuSisaDp daftar={visibleOrders} periode={selectedDate ? formatTanggalSingkatID(selectedDate) : `${MONTHS[month]} ${year}`} />
         ) : null}
 
         {isPoPage && !isLoading ? (

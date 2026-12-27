@@ -21,6 +21,12 @@ small.cp-sudah { display: block; margin-top: 5px; font-weight: 650; color: #1771
 .cm-kartu .btn:disabled, .cm-kartu .btn-sec:disabled, .cm-lembar .btn:disabled { opacity: .45; cursor: not-allowed; }
 .cm-garis { grid-column: 1 / -1; height: 8px; border-radius: 999px; background: #eceff3; overflow: hidden; }
 .cm-garis > i { display: block; height: 100%; width: 100%; border-radius: inherit; background: #1f9d63; transform-origin: left; transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+/* Kartu "Sisa DP belum lunas" */
+.dp-kartu .dp-sisa { display: block; margin: 4px 0 2px; font-size: clamp(26px, 3.2vw, 36px); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: #0f172a; }
+.dp-rinci { display: flex; gap: 36px; margin: 0; }
+.dp-rinci dt { font-size: 13px; color: #5b6675; }
+.dp-rinci dd { margin: 3px 0 0; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; color: #0f172a; }
+.dp-kartu .cm-garis > i { background: var(--il-1, #0f172a); }
 
 /* ── Lembar proses: bawah layar di HP, tengah di laptop ── */
 .cm-latar { position: fixed; inset: 0; z-index: 9600; display: flex; align-items: flex-end; justify-content: center; background: rgba(15, 23, 42, .5); }
@@ -61,6 +67,7 @@ small.cp-sudah { display: block; margin-top: 5px; font-weight: 650; color: #1771
 }
 @media (max-width: 719.98px) {
   .cm-kartu { grid-template-columns: 1fr; padding: 16px; }
+  .dp-rinci { justify-content: space-between; gap: 16px; }
   .cm-kartu .cm-aksi { flex-direction: column-reverse; }
   .cm-kartu .btn, .cm-kartu .btn-sec { width: 100%; min-height: 48px; font-size: 14.5px; }
 }
