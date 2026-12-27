@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/affiliate/icons";
 import { Empty, Pager, Search, Select, paginate, useModal, useToast } from "@/components/affiliate/ui";
+import FilterKatalogHp, { type KelompokFilter } from "@/components/affiliate/FilterKatalogHp";
 import LinkFormModal from "@/components/affiliate/LinkFormModal";
 import { affiliateFetch } from "@/lib/affiliate/client";
 import { money } from "@/lib/affiliate/format";
@@ -102,6 +103,7 @@ export default function AffiliateCatalogPage() {
   const [avail, setAvail] = useState("");
   const [sortBy, setSortBy] = useState("popular");
   const [page, setPage] = useState(1);
+  const [filterHp, setFilterHp] = useState(false);
   const { open } = useModal();
   const { toast } = useToast();
 
@@ -168,6 +170,20 @@ export default function AffiliateCatalogPage() {
 
   const pg = paginate(list, page, 8);
 
+  // HP memakai "Lihat lebih banyak": halaman sebelumnya tetap dirender, tapi disembunyikan di >= 768px (.kt-lalu).
+  const awalHalaman = (pg.page - 1) * pg.size;
+  const kartu = list.slice(0, pg.page * pg.size);
+
+  const pilih = (set: (v: string) => void) => (v: string) => { set(v); setPage(1); };
+  const kelompok: KelompokFilter[] = [
+    { judul: "Kain", value: kainF, onChange: pilih(setKainF), options: kainOptions.map((k) => [k, k]), kolom: 3 },
+    { judul: "Series", value: seriesF, onChange: pilih(setSeriesF), options: seriesOptions.map((s) => [s, s]), kolom: 3 },
+    { judul: "Harga", value: price, onChange: pilih(setPrice), options: [["0-150000", "< 150 rb"], ["150000-300000", "150 - 300 rb"], ["300000-9999999", "> 300 rb"]], kolom: 3 },
+    { judul: "Komisi", value: rate, onChange: pilih(setRate), options: [["10", "Min. 10%"], ["12", "Min. 12%"], ["14", "Min. 14%"]], kolom: 3 },
+    { judul: "Stok", value: avail, onChange: pilih(setAvail), options: [["ada", "Tersedia"], ["habis", "Habis"]], kolom: 2 },
+  ];
+  const jumlahFilter = kelompok.filter((k) => k.value).length;
+
   const reset = () => {
     setQ("");
     setCat("");
@@ -183,7 +199,40 @@ export default function AffiliateCatalogPage() {
 
   return (
     <div>
-      <div className="card">
+      {/* HP (< 768px): cari + tombol filter, kategori digeser ke samping. Selain itu: baris filter di bawahnya. */}
+      <div className="kt-hp">
+        <div className="kt-cari">
+          <Search value={q} onChange={pilih(setQ)} placeholder="Cari produk" />
+          <button type="button" className="kt-filter" onClick={() => setFilterHp(true)} aria-label="Filter" aria-haspopup="dialog">
+            <Icon name="filter" />
+            {jumlahFilter > 0 ? <b>{jumlahFilter}</b> : null}
+          </button>
+        </div>
+        <div className="kt-kategori">
+          {["", ...categories].map((c) => (
+            <button key={c} type="button" aria-pressed={cat === c} onClick={() => pilih(setCat)(c)}>{c || "Semua"}</button>
+          ))}
+        </div>
+        <div className="kt-info">
+          <b>{loading ? "Memuat katalog…" : `${list.length} produk`}</b>
+          <select value={sortBy} onChange={(e) => pilih(setSortBy)(e.target.value)} aria-label="Urutkan">
+            <option value="popular">Komisi terbesar</option>
+            <option value="rate">Persen komisi tertinggi</option>
+            <option value="price-asc">Harga terendah</option>
+            <option value="price-desc">Harga tertinggi</option>
+          </select>
+        </div>
+      </div>
+      {filterHp ? (
+        <FilterKatalogHp
+          kelompok={kelompok}
+          total={list.length}
+          onReset={() => kelompok.forEach((k) => k.onChange(""))}
+          onClose={() => setFilterHp(false)}
+        />
+      ) : null}
+
+      <div className="card kt-desk">
         <div className="filters">
           <Search value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari nama produk…" />
           <Select
@@ -250,7 +299,7 @@ export default function AffiliateCatalogPage() {
         </div>
       </div>
 
-      {pg.total === 0 ? (
+      {pg.total === 0 && !loading ? (
         <div className="card mt">
           <Empty
             icon="bag"
@@ -265,9 +314,9 @@ export default function AffiliateCatalogPage() {
         </div>
       ) : (
         <>
-          <div className="grid g4 mt">
-            {pg.rows.map((p) => (
-              <div className="card pc" key={`${p.category}::${p.name}`}>
+          <div className="grid g4 mt kt-grid">
+            {kartu.map((p, i) => (
+              <div className={`card pc${i < awalHalaman ? " kt-lalu" : ""}`} key={`${p.category}::${p.name}`}>
                 <Link href={`/affiliate/produk/${p.id}`} className="im">
                   {p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : null}
                   {p.stock > 0 && p.badge ? (
@@ -282,7 +331,7 @@ export default function AffiliateCatalogPage() {
                   {p.stock === 0 ? <span className="pc-sold">Habis</span> : null}
                 </Link>
                 <div className="bd">
-                  <div className="nm">{p.name}</div>
+                  <Link href={`/affiliate/produk/${p.id}`} className="nm">{p.name}</Link>
                   <div className="pc-meta">
                     {p.kain ? `Kain ${p.kain}` : p.category}
                     {p.series.length > 1 ? ` · ${p.series.length} series` : ""}
@@ -308,7 +357,7 @@ export default function AffiliateCatalogPage() {
                     </span>
                   </div>
                   <div className="pc-actions">
-                    <Link href={`/affiliate/produk/${p.id}`} className="pc-btn">
+                    <Link href={`/affiliate/produk/${p.id}`} className="pc-btn kt-desk">
                       Lihat Detail
                     </Link>
                     <button
@@ -332,6 +381,7 @@ export default function AffiliateCatalogPage() {
                         })
                       }
                     >
+                      <Icon name="link" className="sm" />
                       Promosikan
                     </button>
                   </div>
@@ -339,7 +389,13 @@ export default function AffiliateCatalogPage() {
               </div>
             ))}
           </div>
-          <div className="card mt">
+          {pg.page < pg.pages ? (
+            <button type="button" className="kt-lagi" onClick={() => setPage(pg.page + 1)}>
+              Lihat lebih banyak
+              <small>{kartu.length} dari {pg.total} produk</small>
+            </button>
+          ) : null}
+          <div className="card mt kt-desk">
             <Pager page={pg.page} pages={pg.pages} total={pg.total} size={pg.size} onPage={setPage} />
           </div>
         </>

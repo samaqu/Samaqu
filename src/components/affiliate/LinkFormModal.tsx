@@ -73,7 +73,7 @@ export default function LinkFormModal({ products, initialProductId }: {
 
   if (created) {
     return (
-      <div className="row" style={{ marginBottom: 14 }}>
+      <div className="row lf" style={{ marginBottom: 14 }}>
         <div className="row" style={{ marginBottom: 14, width: "100%" }}>
           <div style={{ flex: 1 }}>
             <label className="fl">Tautan Affiliate</label>
@@ -88,7 +88,7 @@ export default function LinkFormModal({ products, initialProductId }: {
   }
 
   return (
-    <div>
+    <div className="lf">
       <Field label="Pilih Produk" error={err.productId}>
         <Select
           value={productId}
@@ -120,7 +120,7 @@ export default function LinkFormModal({ products, initialProductId }: {
         />
       </Field>
 
-      <div className="row" style={{ justifyContent: "flex-end", gap: 10 }}>
+      <div className="row lf-aksi" style={{ justifyContent: "flex-end", gap: 10 }}>
         <button className="btn s" onClick={close} type="button">
           Batal
         </button>
