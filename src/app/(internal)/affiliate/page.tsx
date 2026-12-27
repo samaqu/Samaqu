@@ -81,6 +81,14 @@ const CHART_SERIES: [string, string, boolean][] = [
   ["clicks", "Klik", false],
 ];
 
+/** Angka sumbu grafik: 750000 jadi "750 rb", 1500000 jadi "1,5 jt", supaya tidak terpotong. */
+const ringkas = (v: number) =>
+  v >= 1_000_000
+    ? `${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt`
+    : v >= 1_000
+      ? `${(v / 1_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb`
+      : num(v);
+
 export default function AffiliateDashboardPage() {
   const { me } = useAffiliate();
   const [period, setPeriod] = useState("30");
@@ -242,8 +250,8 @@ export default function AffiliateDashboardPage() {
   const firstName = displayName.split(" ")[0];
 
   return (
-    <div>
-      <div className="row between wrap" style={{ marginBottom: 20, gap: 14 }}>
+    <div className="rks">
+      <div className="row between wrap rks-sapa" style={{ marginBottom: 20, gap: 14 }}>
         <div>
           <h2 style={{ fontSize: 24, fontWeight: 800, color: "#111827", letterSpacing: "-.01em" }}>
             Selamat datang kembali, {firstName}
@@ -260,7 +268,7 @@ export default function AffiliateDashboardPage() {
         />
       </div>
 
-      <div className="grid g4">
+      <div className="grid g4 rks-stat">
         <Stat
           icon="click"
           label="Total Klik"
@@ -305,7 +313,7 @@ export default function AffiliateDashboardPage() {
             />
           </div>
           <div className="cp">
-            <div style={{ height: 280 }}>
+            <div className="rks-grafik" style={{ height: 280 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="#F1F2F4" vertical={false} />
@@ -321,6 +329,7 @@ export default function AffiliateDashboardPage() {
                     tickLine={false}
                     axisLine={false}
                     width={52}
+                    tickFormatter={ringkas}
                   />
                   <Tooltip
                     contentStyle={{
@@ -392,7 +401,7 @@ export default function AffiliateDashboardPage() {
         </div>
       </div>
 
-      <div className="mt">
+      <div className="mt rks-aksi">
         <div className="card cp">
           <div className="row between wrap">
             <h3 className="b dark">Aksi Cepat</h3>
@@ -431,14 +440,15 @@ export default function AffiliateDashboardPage() {
       </div>
 
       <div className="split mt">
-        <div className="card">
+        <div className="card rks-produk">
           <div className="ch">
             <div>
               <h3>Produk dengan Performa Terbaik</h3>
               <p>{periodLabel(period, range)}</p>
             </div>
             <Link href="/affiliate/produk-saya" className="btn s sm">
-              Lihat Semua Produk
+              <span className="kt-desk">Lihat Semua Produk</span>
+              <span className="kt-hp">Semua</span>
             </Link>
           </div>
           {topProducts.length === 0 ? (
@@ -451,8 +461,8 @@ export default function AffiliateDashboardPage() {
             <Table
               columns={[
                 { label: "Produk", render: (p) => <ProductCell name={p.key} /> },
-                { label: "Klik", num: true, render: (p) => num(p.clicks) },
-                { label: "Pesanan", num: true, render: (p) => num(p.orders) },
+                { label: "Klik", labelHp: "klik", num: true, render: (p) => num(p.clicks) },
+                { label: "Pesanan", labelHp: "pesanan", num: true, render: (p) => num(p.orders) },
                 {
                   label: "Komisi",
                   num: true,
@@ -468,7 +478,8 @@ export default function AffiliateDashboardPage() {
           <div className="ch">
             <h3>Aktivitas Terbaru</h3>
             <Link href="/affiliate/notifikasi" className="btn g sm">
-              Lihat Semua Aktivitas
+              <span className="kt-desk">Lihat Semua Aktivitas</span>
+              <span className="kt-hp">Semua</span>
             </Link>
           </div>
           {activities.map((a, i) => (
@@ -493,11 +504,12 @@ export default function AffiliateDashboardPage() {
         </div>
       </div>
 
-      <div className="card mt">
+      <div className="card mt ps psn rks-pesanan">
         <div className="ch">
           <h3>Pesanan Terbaru</h3>
           <Link href="/affiliate/pesanan" className="btn s sm">
-            Lihat Semua Pesanan
+            <span className="kt-desk">Lihat Semua Pesanan</span>
+            <span className="kt-hp">Semua</span>
           </Link>
         </div>
         {recentOrders.length === 0 ? (
@@ -521,9 +533,10 @@ export default function AffiliateDashboardPage() {
                   </Link>
                 ),
               },
-              { label: "Tanggal", render: (o) => tgl(o.createdAt) },
+              { label: "Tanggal", className: "k-tgl", render: (o) => tgl(o.createdAt) },
               {
                 label: "Produk",
+                className: "k-produk",
                 render: (o) => (
                   <ProductCell
                     name={o.items[0]?.productName || "-"}
@@ -532,9 +545,11 @@ export default function AffiliateDashboardPage() {
                   />
                 ),
               },
-              { label: "Nilai Pesanan", num: true, render: (o) => money(o.subtotal) },
+              { label: "Nilai Pesanan", labelHp: "Nilai pesanan", className: "k-nilai", num: true, render: (o) => money(o.subtotal) },
               {
                 label: "Estimasi Komisi",
+                labelHp: "Estimasi komisi",
+                className: "k-nilai k-komisi",
                 num: true,
                 render: (o) => (
                   <b
@@ -549,7 +564,7 @@ export default function AffiliateDashboardPage() {
                   </b>
                 ),
               },
-              { label: "Status Pesanan", render: (o) => <Badge label={ORDER_STATUS_LABEL[o.status] || o.status} /> },
+              { label: "Status Pesanan", labelHp: "Status pesanan", className: "k-baris", render: (o) => <Badge label={ORDER_STATUS_LABEL[o.status] || o.status} /> },
             ]}
             rows={recentOrders}
           />

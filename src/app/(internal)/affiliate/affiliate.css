@@ -284,7 +284,7 @@
 
   .af-root :is(.psn,.kms,.wdr) tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}
   .af-root :is(.psn,.wdr) .t td:first-child,.af-root .kms .t .k-nomor{grid-column:1;grid-row:1}
-  .af-root :is(.psn,.wdr) .t td:first-child button,.af-root .kms .k-nomor button{font-size:clamp(14px,4vw,15px);text-align:left;white-space:nowrap}
+  .af-root :is(.psn,.wdr) .t td:first-child :is(button,a),.af-root .kms .k-nomor button{font-size:clamp(14px,4vw,15px);text-align:left;white-space:nowrap}
   .af-root :is(.psn,.kms,.wdr) .t .k-tgl{grid-column:2;grid-row:1;color:#5b5b5b;font-size:13px;line-height:22px;text-align:right}
   .af-root .psn .k-produk{grid-column:1/-1}
   .af-root .psn .k-produk .thumb{width:48px!important;height:60px!important}
@@ -308,7 +308,7 @@
   /* Lima kartu saldo: yang pertama selebar layar supaya tidak ada yang sendirian di baris terakhir. */
   .af-root .kms-stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .af-root .kms-stat .stat:first-child{grid-column:1/-1}
-  .af-root :is(.kms-stat,.wdr-stat) .stat .v{font-size:clamp(15px,5vw,19px)}
+  .af-root :is(.kms-stat,.wdr-stat,.rks-stat) .stat .v{font-size:clamp(15px,5vw,19px)}
 }
 
 /* ── Formulir Penarikan Dana versi HP ── */
@@ -339,4 +339,61 @@
   /* Tombol di kaki jendela (semua halaman portal): selebar jendela dan setinggi jempol. */
   .af-root .mf{padding:12px 16px}
   .af-root .mf .btn{flex:1 1 auto;height:48px;border-radius:14px}
+}
+
+/* ── Ringkasan versi HP (< 768px): Aksi Cepat naik ke bawah kartu angka. ── */
+@media(max-width:767px){
+  .af-root .rks{display:flex;flex-direction:column}
+  .af-root .rks>*{order:2}
+  .af-root .rks>.rks-sapa,.af-root .rks>.rks-stat{order:0}
+  .af-root .rks>.rks-aksi{order:1}
+  .af-root .rks-sapa{margin-bottom:14px!important}
+  .af-root .rks-sapa>div{width:100%}
+  .af-root .rks-sapa h2{font-size:20px!important;line-height:1.25}
+  .af-root .rks-sapa p{font-size:13px}
+  .af-root .rks-sapa .sel{width:100%!important;height:48px;border-radius:14px;font-size:16px;font-weight:600}
+
+  .af-root .rks-stat{gap:10px}
+  .af-root .rks-stat .stat .row{flex-direction:column;align-items:flex-start;gap:7px}
+  .af-root .rks-stat .stat .sub{margin:0}
+
+  .af-root .rks-aksi .card{padding:0;border:0;background:none;box-shadow:none}
+  .af-root .rks-aksi h3{font-size:17px}
+  .af-root .rks-aksi .grid{gap:10px;margin-top:10px}
+  .af-root .rks-aksi .qa{flex-direction:row;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:16px}
+  .af-root .rks-aksi .qa .b{min-width:0;font-size:13.5px;line-height:1.3}
+  .af-root .rks-aksi .qa .muted{display:none}
+  .af-root .rks-aksi .qa:active{background:#f3f4f6}
+  /* Aksi yang menghasilkan uang paling dulu: buat tautan. */
+  .af-root .rks-aksi .qa:nth-child(2){border-color:#111;background:#111;order:-1}
+  .af-root .rks-aksi .qa:nth-child(2) .b{color:#fff}
+  .af-root .rks-aksi .qa:nth-child(2) .aic{background:#fff;color:#111}
+
+  .af-root .rks .ch{flex-wrap:nowrap;padding:16px}
+  .af-root .rks .ch:has(.seg){flex-wrap:wrap}
+  .af-root .rks .ch .btn{flex:none;width:auto;height:40px;padding:0 14px;border:1px solid var(--af-bd);border-radius:12px;background:#fff;color:#111;font-size:13px}
+  .af-root .rks .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  .af-root .rks .seg button{height:42px;padding:0;font-size:13.5px}
+  .af-root .rks .cp:has(.rks-grafik){padding:12px 8px}
+  .af-root .rks-grafik{height:220px!important}
+  .af-root .rks .list-i{padding:14px 16px}
+  .af-root .rks .list-i .btn{align-self:center;height:40px;border-radius:12px}
+
+  /* Produk terbaik: nama dan komisi sebaris, klik dan pesanan di bawahnya. */
+  .af-root .rks-produk .tw{overflow:visible}
+  .af-root .rks-produk thead{display:none}
+  .af-root .rks-produk .thumb{display:none!important}
+  .af-root .rks-produk table.t,.af-root .rks-produk tbody{display:block}
+  .af-root .rks-produk tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:13px 16px;border-bottom:1px solid #f1f2f4}
+  .af-root .rks-produk tr:last-child{border-bottom:0}
+  .af-root .rks-produk .t td{min-width:0;padding:0;border:0;white-space:normal}
+  .af-root .rks-produk .t td .row .b.dark{min-width:0;font-size:14.5px}
+  .af-root .rks-produk .t td:nth-child(4){grid-row:1;grid-column:2;font-size:14.5px}
+  .af-root .rks-produk .t td:nth-child(4) b{color:#0b5a2d}
+  .af-root .rks-produk td[data-label]{color:#5b5b5b;font-size:12.5px;text-align:left}
+  .af-root .rks-produk .t td:nth-child(3){text-align:right}
+  .af-root .rks-produk td[data-label]::after{content:" " attr(data-label)}
+
+  .af-root .rks .rks-pesanan .ch{padding:4px 0 12px}
+  .af-root .rks-pesanan tbody tr:nth-child(n+4){display:none}
 }
