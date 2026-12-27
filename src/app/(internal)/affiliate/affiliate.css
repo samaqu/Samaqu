@@ -397,3 +397,39 @@
   .af-root .rks .rks-pesanan .ch{padding:4px 0 12px}
   .af-root .rks-pesanan tbody tr:nth-child(n+4){display:none}
 }
+
+/* ── Performa versi HP (< 768px): satu grafik dipilih lewat tombol, tabel jadi daftar. ── */
+@media(max-width:767px){
+  .af-root .prf-atas>.row{width:100%;gap:0}
+  .af-root .prf-atas .sel{height:48px;border-radius:14px;font-size:16px;font-weight:600}
+  .af-root .prf-atas label{flex-direction:row-reverse;justify-content:space-between;width:100%;min-height:48px;color:#111827;font-size:13.5px}
+  .af-root .prf-atas .sw{width:48px;height:28px}
+  .af-root .prf-atas .sw::before{content:"";position:absolute;inset:-8px -10px}
+  .af-root .prf-atas .sw::after{width:22px;height:22px}
+  .af-root .prf-atas .sw.on::after{left:23px}
+  .af-root .prf .stat .sub:empty{display:none}
+
+  .af-root .prf-pilih{margin-top:16px}
+  .af-root .prf .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;background:#eceef1}
+  .af-root .prf .seg button{min-height:44px;padding:0 2px;font-size:clamp(12px,3.5vw,13.5px)}
+  .af-root .prf-grafik{margin-top:10px}
+  .af-root .prf-grafik .ch{padding:14px 16px}
+  .af-root .prf-grafik .cp{padding:12px 8px}
+
+  .af-root .prf-tabel .ch{padding:16px}
+  .af-root .prf-tabel .seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .af-root .prf-tabel .tw{overflow:visible}
+  .af-root .prf-tabel thead{display:none}
+  .af-root .prf-tabel table.t,.af-root .prf-tabel tbody{display:block}
+  /* Baris 1: nama dan komisi. Baris 2: klik, pesanan, konversi. Baris 3: penjualan. */
+  .af-root .prf-tabel tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:14px 16px;border-bottom:1px solid #f1f2f4}
+  .af-root .prf-tabel tr:last-child{border-bottom:0}
+  .af-root .prf-tabel .t td{padding:0;border:0;white-space:nowrap}
+  .af-root .prf-tabel .t td:first-child{order:0;flex:1 1 55%;min-width:0;font-size:14.5px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+  .af-root .prf-tabel .t td:nth-child(6){order:1;color:#0b5a2d;font-size:14.5px}
+  .af-root .prf-tabel .t td:nth-child(6) b{color:inherit}
+  .af-root .prf-tabel .t td:nth-child(6)::after{content:"komisi";display:block;margin-top:1px;color:#5b5b5b;font-size:12px}
+  .af-root .prf-tabel td[data-label]{order:2;color:#5b5b5b;font-size:12.5px;text-align:left}
+  .af-root .prf-tabel td[data-label]::after{content:" " attr(data-label)}
+  .af-root .prf-tabel .t td:nth-child(5){order:3;flex-basis:100%}
+}

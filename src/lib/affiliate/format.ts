@@ -11,6 +11,13 @@ export function num(value: number | null | undefined): string {
   return Math.round(Number(value || 0)).toLocaleString("id-ID");
 }
 
+/** Angka sumbu grafik: 750000 jadi "750 rb", 1500000 jadi "1,5 jt", supaya tidak terpotong. */
+export function ringkas(v: number): string {
+  if (v >= 1_000_000) return `${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt`;
+  if (v >= 1_000) return `${(v / 1_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb`;
+  return num(v);
+}
+
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 export function tgl(value: string | number | Date | null | undefined): string {

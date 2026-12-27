@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import { Empty, Seg, Select, Stat, Table } from "@/components/affiliate/ui";
 import { affiliateFetch } from "@/lib/affiliate/client";
-import { money, num, pct } from "@/lib/affiliate/format";
+import { money, num, pct, ringkas } from "@/lib/affiliate/format";
 import {
   PERIOD_OPTIONS,
   dayKey,
@@ -66,6 +66,8 @@ export default function AffiliatePerformaPage() {
   const [period, setPeriod] = useState("30");
   const [by, setBy] = useState("produk");
   const [compare, setCompare] = useState(false);
+  // HP hanya menampilkan satu grafik; layar lebar tetap keempatnya.
+  const [grafikHp, setGrafikHp] = useState("sales");
   const [data, setData] = useState<PerformaPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -154,8 +156,8 @@ export default function AffiliatePerformaPage() {
   ];
 
   return (
-    <div>
-      <div className="row between wrap" style={{ marginBottom: 16, gap: 12 }}>
+    <div className="prf">
+      <div className="row between wrap prf-atas" style={{ marginBottom: 16, gap: 12 }}>
         <div className="row wrap">
           <Select value={period} onChange={setPeriod} options={PERIOD_OPTIONS} />
           <label className="row small b" style={{ gap: 8, cursor: "pointer" }}>
@@ -170,7 +172,7 @@ export default function AffiliatePerformaPage() {
         </div>
       </div>
 
-      <div className="grid g6 pg6">
+      <div className="grid g6 pg6 rks-stat">
         <Stat icon="click" label="Total Klik" value={num(series.totals.clicks)} delta={delta(series.totals.clicks, series.prevTotals.clicks)} />
         <Stat
           icon="users"
@@ -194,9 +196,16 @@ export default function AffiliatePerformaPage() {
         <Stat icon="coins" label="Total Komisi" value={money(series.totals.commission)} delta={delta(series.totals.commission, series.prevTotals.commission)} />
       </div>
 
-      <div className="grid g2 mt">
+      <div className="kt-hp prf-pilih">
+        <Seg
+          items={charts.map(([key, title]) => [key, title.replace(" per Hari", "")] as [string, string])}
+          value={grafikHp}
+          onChange={setGrafikHp}
+        />
+      </div>
+      <div className="grid g2 mt prf-grafik">
         {charts.map(([key, title, isMoney, type]) => (
-          <div className="card" key={key}>
+          <div className={`card${key === grafikHp ? "" : " kt-desk"}`} key={key}>
             <div className="ch">
               <h3>{title}</h3>
               <span className="small muted">{periodLabel(period, range)}</span>
@@ -208,7 +217,7 @@ export default function AffiliatePerformaPage() {
                     <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                       <CartesianGrid stroke="#F1F2F4" vertical={false} />
                       <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6B7280" }} tickLine={false} axisLine={false} minTickGap={18} />
-                      <YAxis tick={{ fontSize: 11, fill: "#6B7280" }} tickLine={false} axisLine={false} width={52} />
+                      <YAxis tick={{ fontSize: 11, fill: "#6B7280" }} tickLine={false} axisLine={false} width={52} allowDecimals={false} tickFormatter={ringkas} />
                       <Tooltip
                         contentStyle={{ background: "#111827", border: 0, borderRadius: 10, color: "#fff", fontSize: 12 }}
                         formatter={(value) => [
@@ -222,7 +231,7 @@ export default function AffiliatePerformaPage() {
                     <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                       <CartesianGrid stroke="#F1F2F4" vertical={false} />
                       <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6B7280" }} tickLine={false} axisLine={false} minTickGap={18} />
-                      <YAxis tick={{ fontSize: 11, fill: "#6B7280" }} tickLine={false} axisLine={false} width={52} />
+                      <YAxis tick={{ fontSize: 11, fill: "#6B7280" }} tickLine={false} axisLine={false} width={52} allowDecimals={false} tickFormatter={ringkas} />
                       <Tooltip
                         contentStyle={{ background: "#111827", border: 0, borderRadius: 10, color: "#fff", fontSize: 12 }}
                         formatter={(value) => [
@@ -240,7 +249,7 @@ export default function AffiliatePerformaPage() {
         ))}
       </div>
 
-      <div className="card mt">
+      <div className="card mt prf-tabel">
         <div className="ch">
           <h3>Performa Berdasarkan</h3>
           <Seg
@@ -268,15 +277,16 @@ export default function AffiliatePerformaPage() {
                   </span>
                 ),
               },
-              { label: "Klik", num: true, render: (r) => num(r.clicks) },
-              { label: "Pesanan", num: true, render: (r) => num(r.orders) },
+              { label: "Klik", labelHp: "klik", num: true, render: (r) => num(r.clicks) },
+              { label: "Pesanan", labelHp: "pesanan", num: true, render: (r) => num(r.orders) },
               {
                 label: "Konversi",
+                labelHp: "konversi",
                 num: true,
                 render: (r) =>
                   r.clicks ? `${((r.orders / r.clicks) * 100).toFixed(2).replace(".", ",")}%` : "—",
               },
-              { label: "Penjualan", num: true, render: (r) => money(r.sales) },
+              { label: "Penjualan", labelHp: "penjualan", num: true, render: (r) => money(r.sales) },
               { label: "Komisi", num: true, render: (r) => <b className="dark">{money(r.commission)}</b> },
             ]}
             rows={groupRows}

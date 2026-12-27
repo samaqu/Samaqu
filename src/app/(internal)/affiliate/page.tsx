@@ -21,6 +21,7 @@ import {
   money,
   num,
   pct,
+  ringkas,
   tgl,
 } from "@/lib/affiliate/format";
 import {
@@ -80,14 +81,6 @@ const CHART_SERIES: [string, string, boolean][] = [
   ["comm", "Komisi", true],
   ["clicks", "Klik", false],
 ];
-
-/** Angka sumbu grafik: 750000 jadi "750 rb", 1500000 jadi "1,5 jt", supaya tidak terpotong. */
-const ringkas = (v: number) =>
-  v >= 1_000_000
-    ? `${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt`
-    : v >= 1_000
-      ? `${(v / 1_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb`
-      : num(v);
 
 export default function AffiliateDashboardPage() {
   const { me } = useAffiliate();
