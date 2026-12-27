@@ -425,8 +425,8 @@
   .af-root .prf-tabel tr{display:flex;flex-wrap:wrap;gap:4px 14px;padding:14px 16px;border-bottom:1px solid #f1f2f4}
   .af-root .prf-tabel tr:last-child{border-bottom:0}
   .af-root .prf-tabel .t td{padding:0;border:0;white-space:nowrap}
-  .af-root .prf-tabel .t td:first-child{order:0;flex:1 1 55%;min-width:0;font-size:14.5px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
-  .af-root .prf-tabel .t td:nth-child(6){order:1;color:#0b5a2d;font-size:14.5px}
+  .af-root .prf-tabel .t td:first-child{order:0;flex:1 1 calc(100% - 130px);min-width:0;font-size:14.5px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+  .af-root .prf-tabel .t td:nth-child(6){order:1;flex:0 0 116px;color:#0b5a2d;font-size:14.5px}
   .af-root .prf-tabel .t td:nth-child(6) b{color:inherit}
   .af-root .prf-tabel .t td:nth-child(6)::after{content:"komisi";display:block;margin-top:1px;color:#5b5b5b;font-size:12px}
   .af-root .prf-tabel td[data-label]{order:2;color:#5b5b5b;font-size:12.5px;text-align:left}

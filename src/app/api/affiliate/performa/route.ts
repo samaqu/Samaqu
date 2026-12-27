@@ -12,24 +12,25 @@ import { loadAffiliateLinks, loadAffiliateOrders } from "@/lib/affiliate/queries
 
 const DAY_NAMES = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
+const DAY_MS = 86_400_000;
+
+/** Waktu WIB dibaca lewat getter UTC, supaya hasilnya tidak bergantung zona waktu server. */
+function wib(value: string | Date): Date {
+  return new Date(new Date(value).getTime() + 7 * 3_600_000);
+}
+
 function dayKey(value: string | Date): string {
-  const d = typeof value === "string" ? new Date(value) : value;
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return wib(value).toISOString().slice(0, 10);
 }
 
 function buildDays(from: Date, to: Date): { key: string; label: string }[] {
   const days: { key: string; label: string }[] = [];
-  const cursor = new Date(from);
-  cursor.setHours(0, 0, 0, 0);
-  while (cursor <= to) {
+  for (let t = from.getTime(); t <= to.getTime(); t += DAY_MS) {
+    const day = wib(new Date(t));
     days.push({
-      key: dayKey(cursor),
-      label: `${cursor.getDate()} ${DAY_NAMES[cursor.getDay()]}`.trim(),
+      key: dayKey(new Date(t)),
+      label: `${day.getUTCDate()} ${DAY_NAMES[day.getUTCDay()]}`,
     });
-    cursor.setDate(cursor.getDate() + 1);
   }
   return days;
 }
@@ -45,11 +46,8 @@ export async function GET(req: NextRequest) {
   const days = Number(req.nextUrl.searchParams.get("days") || 30);
   const safeDays = [7, 30, 90].includes(days) ? days : 30;
 
-  const to = new Date();
-  const from = new Date();
-  from.setDate(from.getDate() - (safeDays - 1));
-  from.setHours(0, 0, 0, 0);
-  to.setHours(23, 59, 59, 999);
+  const to = new Date(`${dayKey(new Date())}T23:59:59.999+07:00`);
+  const from = new Date(to.getTime() + 1 - safeDays * DAY_MS);
 
   const [{ data: clickRows }, orders, links] = await Promise.all([
     supabase

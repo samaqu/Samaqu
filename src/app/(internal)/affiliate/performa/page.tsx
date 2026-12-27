@@ -69,16 +69,27 @@ export default function AffiliatePerformaPage() {
   // HP hanya menampilkan satu grafik; layar lebar tetap keempatnya.
   const [grafikHp, setGrafikHp] = useState("sales");
   const [data, setData] = useState<PerformaPayload | null>(null);
+  // Periode milik isi tabel saat ini. Beda dengan `period` = tabel masih menunggu data periode baru.
+  const [tablePeriod, setTablePeriod] = useState("");
+  const [failedPeriod, setFailedPeriod] = useState("");
   const [loading, setLoading] = useState(true);
 
+  // `series` selalu 90 hari dan disaring di sini; from/to hanya memengaruhi tabel pengelompokan.
   useEffect(() => {
     let alive = true;
+    const r = rangeFor(period);
+    setFailedPeriod("");
     (async () => {
       try {
-        const json = await affiliateFetch<PerformaPayload>("/api/affiliate/performa?days=90");
-        if (alive) setData(json);
+        const json = await affiliateFetch<PerformaPayload>(
+          `/api/affiliate/performa?days=90&from=${encodeURIComponent(r.from.toISOString())}&to=${encodeURIComponent(r.to.toISOString())}`,
+        );
+        if (!alive) return;
+        setData(json);
+        setTablePeriod(period);
       } catch (e) {
         console.error("[AFFILIATE] Gagal memuat performa:", e);
+        if (alive) setFailedPeriod(period);
       } finally {
         if (alive) setLoading(false);
       }
@@ -86,7 +97,7 @@ export default function AffiliatePerformaPage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [period]);
 
   const range = useMemo(() => rangeFor(period), [period]);
   const prev = useMemo(() => prevRange(range), [range]);
@@ -251,7 +262,10 @@ export default function AffiliatePerformaPage() {
 
       <div className="card mt prf-tabel">
         <div className="ch">
-          <h3>Performa Berdasarkan</h3>
+          <div>
+            <h3>Performa Berdasarkan</h3>
+            <p>{periodLabel(period, range)}</p>
+          </div>
           <Seg
             items={[
               ["produk", "Produk"],
@@ -264,7 +278,11 @@ export default function AffiliatePerformaPage() {
           />
         </div>
 
-        {groupRows.length === 0 ? (
+        {failedPeriod === period ? (
+          <Empty icon="chart" title="Tabel gagal dimuat" text="Periksa koneksi, lalu pilih periode lagi." />
+        ) : tablePeriod !== period ? (
+          <div className="cp muted small">Memuat tabel…</div>
+        ) : groupRows.length === 0 ? (
           <Empty icon="chart" title="Belum ada data pada periode ini" text="Buat tautan referral untuk mulai mengumpulkan data." />
         ) : (
           <Table
