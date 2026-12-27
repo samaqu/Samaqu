@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { affiliateSession, affiliateUnauthorized } from "@/lib/affiliate/auth";
 import { syncCommissionsForAffiliate } from "@/lib/affiliate/commission";
 import { getAffiliateSettings } from "@/lib/affiliate/settings";
+import { groupPerforma } from "@/lib/affiliate/performa-group";
 import { loadAffiliateLinks, loadAffiliateOrders } from "@/lib/affiliate/queries";
 
 /**
@@ -60,7 +61,6 @@ export async function GET(req: NextRequest) {
   ]);
 
   const clicks = (clickRows || []) as { created_at: string; link_id: string | null }[];
-  const linkMap = new Map(links.map((l) => [l.id, l]));
 
   // Rentang opsional untuk tabel pengelompokan (produk/tautan/kampanye/sumber).
   // Grafik tetap memakai jendela `days` (7/30/90) supaya series-nya utuh.
@@ -101,74 +101,10 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  // Pengelompokan: per produk / tautan / kampanye / sumber
-  const group = (keyOf: (order: (typeof rangeOrders)[number]) => string | null) => {
-    const map = new Map<string, { orders: number; sales: number; commission: number }>();
-    for (const order of rangeOrders) {
-      const key = keyOf(order);
-      if (!key) continue;
-      const current = map.get(key) || { orders: 0, sales: 0, commission: 0 };
-      current.orders += 1;
-      if (!["dibatalkan", "pending"].includes(order.status)) {
-        current.sales += Number(order.subtotal || 0);
-      }
-      if (order.commission && order.commission.status !== "ditolak") {
-        current.commission += Number(order.commission.amount || 0);
-      }
-      map.set(key, current);
-    }
-    return Array.from(map.entries()).map(([key, value]) => ({ key, ...value }));
-  };
-
-  const commissionLinkByOrder = new Map(
-    orders.filter((o) => o.commission?.link_id).map((o) => [o.id, o.commission!.link_id as string]),
-  );
-
-  const byProduct = group((order) => {
-    const link = commissionLinkByOrder.get(order.id);
-    return link ? linkMap.get(link)?.product_name || null : null;
-  });
-  const byLink = group((order) => {
-    const link = commissionLinkByOrder.get(order.id);
-    return link ? linkMap.get(link)?.code || null : null;
-  });
-  const byCampaign = group((order) => {
-    const link = commissionLinkByOrder.get(order.id);
-    return link ? linkMap.get(link)?.campaign || null : null;
-  });
-  const bySource = group((order) => {
-    const link = commissionLinkByOrder.get(order.id);
-    return link ? linkMap.get(link)?.source || null : null;
-  });
-
-  // Klik per tautan
-  const clicksByLink = new Map<string, number>();
-  for (const click of rangeClicks) {
-    if (!click.link_id) continue;
-    clicksByLink.set(click.link_id, (clicksByLink.get(click.link_id) || 0) + 1);
-  }
-
-  const clicksByProduct = new Map<string, number>();
-  for (const link of links) {
-    if (!link.product_id || !link.product_name) continue;
-    clicksByProduct.set(
-      link.product_name,
-      (clicksByProduct.get(link.product_name) || 0) + (clicksByLink.get(link.id) || 0),
-    );
-  }
-
   return NextResponse.json({
     days: safeDays,
     series,
-    byProduct: byProduct.map((row) => ({ ...row, clicks: clicksByProduct.get(row.key) || 0 })),
-    byLink: byLink.map((row) => ({
-      ...row,
-      clicks: links
-        .filter((l) => l.code === row.key)
-        .reduce((sum, l) => sum + (clicksByLink.get(l.id) || 0), 0),
-    })),
-    byCampaign,
-    bySource,
+    ...groupPerforma(links, rangeClicks, rangeOrders),
     totals: {
       clicks: clicks.length,
       orders: orders.length,
