@@ -42,6 +42,9 @@ export async function POST(request: NextRequest) {
   revalidatePath("/[locale]/open-order", "page");
   // Halaman form promo Free Cover Hanger.
   revalidatePath("/[locale]/promo/free-cover-hanger/pesan", "page");
+  // Data katalog + pengaturan yang dibaca browser pengunjung.
+  revalidatePath("/api/toko/katalog");
+  revalidatePath("/api/toko/setting");
   // Daftar URL ikut segar saat produk ditambah/berubah status.
   revalidatePath("/sitemap.xml");
 

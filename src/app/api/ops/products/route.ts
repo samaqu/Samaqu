@@ -175,7 +175,10 @@ async function withTotals(admin: ReturnType<typeof getSupabaseAdmin>, products: 
 export async function GET(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
   const admin = getSupabaseAdmin();
-  const { data, error } = await admin.from("products").select("*, jenis_kain(*)").order("name", { ascending: true });
+  const { data, error } = await admin
+    .from("products")
+    .select("id, sku, name, hpp, price, initial_stock, product_type, category, series, colors, image, is_published, jenis_kain_id, jenis_kain(*)")
+    .order("name", { ascending: true });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const items = await withTotals(admin, data || []);
   // Urutan tampil pakai aturan bersama dengan Laporan Stok: kategori → jenis kain (A-Z)

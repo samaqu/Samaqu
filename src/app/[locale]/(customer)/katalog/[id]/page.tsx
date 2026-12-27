@@ -13,7 +13,7 @@ import { CartBadge } from "@/components/CartBadge";
 import { EVENT_BUKA_TANYA } from "@/components/chat/TombolChatHp";
 import RobotHp from "@/components/chat/RobotHp";
 import { colorMap, isPlaceholderHex, type Product, type MediaItem } from "@/lib/katalog-data";
-import { getCatalogProductById, getAvailableSeries, getRelatedProducts, getLenganPendekModel, type ModelOption, type SeriesOption } from "@/lib/db";
+import { getCatalogImages, getCatalogProductById, getAvailableSeries, getRelatedProducts, getLenganPendekModel, type ModelOption, type SeriesOption } from "@/lib/db";
 import { LENGAN_PANJANG, LENGAN_PENDEK } from "@/lib/lengan-pendek";
 import { relatedProductTitle } from "@/lib/related-products";
 import { cloudinaryUrl } from "@/lib/cloudinary";
@@ -388,15 +388,15 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     });
   }, [product?.id, product?.series, catalogSizes]);
 
-  // Fetch images from Supabase product_images table
+  // Foto galeri (`product_images`) dari katalog yang di-cache
   useEffect(() => {
     if (!id) return;
-    supabase.from("product_images").select("url, color, is_video, display_order").eq("product_id", id).order("display_order").then(({ data }) => {
-      if (data && data.length > 0) {
+    getCatalogImages(id).then((data) => {
+      if (data.length > 0) {
         const items: MediaItem[] = data.map((d) => ({
           src: d.url,
           type: d.is_video ? "video" as const : "image" as const,
-          color: d.color,
+          color: d.color ?? undefined,
         }));
         setSupabaseMedia(items);
       }
@@ -420,12 +420,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           setColorHex(map);
         });
         // Fetch gallery for the new product
-        supabase.from("product_images").select("url, color, is_video, display_order").eq("product_id", activeSeriesId).order("display_order").then(({ data }) => {
-          if (data && data.length > 0) {
+        getCatalogImages(activeSeriesId).then((data) => {
+          if (data.length > 0) {
             const items: MediaItem[] = data.map((d) => ({
               src: d.url,
               type: d.is_video ? "video" as const : "image" as const,
-              color: d.color,
+              color: d.color ?? undefined,
             }));
             setSupabaseMedia(items);
           } else {

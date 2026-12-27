@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { supabase } from "@/lib/supabase";
+import { ambilSetting } from "@/lib/toko-cache";
 import { SITE_URL } from "@/lib/site-config";
 import {
   flushMetaPixelQueue,
@@ -97,11 +97,7 @@ async function fetchConfig(): Promise<MetaPixelConfig | null> {
   if (cachedConfig && now - cacheTimestamp < CACHE_TTL) return cachedConfig;
 
   try {
-    const { data } = await supabase
-      .from("store_settings")
-      .select("meta_pixel_id, meta_pixel_enabled, meta_test_event_code")
-      .eq("id", 1)
-      .maybeSingle();
+    const data = await ambilSetting();
 
     const dbPixelId = validPixelId(data?.meta_pixel_id);
     const envPixelId = validPixelId(ENV_PIXEL_ID);

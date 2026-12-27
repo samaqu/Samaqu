@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import type { Product, JenisKain } from "./katalog-data";
+import { ambilKatalog, bacaKatalog, type KatalogData, type KatalogImage } from "./toko-cache";
 import { pickRelatedProducts } from "./related-products";
 
 export interface DbProduct {
@@ -174,57 +175,38 @@ export async function getProductById(id: string): Promise<Product | null> {
  * karena dipakai riwayat pesanan (akun/pesanan) yang tidak boleh rusak kalau produk
  * disembunyikan di kemudian hari.
  */
-export async function getCatalogProducts(category?: string): Promise<Product[]> {
+export async function getCatalogProducts({ langsung = false }: { langsung?: boolean } = {}): Promise<Product[]> {
   try {
-    let query = supabase
-      .from("products")
-      .select("*, jenis_kain(*)")
-      .eq("is_published", true)
-      .order("created_at", { ascending: true });
-
-    if (category && category !== "Semua") {
-      query = query.eq("category", category);
-    }
-
-    const { data, error } = await query;
-    if (error) {
-      console.error("[getCatalogProducts] Supabase error:", error.message, error);
-      return [];
-    }
-
-    const products = (data as DbProduct[]).map(dbProductToProduct);
-
-    // Media asli dari `product_images` (punya flag `is_video`) supaya video ikut tampil di
-    // galeri Open Order. Query terpisah — sama polanya dengan halaman detail katalog — jadi
-    // tidak bergantung pada resolusi relasi embed PostgREST.
-    const ids = products.map((p) => p.id);
-    if (ids.length > 0) {
-      const { data: imageRows, error: imageError } = await supabase
-        .from("product_images")
-        .select("product_id, url, is_video, display_order")
-        .in("product_id", ids)
-        .order("display_order");
-
-      if (imageError) {
-        console.error("[getCatalogProducts] Gagal ambil product_images:", imageError.message);
-      } else if (imageRows && imageRows.length > 0) {
-        const mediaByProduct = new Map<string, { src: string; type: "image" | "video" }[]>();
-        for (const row of imageRows as { product_id: string; url: string; is_video: boolean | null }[]) {
-          if (!row.url) continue;
-          const list = mediaByProduct.get(row.product_id) ?? [];
-          list.push({ src: row.url, type: row.is_video ? "video" : "image" });
-          mediaByProduct.set(row.product_id, list);
-        }
-        for (const product of products) {
-          const media = mediaByProduct.get(product.id);
-          if (media && media.length > 0) product.media = media;
-        }
-      }
-    }
-
-    return products;
+    // Media asli dari `product_images` (punya flag `is_video`) supaya video ikut tampil di galeri Open Order.
+    const data = await (langsung ? bacaKatalog() : ambilKatalog());
+    const media = mediaPerProduk(data);
+    return data.products.map((row) => {
+      const product = dbProductToProduct(row);
+      return { ...product, media: media.get(product.id) ?? product.media };
+    });
   } catch (err) {
-    console.error("[getCatalogProducts] Unexpected error:", err);
+    console.error("[getCatalogProducts] Gagal memuat katalog:", err);
+    return [];
+  }
+}
+
+function mediaPerProduk(data: KatalogData) {
+  const map = new Map<string, { src: string; type: "image" | "video" }[]>();
+  for (const row of data.images) {
+    if (!row.url) continue;
+    const list = map.get(row.product_id) ?? [];
+    list.push({ src: row.url, type: row.is_video ? "video" : "image" });
+    map.set(row.product_id, list);
+  }
+  return map;
+}
+
+/** Foto/video galeri satu produk katalog, urut tampil. */
+export async function getCatalogImages(productId: string): Promise<KatalogImage[]> {
+  try {
+    return (await ambilKatalog()).images.filter((row) => row.product_id === productId);
+  } catch (err) {
+    console.error("[getCatalogImages] Gagal memuat foto:", err);
     return [];
   }
 }
@@ -234,32 +216,10 @@ export async function getCatalogProducts(category?: string): Promise<Product[]> 
  * Terpisah dari `getProductById()` yang tetap tanpa filter (dipakai checkout/keranjang).
  */
 export async function getCatalogProductById(id: string): Promise<Product | null> {
-  const { data, error } = await supabase
-    .from("products")
-    .select("*, jenis_kain(*)")
-    .eq("id", id)
-    .eq("is_published", true)
-    .maybeSingle();
-
-  if (error || !data) return null;
-
-  const { data: images } = await supabase
-    .from("product_images")
-    .select("url, is_video, color, display_order")
-    .eq("product_id", id)
-    .order("display_order");
-
-  const product = dbProductToProduct(data as DbProduct);
-
-  if (images && images.length > 0) {
-    product.media = images.map((img: { url: string; is_video: boolean }) => ({
-      src: img.url,
-      type: (img.is_video ? "video" : "image") as "video" | "image",
-    }));
-    product.images = images.map((img: { url: string }) => img.url);
-  }
-
-  return product;
+  const product = (await getCatalogProducts()).find((p) => p.id === id);
+  if (!product) return null;
+  const images = await getCatalogImages(id);
+  return images.length > 0 ? { ...product, images: images.map((img) => img.url) } : product;
 }
 
 /**
@@ -272,56 +232,12 @@ export async function getCatalogProductById(id: string): Promise<Product | null>
  */
 export async function getRelatedProducts(current: Product, limit = 4): Promise<Product[]> {
   if (!current) return [];
-  try {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*, jenis_kain(*)")
-      .eq("is_published", true)
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      console.error("[getRelatedProducts] Supabase error:", error.message, error);
-      return [];
-    }
-    if (!data) return [];
-
-    const pool = (data as DbProduct[]).map(dbProductToProduct);
-    const picked = pickRelatedProducts(current, pool, limit);
-    if (picked.length === 0) return [];
-
-    // Foto kartu = foto utama produk terpilih (`product_images`, display_order menaik).
-    const ids = picked.map((p) => p.id);
-    const { data: imageRows, error: imageError } = await supabase
-      .from("product_images")
-      .select("product_id, url, is_video, display_order")
-      .in("product_id", ids)
-      .order("display_order");
-
-    if (imageError) {
-      console.error("[getRelatedProducts] Gagal ambil product_images:", imageError.message);
-    } else if (imageRows && imageRows.length > 0) {
-      const mediaByProduct = new Map<string, { src: string; type: "image" | "video" }[]>();
-      for (const row of imageRows as { product_id: string; url: string; is_video: boolean | null }[]) {
-        if (!row.url) continue;
-        const list = mediaByProduct.get(row.product_id) ?? [];
-        list.push({ src: row.url, type: row.is_video ? "video" : "image" });
-        mediaByProduct.set(row.product_id, list);
-      }
-      for (const product of picked) {
-        const media = mediaByProduct.get(product.id);
-        if (media && media.length > 0) {
-          product.media = media;
-          product.images = media.map((m) => m.src);
-          product.image = media.find((m) => m.type === "image")?.src || media[0].src;
-        }
-      }
-    }
-
-    return picked;
-  } catch (err) {
-    console.error("[getRelatedProducts] Unexpected error:", err);
-    return [];
-  }
+  // Foto kartu = foto utama produk terpilih (`product_images`, display_order menaik).
+  return pickRelatedProducts(current, await getCatalogProducts(), limit).map((product) => {
+    const media = product.media;
+    if (!media?.length) return product;
+    return { ...product, images: media.map((m) => m.src), image: media.find((m) => m.type === "image")?.src || media[0].src };
+  });
 }
 
 export async function getTestimonials(category?: string, type?: string) {
@@ -361,39 +277,24 @@ export interface SeriesOption {
 export async function getAvailableSeries(jenisKainId: string | null | undefined, color: string, category?: string, seriesName?: string, productName?: string): Promise<SeriesOption[]> {
   if (!jenisKainId && !seriesName) return [];
 
-  let query = supabase
-    .from("products")
-    .select("id, name, series, price, minimum_price, create_your_price_enabled")
-    // Series yang tidak tampil di website tidak ditawarkan: URL-nya akan 404 kalau dipilih.
-    .eq("is_published", true);
-
-  if (jenisKainId) {
-    query = query.eq("jenis_kain_id", jenisKainId);
-  } else if (seriesName) {
-    query = query.eq("series", seriesName);
-  }
-
-  // Thobe: filter by product name (warna) supaya series dari warna lain tidak muncul
-  if (category === "Thobe" && productName) {
-    query = query.eq("name", productName);
-  } else if (category !== "Thobe") {
-    query = query.contains("colors", [color]);
-  }
-
-  const { data, error } = await query.order("created_at");
-
-  if (error || !data) return [];
+  // Hanya series yang tampil di website: URL series lain akan 404 kalau dipilih.
+  const { products } = await ambilKatalog().catch(() => ({ products: [] as DbProduct[] }));
+  const data = products.filter(
+    (p) =>
+      (jenisKainId ? p.jenis_kain_id === jenisKainId : p.series === seriesName) &&
+      // Thobe: filter nama produk (warna) supaya series dari warna lain tidak muncul.
+      (category === "Thobe" && productName ? p.name === productName : category === "Thobe" || (p.colors ?? []).includes(color)),
+  );
 
   // Deduplicate: jika ada 2+ produk dengan series name yang sama, ambil yang pertama
   const seen = new Set<string>();
   return data
-    .filter((p: { series: string | null }) => p.series)
-    .filter((p: { series: string }) => {
-      if (seen.has(p.series)) return false;
+    .filter((p) => {
+      if (!p.series || seen.has(p.series)) return false;
       seen.add(p.series);
       return true;
     })
-    .map((p: { id: string; name: string; series: string; price: number; minimum_price: number | null; create_your_price_enabled: boolean }) => ({
+    .map((p) => ({
       id: p.id,
       name: p.name,
       series: p.series!,

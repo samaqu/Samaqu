@@ -155,7 +155,7 @@ export default function PromoFchSettingsForm() {
     // Produk yang bisa diatur di promo = produk yang AKTIF di katalog (`is_published = true`).
     // Halaman pesan promo juga hanya menarik produk aktif, jadi daftar di sini mencerminkan
     // isi promo yang sebenarnya. Produk nonaktif (mis. Kabak, Cover & Hanger) tidak ditampilkan.
-    getCatalogProducts()
+    getCatalogProducts({ langsung: true })
       .then((rows) => {
         if (active) setProducts(rows);
       })

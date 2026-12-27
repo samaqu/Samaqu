@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -12,6 +13,11 @@ import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, localeAlternates } from "@/lib/s
  */
 export const revalidate = 86400;
 
+/** Satu query dipakai bersama metadata dan halaman dalam satu render. */
+const bacaProduk = cache(async (id: string) =>
+  supabase.from("products").select("id, name, description, category, image, price, colors").eq("id", id).eq("is_published", true).maybeSingle(),
+);
+
 /** Semua produk terbit diprerender saat build; produk baru dibuat on-demand lalu di-cache. */
 export async function generateStaticParams() {
   const { data } = await supabase.from("products").select("id").eq("is_published", true);
@@ -20,7 +26,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; id: string }> }): Promise<Metadata> {
   const { locale, id } = await params;
-  const { data: product } = await supabase.from("products").select("id, name, description, category, image, price, colors").eq("id", id).eq("is_published", true).maybeSingle();
+  const { data: product } = await bacaProduk(id);
 
   if (!product) {
     return { title: "Produk Tidak Ditemukan — SAMAQU" };
@@ -60,7 +66,7 @@ export default async function ProductLayout({
   params: Promise<{ locale: string; id: string }>;
 }) {
   const { locale, id } = await params;
-  const { data: product } = await supabase.from("products").select("id, name, description, category, image, price, colors").eq("id", id).eq("is_published", true).maybeSingle();
+  const { data: product } = await bacaProduk(id);
   // Produk belum "tampil di website" (atau tidak ada) → 404 untuk customer.
   if (!product) notFound();
 

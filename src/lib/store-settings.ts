@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "./supabase";
+import { ambilSetting } from "./toko-cache";
 import { OPEN_ORDER_PERIOD, DEFAULT_OPEN_ORDER_ADDON_WEIGHT } from "./open-order-config";
 
 interface StoreSettings {
@@ -58,7 +58,7 @@ export function useStoreSettings() {
   useEffect(() => {
     async function fetchSettings() {
       try {
-        const { data } = await supabase.from("store_settings").select("*").eq("id", 1).single();
+        const data = (await ambilSetting()) as (Partial<StoreSettings> & { enabled_couriers?: string | string[] }) | null;
         if (data) {
           let couriers = DEFAULTS.enabled_couriers;
           if (data.enabled_couriers) {
