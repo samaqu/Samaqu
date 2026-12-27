@@ -12,7 +12,8 @@ import type { AffiliateWithdrawalRow } from "@/lib/affiliate/types";
  * Aturan:
  *  - Backend yang memvalidasi saldo (tidak ada angka dari browser yang dipercaya).
  *  - Saldo "tersedia" = komisi yang disetujui dikurangi pencairan yang sedang berjalan,
- *    sehingga dua pengajuan tidak bisa memakai saldo yang sama.
+ *    sehingga dua pengajuan tidak bisa memakai saldo yang sama. Pengajuan yang datang
+ *    bersamaan ditahan trigger `trg_jaga_saldo_penarikan` di database.
  *  - Pengajuan YANG DISETUJUI admin belum berarti uang sudah ditransfer:
  *    statusnya `diproses` dulu, baru `berhasil` setelah admin mencatat bukti pembayaran.
  */
@@ -135,6 +136,12 @@ export async function POST(req: NextRequest) {
     .select()
     .maybeSingle();
 
+  if (error?.message.includes("SALDO_KURANG")) {
+    return NextResponse.json(
+      { error: "Jumlah melebihi saldo tersedia. Muat ulang halaman untuk melihat saldo terbaru." },
+      { status: 409 },
+    );
+  }
   if (error) {
     console.error("[affiliate] Gagal membuat pengajuan pencairan:", error.message);
     return NextResponse.json({ error: "Gagal membuat pengajuan pencairan." }, { status: 500 });
@@ -192,10 +199,25 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  await supabase
+  // Hanya kalau masih "menunggu" saat disimpan: admin bisa saja baru memprosesnya.
+  const { data: cancelled, error } = await supabase
     .from("affiliate_withdrawals")
     .update({ status: "ditolak", reason: "Dibatalkan oleh affiliate.", updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("status", "menunggu")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("[affiliate] Gagal membatalkan pencairan:", error.message);
+    return NextResponse.json({ error: "Gagal membatalkan penarikan." }, { status: 500 });
+  }
+  if (!cancelled) {
+    return NextResponse.json(
+      { error: "Penarikan yang sudah diproses tidak dapat dibatalkan." },
+      { status: 409 },
+    );
+  }
 
   await supabase.from("affiliate_withdrawal_events").insert({
     withdrawal_id: id,

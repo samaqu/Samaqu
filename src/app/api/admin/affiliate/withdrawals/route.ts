@@ -174,12 +174,20 @@ export async function PATCH(req: NextRequest) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
+    // Status harus masih sama seperti saat dibaca, supaya "bayar" dua kali tidak memotong komisi dua kali.
+    .eq("status", row.status)
     .select()
     .maybeSingle();
 
   if (error) {
     console.error("[affiliate-admin] Gagal mengubah pengajuan pencairan:", error.message);
     return NextResponse.json({ error: "Gagal menyimpan perubahan." }, { status: 500 });
+  }
+  if (!data) {
+    return NextResponse.json(
+      { error: "Status pencairan ini baru saja berubah. Muat ulang halaman lalu periksa lagi." },
+      { status: 409 },
+    );
   }
 
   await supabase.from("affiliate_withdrawal_events").insert({
