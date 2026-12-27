@@ -48,6 +48,7 @@ export default function AffiliateSettingsPage() {
   const [pw, setPw] = useState({ cur: "", next: "", cf: "" });
   const [pwErr, setPwErr] = useState<Record<string, string>>({});
   const [showPw, setShowPw] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
 
   const [prefs, setPrefs] = useState({ pesanan: true, komisi: true, penarikan: true, promo: false });
 
@@ -168,6 +169,8 @@ export default function AffiliateSettingsPage() {
     if (!pw.cur) next.cur = "Kata sandi saat ini wajib diisi.";
     if (pw.next.length < 8 || !/\d/.test(pw.next) || !/[a-zA-Z]/.test(pw.next)) {
       next.next = "Minimal 8 karakter, kombinasi huruf dan angka.";
+    } else if (pw.next === pw.cur) {
+      next.next = "Kata sandi baru harus berbeda dari yang sekarang.";
     }
     if (pw.cf !== pw.next) next.cf = "Konfirmasi tidak sama dengan kata sandi baru.";
     setPwErr(next);
@@ -176,13 +179,40 @@ export default function AffiliateSettingsPage() {
       return;
     }
 
-    const { error } = await supabase.auth.updateUser({ password: pw.next });
-    if (error) {
-      toast(error.message || "Gagal mengubah kata sandi", "err");
-      return;
+    setSavingPw(true);
+    try {
+      // updateUser tidak memeriksa kata sandi lama, jadi dibuktikan dulu dengan masuk ulang.
+      // Email dari sesi, bukan dari tabel affiliate: itu yang dipakai untuk masuk.
+      const { data } = await supabase.auth.getSession();
+      const email = data.session?.user.email;
+      if (!email) {
+        toast("Sesi berakhir. Silakan masuk lagi.", "err");
+        return;
+      }
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: pw.cur });
+      if (signInError) {
+        if (signInError.code === "invalid_credentials") setPwErr({ cur: "Kata sandi saat ini salah." });
+        toast(
+          signInError.code === "invalid_credentials"
+            ? "Kata sandi saat ini salah"
+            : signInError.status === 429
+              ? "Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi."
+              : "Kata sandi belum bisa diperiksa. Periksa koneksi, lalu coba lagi.",
+          "err",
+        );
+        return;
+      }
+
+      const { error } = await supabase.auth.updateUser({ password: pw.next });
+      if (error) {
+        toast(error.message || "Gagal mengubah kata sandi", "err");
+        return;
+      }
+      setPw({ cur: "", next: "", cf: "" });
+      toast("Kata sandi berhasil diubah");
+    } finally {
+      setSavingPw(false);
     }
-    setPw({ cur: "", next: "", cf: "" });
-    toast("Kata sandi berhasil diubah");
   };
 
   const togglePref = (key: keyof typeof prefs) => {
@@ -446,8 +476,8 @@ export default function AffiliateSettingsPage() {
                 </div>
               </Field>
             ))}
-            <button className="btn p" onClick={savePassword} type="button">
-              Ubah Kata Sandi
+            <button className="btn p" onClick={savePassword} disabled={savingPw} type="button">
+              {savingPw ? "Memeriksa…" : "Ubah Kata Sandi"}
             </button>
           </div>
         ) : null}
