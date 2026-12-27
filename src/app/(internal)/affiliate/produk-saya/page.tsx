@@ -96,7 +96,7 @@ export default function AffiliateMyProductsPage() {
   const pg = paginate(list, page, 8);
 
   return (
-    <div className="card">
+    <div className="card ps">
       <div className="ch">
         <div>
           <h3>Daftar Produk Affiliate</h3>
@@ -108,7 +108,7 @@ export default function AffiliateMyProductsPage() {
         </Link>
       </div>
 
-      <div style={{ padding: "0 16px" }}>
+      <div className="ps-tab" style={{ padding: "0 16px" }}>
         <Tabs
           items={[
             ["all", "Semua Produk", counts.all],
@@ -168,11 +168,11 @@ export default function AffiliateMyProductsPage() {
                     <td>
                       <ProductCell name={item.name} category={item.category} image={item.image} />
                     </td>
-                    <td>{money(item.price)}</td>
-                    <td className="num">{num(item.links)}</td>
-                    <td className="num">{num(item.clicks)}</td>
-                    <td className="num">{num(item.orders)}</td>
-                    <td>
+                    <td className="ps-harga">{money(item.price)}</td>
+                    <td className="num" data-label="Tautan">{num(item.links)}</td>
+                    <td className="num" data-label="Klik">{num(item.clicks)}</td>
+                    <td className="num" data-label="Pesanan">{num(item.orders)}</td>
+                    <td className="ps-status">
                       <button
                         className={`sw ${item.promoted ? "on" : ""}`}
                         onClick={() => toggle(item)}
@@ -181,7 +181,7 @@ export default function AffiliateMyProductsPage() {
                       />{" "}
                       <span className="small muted">{item.promoted ? "Aktif" : "Nonaktif"}</span>
                     </td>
-                    <td>
+                    <td className="ps-aksi">
                       <div className="row" style={{ gap: 4 }}>
                         <Link
                           href={`/affiliate/produk/${item.productId}`}
@@ -189,12 +189,15 @@ export default function AffiliateMyProductsPage() {
                           title="Lihat Detail"
                         >
                           <Icon name="eye" className="sm" />
+                          <span className="kt-hp">Detail</span>
                         </Link>
                         <Link href="/affiliate/tautan" className="btn s sm" title="Buat tautan">
                           <Icon name="link" className="sm" />
+                          <span className="kt-hp">Tautan</span>
                         </Link>
                         <Link href="/affiliate/performa" className="btn s sm" title="Lihat performa">
                           <Icon name="chart" className="sm" />
+                          <span className="kt-hp">Performa</span>
                         </Link>
                         <button
                           className="btn s sm"
@@ -204,6 +207,7 @@ export default function AffiliateMyProductsPage() {
                           type="button"
                         >
                           <Icon name="trash" className="sm" />
+                          <span className="kt-hp">Hapus</span>
                         </button>
                       </div>
                     </td>

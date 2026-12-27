@@ -195,3 +195,54 @@
   .af-root .pd-bar .btn.p:active{background:#3a3b3f;transform:scale(.98)}
   .af-root .pd button:focus-visible,.af-root .pd a:focus-visible{outline:2px solid #111;outline-offset:2px}
 }
+
+/* ── Produk Saya versi HP (< 768px): tiap baris tabel disusun jadi kartu. ── */
+@media(max-width:767px){
+  .af-root .ps{border:0;background:none;box-shadow:none}
+  .af-root .ps .ch{padding:0;border:0}
+  .af-root .ps .ch h3{font-size:17px}
+  .af-root .ps .ch p{font-size:13px}
+  .af-root .ps .ch .btn{width:100%;height:48px;border-radius:15px;background:#111;font-size:14.5px}
+  .af-root .ps .ps-tab{margin:14px -16px 0}
+  .af-root .ps .tabs{gap:8px;border:0}
+  .af-root .ps .tabs::-webkit-scrollbar{display:none}
+  .af-root .ps .tab{flex:none;height:40px;padding:0 14px;border:1px solid var(--af-bd);border-radius:99px;background:#fff;color:#111827}
+  .af-root .ps .tab.on{border-color:#111;background:#111;color:#fff}
+  .af-root .ps .tab.on .c{background:#fff;color:#111}
+  .af-root .ps .filters{padding:12px 0;border:0}
+  .af-root .ps .search svg{left:15px;top:16px;width:18px;height:18px;color:#111827}
+  .af-root .ps .search .inp{height:50px;padding-left:44px;border-radius:16px;font-size:16px}
+
+  .af-root .ps .tw{overflow:visible}
+  .af-root .ps thead{display:none}
+  .af-root .ps table.t,.af-root .ps tbody{display:grid;gap:12px;font-size:14px}
+  .af-root .ps tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 0;padding:14px;border:1px solid var(--af-bd);border-radius:18px;background:#fff}
+  .af-root .ps .t tbody tr:hover{background:#fff}
+  .af-root .ps .t td{min-width:0;padding:0;border:0;white-space:normal}
+  .af-root .ps td:first-child{grid-column:1/-1}
+  .af-root .ps td .thumb{width:64px!important;height:80px!important;border-radius:12px}
+  .af-root .ps .t td .row .b.dark{min-width:0;font-size:15px;line-height:1.3}
+  /* Harga duduk di baris foto; 28px di bawah kategori disisakan untuknya, jadi nama panjang tidak tertimpa. */
+  .af-root .ps td:first-child .row{align-items:flex-start;padding-top:2px}
+  .af-root .ps td:first-child .row>div:last-child{padding:4px 0 28px}
+  .af-root .ps .ps-harga{grid-column:1/-1;margin:-38px 0 4px 74px;color:#111827;font-size:15px;font-weight:700}
+  .af-root .ps td[data-label]{padding:10px 4px;background:#f3f4f6;color:#111827;font-size:18px;font-weight:700;line-height:1.2;text-align:center}
+  .af-root .ps td[data-label]::after{content:attr(data-label);display:block;margin-top:2px;color:#5b5b5b;font-size:12px;font-weight:500}
+  .af-root .ps td[data-label="Tautan"]{border-radius:13px 0 0 13px}
+  .af-root .ps td[data-label="Pesanan"]{border-radius:0 13px 13px 0}
+  .af-root .ps .ps-status{grid-column:1/-1;display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between}
+  .af-root .ps .ps-status .muted{color:#111827;font-size:14px;font-weight:600}
+  .af-root .ps .ps-status .muted::before{content:"Promosi "}
+  /* Saklar tampil 48x28, area ketuknya 44px. */
+  .af-root .ps .sw{width:48px;height:28px}
+  .af-root .ps .sw::before{content:"";position:absolute;inset:-8px -10px}
+  .af-root .ps .sw::after{width:22px;height:22px}
+  .af-root .ps .sw.on::after{left:23px}
+  .af-root .ps .ps-aksi{grid-column:1/-1}
+  .af-root .ps .ps-aksi .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important}
+  .af-root .ps .ps-aksi .btn{flex-direction:column;gap:4px;height:56px;padding:0 2px;border-radius:13px;font-size:12px}
+  .af-root .ps .ps-aksi .btn svg.i{width:18px;height:18px}
+  .af-root .ps .pg{justify-content:center;margin-top:14px;padding:0;border:0}
+  .af-root .ps .pg button{min-width:44px;height:44px;border-radius:13px;font-size:14px}
+  .af-root .ps button:focus-visible,.af-root .ps a:focus-visible{outline:2px solid #111;outline-offset:2px}
+}
