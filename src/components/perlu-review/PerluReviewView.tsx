@@ -194,7 +194,7 @@ export default function PerluReviewView() {
         setDupMatches(json.matches);
         return; // dialog tetap terbuka: admin memeriksa lalu memilih "Tetap setujui" atau Batal
       }
-      if (json?.order_number) notify(`Order ${json.order_number} dibuat`, "Stok sudah dipotong dan transaksi masuk.");
+      if (json?.order_number) notify(`Order ${json.order_number} dibuat`, dialog.draft.payload?.is_preorder === true ? "Masuk menu Pre-Order. Customer dikirimi WA Pre-Order." : "Stok sudah dipotong dan transaksi masuk.");
     } else if (dialog.kind === "delete") {
       setSelectedDraftId("");
       const json = await run("draft_delete", { id: dialog.draft.id });
@@ -369,7 +369,11 @@ export default function PerluReviewView() {
                   </div>
                 ) : null}
                 <div className="mx-5 rounded-xl border px-3 py-2.5 text-xs" style={{ background: "#FBF6EA", borderColor: "#E8D4A4", color: "#6B4D12" }}>
-                  Stok akan dipotong, order dibuat, dan status menjadi <b>Lunas</b>. Pastikan bukti transfer dan alamat sudah benar.
+                  {dialog.draft.payload?.is_preorder === true ? (
+                    <>Masuk menu <b>Pre-Order</b> dan customer langsung dikirimi WA. Pastikan nominal transfer, ukuran, dan alamat sudah benar.</>
+                  ) : (
+                    <>Stok akan dipotong, order dibuat, dan status menjadi <b>Lunas</b>. Pastikan bukti transfer dan alamat sudah benar.</>
+                  )}
                 </div>
               </div>
             ) : dialog.kind === "delete" ? (

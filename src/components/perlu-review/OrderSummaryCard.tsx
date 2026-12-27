@@ -1,6 +1,7 @@
 "use client";
 
 import { Shirt } from "lucide-react";
+import { bayarPreorder } from "@/lib/draft-preorder";
 import { money, productName, totalDraft, type Draft } from "./draft-format";
 
 const sectionLabel = "text-[10px] font-bold uppercase tracking-[0.12em]";
@@ -16,6 +17,7 @@ export default function OrderSummaryCard({ draft }: { draft: Draft }) {
   const shipping = Number(payload.shipping_cost) || 0;
   const discount = Number(payload.discount) || 0;
   const total = totalDraft(payload);
+  const po = payload.is_preorder === true ? bayarPreorder(payload) : null;
 
   return (
     <section className="rounded-2xl border bg-white p-4 shadow-[0_1px_3px_rgba(20,20,20,0.04)] sm:p-5" style={{ borderColor: "#E7E6E1" }}>
@@ -73,6 +75,11 @@ export default function OrderSummaryCard({ draft }: { draft: Draft }) {
                     <span className={chip} style={{ background: "#f2f4f6", color: "#62717c" }}>
                       {[size, `${qty} pcs`].filter(Boolean).join(" · ")}
                     </span>
+                    {po ? (
+                      <span className={chip} style={item?.is_preorder_item === true ? { background: "#E8F0FC", color: "#1D4F91" } : { background: "#E3F2E8", color: "#22603A" }}>
+                        {item?.is_preorder_item === true ? "Pre-Order" : "Ready"}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -95,6 +102,14 @@ export default function OrderSummaryCard({ draft }: { draft: Draft }) {
         <div className="flex justify-between gap-3 border-t pt-2 text-[13px] font-black" style={{ borderColor: "#F0EEE9", color: "#1F7A4D" }}>
           <span>Total</span><span className="tabular-nums">{money(total)}</span>
         </div>
+        {po ? (
+          <>
+            <div className="flex justify-between gap-3 pt-1"><span>{po.dp ? "DP masuk" : "Sudah lunas"}</span><span className="tabular-nums">{money(po.nominal)}</span></div>
+            {po.dp ? <div className="flex justify-between gap-3 font-bold" style={{ color: "#8A5A12" }}><span>Sisa</span><span className="tabular-nums">{money(po.sisa)}</span></div> : null}
+            {po.lebih ? <div className="flex justify-between gap-3 font-bold" style={{ color: "#9B2C2C" }}><span>Lebih bayar</span><span className="tabular-nums">{money(po.lebih)}</span></div> : null}
+            <div className="flex justify-between gap-3"><span>Deadline produksi</span><span className="tabular-nums">{payload.preorder_deadline || "-"}</span></div>
+          </>
+        ) : null}
       </div>
     </section>
   );

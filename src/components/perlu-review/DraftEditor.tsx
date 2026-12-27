@@ -50,6 +50,8 @@ type Item = {
   price: number;
   /** Cover + Hanger yang DIBELI customer (bukan bonus). Hanya dibawa lewat, tidak ditampilkan: tanpa ini diskon promo gratis cover terpasang lagi saat draft disimpan. */
   cover_berbayar?: boolean;
+  /** Baris Pre-Order; server mengecek ulang terhadap stok saat disimpan. */
+  is_preorder_item?: boolean;
 };
 
 type ProductGroup = {
@@ -123,6 +125,7 @@ export default function DraftEditor({
       quantity: Math.max(1, Number(item.quantity) || 1),
       price: Number(item.price) || 0,
       ...(item.cover_berbayar === true ? { cover_berbayar: true } : {}),
+      ...(item.is_preorder_item === true ? { is_preorder_item: true } : {}),
     })),
   );
   const [variants, setVariants] = useState<Variant[]>([]);

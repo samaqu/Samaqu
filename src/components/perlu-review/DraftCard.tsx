@@ -29,7 +29,7 @@ export default function DraftCard({
           {draft.customer_name || phone(draft.customer_whatsapp)}
         </p>
         <span className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: "#FBEFD9", color: "#8A5A12" }}>
-          Menunggu review
+          {draft.payload?.is_preorder === true ? "Pre-Order · review" : "Menunggu review"}
         </span>
       </div>
       <div className="mt-3 flex items-end justify-between gap-2">

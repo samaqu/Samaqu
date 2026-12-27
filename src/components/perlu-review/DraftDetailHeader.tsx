@@ -11,6 +11,11 @@ export default function DraftDetailHeader({ draft }: { draft: Draft }) {
           <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ background: "#FBEFD9", color: "#8A5A12" }}>
             Menunggu review
           </span>
+          {draft.payload?.is_preorder === true ? (
+            <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ background: "#E8F0FC", color: "#1D4F91" }}>
+              Pre-Order
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 text-[11px]" style={{ color: "#8A8880" }}>Masuk {time(draft.created_at)}</p>
       </div>

@@ -5,6 +5,8 @@ import { isOpsAdmin, opsActorEmail, unauthorized } from "@/lib/ops-auth";
 import { waMediaSignedUrl } from "@/lib/wa-media";
 import { POTONG_PANJANG_ID, POTONG_PANJANG_NAME, POTONG_PANJANG_PRICE } from "@/lib/layanan";
 import { hitungPromoUntukPesanan } from "@/lib/promo/ongkir-promo-server";
+import { isDraftPreorder, segarkanPreorder } from "@/lib/draft-preorder";
+import { effectiveStockMap } from "@/lib/preorder-server";
 import { applyCoverDiscount, COVER_DISCOUNT, markPaidCoverLines } from "@/lib/draft-cover-discount";
 
 /**
@@ -196,6 +198,13 @@ async function withFreeCoverHanger(
   };
 }
 
+/** Draft Pre-Order: tentukan ulang baris PO + DP dari stok dan isi terbaru. Draft biasa dikembalikan apa adanya. */
+async function denganPreorder(admin: ReturnType<typeof getSupabaseAdmin>, payload: any) {
+  if (!isDraftPreorder(payload)) return { payload };
+  const ids = (payload.items || []).map((item: any) => String(item?.product_id || ""));
+  return segarkanPreorder(payload, await effectiveStockMap(admin, ids));
+}
+
 const ADDRESS_FIELDS = ["address", "province", "city", "kecamatan", "postal_code"] as const;
 
 /**
@@ -322,6 +331,8 @@ async function normalizeItems(
       price: override > 0 ? override : Number(product.price) || 0,
       // Cover + Hanger yang DIBELI customer (bukan bonus): tanda ini mencegah diskon promo gratis cover.
       ...(item?.cover_berbayar === true ? { cover_berbayar: true } : {}),
+      // Tanda baris Pre-Order (hanya draft PO); dicek ulang terhadap stok di `denganPreorder`.
+      ...(item?.is_preorder_item === true ? { is_preorder_item: true } : {}),
     });
   }
   return { rows };
@@ -553,12 +564,14 @@ export async function POST(req: NextRequest) {
         proofKey = recent?.media_key || null;
       }
     }
+    const siap = await denganPreorder(admin, applyCoverDiscount(await withFreeCoverHanger(admin, withPotongPanjang(normalizedPayload))));
+    if ("error" in siap) return bad(siap.error);
     const row = {
       source_inbox_id: sourceInboxId,
       closing_id: body?.closing_id ? String(body.closing_id) : null,
       customer_name: String(payload.customer_name || body?.customer_name || "").trim() || null,
       customer_whatsapp: String(payload.customer_whatsapp || body?.customer_whatsapp || "").trim() || null,
-      payload: applyCoverDiscount(await withFreeCoverHanger(admin, withPotongPanjang(normalizedPayload))),
+      payload: siap.payload,
       proof_key: proofKey,
       proof_url: proofKey ? waMediaSignedUrl(proofKey) : body?.proof_url ? String(body.proof_url) : null,
       ai_note: body?.ai_note ? String(body.ai_note) : null,
@@ -633,10 +646,12 @@ export async function POST(req: NextRequest) {
     // Admin bisa mengembalikan/menambah baris cover saat mengedit; kalau stoknya habis
     // baris itu dibuang lagi supaya draft tetap bisa di-approve.
     const checked = await guardFreeCoverStock(admin, nextPayload);
+    const siap = await denganPreorder(admin, applyCoverDiscount(checked));
+    if ("error" in siap) return bad(siap.error);
     const { data, error } = await admin
       .from("order_drafts")
       .update({
-        payload: applyCoverDiscount(checked),
+        payload: siap.payload,
         customer_name: kontak.nama,
         customer_whatsapp: kontak.hp,
         updated_at: new Date().toISOString(),

@@ -88,7 +88,7 @@ export const KASUS_TOOLS = [
   ),
   fungsi(
     "usul_preorder",
-    "Siapkan pesanan PRE-ORDER (ada barang yang ukurannya kosong) untuk customer yang SUDAH transfer DP atau lunas. BELUM disimpan: admin yang menyetujui. " +
+    "Siapkan pesanan PRE-ORDER (ada barang yang ukurannya kosong) untuk customer yang SUDAH transfer DP atau lunas. Jadi draft di Perlu Review sesudah admin menyetujui kartunya. " +
       "Harga, stok, dan barang mana yang Pre-Order ditentukan server.",
     {
       kode: SIAPA.kode,
@@ -348,9 +348,15 @@ export async function executeKasusTool(
       const daftar = ((produk.data || []) as any[]).map((p) => ({ ...p, kain: p.jenis_kain?.name ?? null })) as Produk[];
       const hasil = susunPreorder({ ...args, nomor: args.nomor || kasus.sender }, daftar, (varian.data || []) as Varian[], stok, new Date().toISOString());
       if ("error" in hasil) return { text: hasil.error };
+      // Satu bukti hanya boleh punya satu draft (indeks unik). Draft lama dari bukti ini diberitahukan, bukan ditimpa.
+      const { data: lama, error: lamaError } = bukti
+        ? await db.from("order_drafts").select("status, approved_order_number").eq("source_inbox_id", bukti.id).maybeSingle()
+        : { data: null, error: null };
+      if (lamaError) throw new Error(lamaError.message);
+      if (lama?.status === "pending") return { text: "Bukti transfer ini sudah punya draft yang menunggu di Perlu Review. Minta admin memeriksa atau mengedit draft itu." };
       const wilayahCocok = kodePosDariWilayah(String(args.kota || ""), String(args.kecamatan || "")).length > 0;
       return {
-        text: `Kartu Pre-Order untuk ${nama} sudah tampil ke admin. BELUM disimpan; minta admin memeriksa dan menyetujui.`,
+        text: `Kartu Pre-Order untuk ${nama} sudah tampil ke admin. BELUM disimpan. Setelah admin menyetujui kartu, masuk Perlu Review dulu, belum jadi Pre-Order.`,
         usulan: {
           jenis: "preorder",
           sender: kasus.sender,
@@ -360,9 +366,15 @@ export async function executeKasusTool(
             await keteranganPic(kasus.sender),
             wilayahCocok ? "" : "**Cek ejaan kota dan kecamatan:** belum cocok dengan data wilayah, resi bisa gagal.",
             bukti ? `Bukti: gambar ${fmtWibDateTime(bukti.created_at)} (cocokkan nominalnya)` : "**Belum ada gambar bukti transfer di chat.** Pastikan uangnya sudah masuk.",
-            "Setelah dijalankan, customer otomatis menerima WA Pre-Order.",
+            lama?.approved_order_number ? `**Bukti ini sudah dipakai pesanan ${lama.approved_order_number}.** Pastikan bukan pesanan yang sama.` : "",
+            "Dijalankan = masuk Perlu Review. Pesanan, stok, dan WA ke customer baru jalan setelah draft disetujui di sana.",
           ].filter(Boolean).join("\n"),
-          args: hasil.args,
+          args: {
+            action: "draft_create",
+            payload: hasil.args,
+            ...(bukti && !lama ? { source_inbox_id: bukti.id } : { proof_url: bukti?.url || null }),
+            ai_note: "Pre-Order dari Asisten panel",
+          },
           bukti: bukti?.url || undefined,
         },
       };

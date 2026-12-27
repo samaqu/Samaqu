@@ -1,5 +1,6 @@
 /**
- * Susun kartu Pre-Order dari arahan admin + body untuk POST /api/ops/transaksi (jalur yang sama dengan form Pre-Order).
+ * Susun kartu Pre-Order dari arahan admin + payload draft Perlu Review (kolomnya sama dengan POST /api/ops/transaksi,
+ * yang dipanggil saat draft disetujui).
  * Harga dan stok dari database, bukan karangan model. Murni, diuji di scripts/test-asisten-preorder.mts.
  */
 import { pilihBarang, rp, sama, teks, WAJIB_ALAMAT, type Produk, type Varian } from "@/lib/ai/kartu-closing";
@@ -89,6 +90,7 @@ export function susunPreorder(
     items,
     is_preorder: true,
     preorder_deadline: deadline,
+    preorder_nominal: nominal,
     ...(dp ? { preorder_dp: true, preorder_dp_amount: dp } : {}),
   };
   const ringkas = [

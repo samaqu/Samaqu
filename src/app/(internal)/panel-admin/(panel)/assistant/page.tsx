@@ -39,9 +39,8 @@ type Msg = HistoryMsg;
 /** Kartu aksi dari server; dijalankan hanya setelah admin menyetujui. */
 type Usulan = { jenis: "balasan" | "closing" | "preorder"; sender: string; nama: string; pesan: string; args?: Record<string, unknown>; bukti?: string };
 
-const JUDUL = { balasan: "Balasan WhatsApp", closing: "Catat closing + draft", preorder: "Input Pre-Order" };
+const JUDUL = { balasan: "Balasan WhatsApp", closing: "Catat closing + draft", preorder: "Draft Pre-Order" };
 const BELUM = { balasan: "Belum terkirim", closing: "Belum dicatat", preorder: "Belum disimpan" };
-const rp = (n: unknown) => `Rp${(Number(n) || 0).toLocaleString("id-ID")}`;
 
 const SUGGESTIONS = [
   "Bagaimana kondisi operasional hari ini?",
@@ -230,7 +229,7 @@ export default function AssistantPage() {
     inputRef.current?.focus();
   }
 
-  /** Jalankan kartu lewat jalur yang sudah ada: wa-panel untuk balasan/closing, ops/transaksi (sama dengan form) untuk Pre-Order. */
+  /** Jalankan kartu lewat jalur yang sudah ada: wa-panel untuk balasan/closing, draft Perlu Review untuk Pre-Order. */
   async function jalankan(ketikan?: string) {
     if (!usulan || sendingRef.current) return;
     sendingRef.current = true;
@@ -239,7 +238,7 @@ export default function AssistantPage() {
     try {
       const token = await authToken();
       const po = usulan.jenis === "preorder";
-      const res = await fetch(po ? "/api/ops/transaksi" : "/api/ops/wa-panel", {
+      const res = await fetch(po ? "/api/ops/perlu-review" : "/api/ops/wa-panel", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(
@@ -250,15 +249,8 @@ export default function AssistantPage() {
             : { action: "reply", sender: usulan.sender, message: usulan.pesan },
         ),
       });
-      const body = (await res.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; text?: string; code?: string; order_number?: string; total?: number; preorder_dp_amount?: number; balance_due?: number }
-        | null;
-      if (po && res.status === 409 && body?.code === "possible_duplicate") {
-        // Sama dengan form: pesanan mirip hanya peringatan, disimpan kalau admin menjalankan sekali lagi.
-        setUsulan({ ...usulan, args: { ...usulan.args, confirm_duplicate: true }, pesan: `${usulan.pesan}\n**Mungkin dobel:** ${body.error} Jalankan sekali lagi kalau memang pesanan baru.` });
-        return;
-      }
-      if (!res.ok || !(po ? body?.order_number : body?.ok)) {
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; text?: string; duplicate?: boolean } | null;
+      if (!res.ok || !body?.ok) {
         setError(`${BELUM[usulan.jenis]}: ${body?.error || res.status}`);
         return;
       }
@@ -269,16 +261,18 @@ export default function AssistantPage() {
           role: "assistant" as const,
           content:
             po
-              ? `Pre-Order ${body?.order_number} untuk ${usulan.nama} tersimpan, total ${rp(body?.total)}. ${body?.preorder_dp_amount ? `DP ${rp(body.preorder_dp_amount)}, sisa ${rp(body.balance_due)}.` : "Sudah lunas."} Cek di menu Pre-Order.`
+              ? body.duplicate
+                ? `Bukti transfer ${usulan.nama} sudah punya draft. Cek di Perlu Review.`
+                : `Pre-Order ${usulan.nama} masuk Perlu Review. Belum jadi pesanan: buka Perlu Review, periksa, lalu setujui.`
               : usulan.jenis === "closing"
-              ? `Hasil untuk ${usulan.nama}: ${body?.text}`
+              ? `Hasil untuk ${usulan.nama}: ${body.text}`
               : `Terkirim ke ${usulan.nama}:\n${usulan.pesan}\nBot sekarang diam untuk chat ini sampai dikembalikan dari menu chat.`,
         },
       ]);
       setUsulan(null);
       setInput("");
     } catch {
-      setError(`Koneksi terputus. Cek menu ${usulan.jenis === "preorder" ? "Pre-Order" : "chat"} dulu sebelum menjalankan ulang.`);
+      setError(`Koneksi terputus. Cek menu ${usulan.jenis === "preorder" ? "Perlu Review" : "chat"} dulu sebelum menjalankan ulang.`);
     } finally {
       sendingRef.current = false;
       setBusy(false);
