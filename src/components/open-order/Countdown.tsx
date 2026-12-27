@@ -97,6 +97,7 @@ export default function Countdown({
   endInfo,
   remindLabel,
   onRemind,
+  remindSlot,
   catalogHref,
 }: {
   /** Batas hitung mundur (epoch ms). */
@@ -121,6 +122,8 @@ export default function Countdown({
   remindLabel?: string;
   /** Callback tombol pengingat (kalau ada, tombolnya dirender). */
   onRemind?: () => void;
+  /** Pengganti tombol pengingat (mis. isian nomor "Kabari saya"). Terisi = `onRemind` tidak dipakai. */
+  remindSlot?: React.ReactNode;
   /**
    * Tujuan tombol "Lihat Katalog" saat periode ditutup (mis. "/id/katalog").
    *
@@ -243,7 +246,8 @@ export default function Countdown({
               Produk pilihan berikutnya sedang kami siapkan. Pantau Instagram untuk pengumumannya.
             </p>
 
-            {onRemind && (
+            {remindSlot && <div className="mt-7 sm:mt-8">{remindSlot}</div>}
+            {!remindSlot && onRemind && (
               <button
                 type="button"
                 onClick={onRemind}
@@ -323,7 +327,7 @@ export default function Countdown({
               <b className="hidden font-semibold text-neutral-900 sm:inline">{startInfo}</b>
             </span>
           )}
-          {onRemind && (
+          {!remindSlot && onRemind && (
             <button
               type="button"
               onClick={onRemind}
@@ -335,7 +339,7 @@ export default function Countdown({
           )}
         </div>
       )}
-
+      {phase === "upcoming" && remindSlot && <div className="mt-5">{remindSlot}</div>}
     </div>
   );
 }

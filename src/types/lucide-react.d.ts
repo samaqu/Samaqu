@@ -36,6 +36,7 @@ declare module "lucide-react" {
   export const LayoutDashboard: FC<IconProps>;
   export const Loader2: FC<IconProps>;
   export const Lock: FC<IconProps>;
+  export const Info: FC<IconProps>;
   export const LogOut: FC<IconProps>;
   export const Mail: FC<IconProps>;
   export const MapPin: FC<IconProps>;

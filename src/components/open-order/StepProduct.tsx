@@ -12,7 +12,8 @@
  */
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import Link from "next/link";
+import { Bell, ChevronDown, ChevronLeft, ChevronRight, Info, Minus, Plus } from "lucide-react";
 import { colorMap } from "@/lib/katalog-data";
 import { toImgUrl, toLegacyUrl } from "@/lib/image-url";
 import { openOrderGallery, openOrderImage } from "@/lib/open-order-catalog";
@@ -23,7 +24,10 @@ import {
   openOrderVariantFor,
   type OpenOrderProduct,
 } from "@/lib/open-order-offering";
+import { useSafeLocale } from "@/lib/safe-i18n";
+import { seriesInfo } from "@/lib/series-info";
 import type { ProductDraft } from "./types";
+import RemindForm from "./RemindForm";
 import Countdown, { type OpenOrderPhase } from "./Countdown";
 import { ProductPhoto } from "./StepCart";
 
@@ -66,6 +70,9 @@ export default function StepProduct({
   endInfo,
   onChange,
   onAdd,
+  reminder,
+  onReminder,
+  kabakPrice,
 }: {
   draft: ProductDraft;
   products: OpenOrderProduct[];
@@ -77,6 +84,11 @@ export default function StepProduct({
   endInfo?: string;
   onChange: (patch: Partial<ProductDraft>) => void;
   onAdd: (line: ProductDraft) => void;
+  /** Nomor tersamar "Kabari saya" yang sudah tersimpan; kosong = belum. */
+  reminder: string;
+  onReminder: (maskedPhone: string) => void;
+  /** Harga kabak di katalog; kosong = kabak tidak sedang dijual, tautannya tidak ditampilkan. */
+  kabakPrice?: number;
 }) {
   const product = findOpenOrderProduct(products, draft.productId);
   const series = product?.series.find((option) => option.name === draft.series) ?? null;
@@ -89,6 +101,8 @@ export default function StepProduct({
 
   const [price, setPrice] = useState(draft.price);
   const [photo, setPhoto] = useState(0);
+  const [remindSignal, setRemindSignal] = useState(0);
+  const locale = useSafeLocale();
   // Video: tampilkan poster + tombol play dulu (sama seperti halaman katalog), supaya
   // tidak ada kotak hitam saat frame video belum ter-paint.
   const [playing, setPlaying] = useState(false);
@@ -138,7 +152,8 @@ export default function StepProduct({
   const finalPrice = cypEnabled ? (price >= minimum ? price : minimum) : minimum;
   const priceTooLow = cypEnabled && price < minimum;
   const lineTotal = finalPrice * draft.quantity;
-  const description = product.description || DESCRIPTION_BY_CATEGORY[product.category] || "";
+  const info = seriesInfo(product.category, series?.name);
+  const description = product.description || info?.description || DESCRIPTION_BY_CATEGORY[product.category] || "";
 
   function handlePriceInput(raw: string) {
     const digits = raw.replace(/[^0-9]/g, "");
@@ -476,10 +491,35 @@ export default function StepProduct({
           </div>
         </div>
 
+        {info && (
+          <ul className="mb-3 flex flex-wrap gap-2">
+            {info.points.map((point) => (
+              <li key={point} className="rounded-full border border-black/15 bg-white px-3 py-1.5 text-[12.5px] font-ui font-medium" style={{ color: "var(--espresso)" }}>
+                {point}
+              </li>
+            ))}
+          </ul>
+        )}
         {description && (
-          <p className="text-[13px] md:text-[15px] leading-relaxed font-ui mb-5 md:mb-8" style={{ color: "rgba(0,0,0,.8)" }}>
+          <p className="text-[14.5px] md:text-[15px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.8)" }}>
             {description}
           </p>
+        )}
+        {product.category === "Thobe" && (
+          <div className="mb-5 md:mb-8 flex gap-3 rounded-2xl border border-black/15 bg-white p-4 font-ui" style={{ color: "var(--espresso)" }}>
+            <Info size={20} strokeWidth={1.8} className="mt-0.5 shrink-0" aria-hidden />
+            <div className="min-w-0 text-[13.5px] leading-relaxed">
+              <p className="text-[14.5px] font-semibold">Kabak dijual terpisah</p>
+              <p className="mt-0.5" style={{ color: "rgba(0,0,0,.7)" }}>
+                Kabak adalah kancing manset untuk mempercantik ujung lengan. Harga di atas belum termasuk kabak.
+              </p>
+              {kabakPrice ? (
+                <Link href={`/${locale}/katalog/kabak`} className="mt-1 inline-flex min-h-9 items-center font-semibold !underline underline-offset-4">
+                  Lihat pilihan kabak, {rupiah(kabakPrice)}
+                </Link>
+              ) : null}
+            </div>
+          </div>
         )}
 
         <div className="h-px mb-5 md:mb-7" style={{ background: "rgba(0,0,0,.2)" }} />
@@ -534,21 +574,9 @@ export default function StepProduct({
               </p>
             </>
           ) : phase === "ended" ? (
-            <>
-              <div
-                className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-sm py-4 text-[12px] tracking-[0.08em] uppercase font-ui font-semibold"
-                style={{ background: "rgba(0,0,0,.08)", color: "var(--stone)" }}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M5.6 5.6l12.8 12.8" />
-                </svg>
-                Open Order Ditutup
-              </div>
-              <p className="mt-2.5 text-center text-[11.5px] leading-relaxed" style={{ color: "var(--stone)" }}>
-                Periode ini sudah berakhir. Nantikan periode berikutnya ya.
-              </p>
-            </>
+            <p className="text-center text-[13px] leading-relaxed" style={{ color: "var(--stone)" }}>
+              Periode ini sudah berakhir. Mau dikabari saat dibuka lagi?
+            </p>
           ) : (
             <button
               type="button"
@@ -561,6 +589,19 @@ export default function StepProduct({
             </button>
           )}
         </div>
+
+        {phase !== "live" && (
+          <div className="mt-5 md:mt-4">
+            <RemindForm
+              tone="light"
+              saved={reminder}
+              onSaved={onReminder}
+              productId={draft.productId}
+              label="Kabari Saya Saat Dibuka"
+              openSignal={remindSignal}
+            />
+          </div>
+        )}
 
         {/* Info tambahan */}
         <div className="mt-5 md:mt-7 space-y-2.5">
@@ -615,16 +656,15 @@ export default function StepProduct({
               {rupiah(lineTotal)}
             </span>
           </div>
-          <div
-            className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full text-[13px] font-ui font-bold"
-            style={{ background: "rgba(0,0,0,.08)", color: "var(--stone)" }}
+          <button
+            type="button"
+            onClick={() => setRemindSignal((n) => n + 1)}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[14px] font-ui font-bold transition active:scale-[.98]"
+            style={{ background: "var(--espresso)", color: "white" }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-              <circle cx="12" cy="12" r="9" />
-              <path d="M5.6 5.6l12.8 12.8" />
-            </svg>
-            Open Order Ditutup
-          </div>
+            <Bell size={16} strokeWidth={2} aria-hidden />
+            {reminder ? "Nomormu sudah tersimpan" : "Kabari Saya Saat Dibuka"}
+          </button>
         </div>
       ) : (
         <div

@@ -82,7 +82,7 @@ export default function StepCatalog({
   startInfo,
   startInfoShort,
   endInfo,
-  onRemind,
+  remindSlot,
   cartCount,
   onOpen,
   onViewCart,
@@ -100,8 +100,8 @@ export default function StepCatalog({
   startInfoShort?: string;
   /** "22 Okt 2026 · 23.59 WIB" — baris info saat event sudah berakhir. */
   endInfo?: string;
-  /** Callback tombol pengingat / kabari periode berikutnya. */
-  onRemind?: () => void;
+  /** Isian "Kabari saya" di kartu waktu. */
+  remindSlot?: React.ReactNode;
   cartCount: number;
   onOpen: (product: OpenOrderProduct, color: string) => void;
   onViewCart: () => void;
@@ -203,7 +203,7 @@ export default function StepCatalog({
           startInfo={startInfo}
           startInfoShort={startInfoShort}
           endInfo={endInfo}
-          onRemind={onRemind}
+          remindSlot={remindSlot}
           catalogHref={`/${locale}/katalog`}
         />
       </section>

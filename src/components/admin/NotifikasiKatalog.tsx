@@ -53,6 +53,8 @@ const PENANDA_INFO: Record<string, { label: string; contoh: string }> = {
   estimasi: { label: "Estimasi barang siap (pre-order)", contoh: "21 hari" },
   dp: { label: "DP yang diterima (pre-order)", contoh: "Rp303.500" },
   sisa: { label: "Sisa pembayaran (pre-order)", contoh: "Rp303.500" },
+  kalimat_hemat: { label: "Kalimat selisih harga katalog (kosong kalau tidak ada yang lebih murah)", contoh: "Harganya lebih murah dari katalog, tiap baju bisa hemat sampai Rp30.000." },
+  kalimat_tutup: { label: "Kalimat tanggal tutup Open Order", contoh: "Bukanya cuma sampai Minggu, 29 November jam 23.59. Setelah itu balik ke harga normal." },
 };
 
 /** Data contoh HANYA untuk preview — tidak pernah ikut disimpan/dikirim. */
@@ -79,6 +81,8 @@ const SAMPLE: Record<string, string> = {
   estimasi: "21 hari",
   dp: "Rp303.500",
   sisa: "Rp303.500",
+  kalimat_hemat: "Harganya lebih murah dari katalog, tiap baju bisa hemat sampai Rp30.000.",
+  kalimat_tutup: "Bukanya cuma sampai Minggu, 29 November jam 23.59. Setelah itu balik ke harga normal.",
 };
 
 /** Isi penanda dengan data contoh; penanda tak dikenal dibiarkan apa adanya. */

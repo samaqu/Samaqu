@@ -694,6 +694,10 @@ a { text-decoration: none; }
 .oo-fade-up { opacity: 0; transform: translateY(16px); animation: oo-fu .7s ease forwards; }
 @keyframes oo-fu { to { opacity: 1; transform: none; } }
 /* Overlay kunci di atas foto produk. */
+.oo-remind-in { animation: oo-remind-in .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes oo-remind-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .oo-remind-in { animation: none; } }
+
 .oo-lock-overlay { transition: opacity .4s ease; }
 
 /* Judul hero Open Order ("Create Your Price").

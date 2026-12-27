@@ -23,7 +23,8 @@
 import { getSupabaseAdmin } from "./supabase-admin";
 import { SITE_URL } from "./site-config";
 import { formatWhatsAppProductLine } from "./item-label";
-import { buildNotifikasi } from "./notifikasi-template";
+import { buildNotifikasi, isiVariabel } from "./notifikasi-template";
+import { REMINDER_TEMPLATE, reminderVariables, tidyMessage } from "./open-order-reminder";
 import { greetingName } from "./greeting";
 import { GOSEND_SAMAQU, gosendDriverInfo } from "./gosend";
 
@@ -1180,6 +1181,15 @@ export async function notifyCustomerRestock(customerWhatsapp: string, message: s
   return sendToCustomer(customerWhatsapp, message);
 }
 
+/** Kabar "Open Order sudah dibuka" ke pendaftar tombol "Kabari saya". */
+export async function notifyCustomerOpenOrder(phone: string, saving: number, closing: string): Promise<boolean> {
+  const variabel = reminderVariables(saving, closing);
+  return sendToCustomer(
+    phone,
+    tidyMessage(await buildNotifikasi("open-order-dibuka", isiVariabel(REMINDER_TEMPLATE, variabel), variabel)),
+  );
+}
+
 export async function notifyCustomerPaymentReminder(
   order: PaymentReminderNotification
 ): Promise<boolean> {
@@ -1703,6 +1713,7 @@ export function templateBawaanNotifikasi(): Record<string, string> {
   for (const key of Object.keys(hasil)) {
     hasil[key] = gantiDenganPenanda(hasil[key], jaringPengaman);
   }
+  hasil["open-order-dibuka"] = REMINDER_TEMPLATE;
 
   return hasil;
 }
@@ -1886,6 +1897,14 @@ export function katalogNotifikasi(): NotifikasiInfo[] {
       aktif: true,
       kapan: "Saat admin menekan Tandai Selesai pada pesanan GoSend",
       isi: buildGosendDeliveredMessage({ ...pembeli }),
+    },
+    {
+      key: "open-order-dibuka",
+      label: "Open Order dibuka",
+      ke: "Pembeli",
+      aktif: true,
+      kapan: 'Saat Open Order dibuka, ke nomor yang mendaftar lewat "Kabari saya" (jam 08.00-22.00 WIB, bertahap)',
+      isi: tidyMessage(isiVariabel(REMINDER_TEMPLATE, reminderVariables(30000, "Minggu, 29 November jam 23.59"))),
     },
     {
       key: "pengingat-ulasan",

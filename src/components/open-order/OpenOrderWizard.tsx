@@ -52,6 +52,8 @@ import { startOnlinePayment } from "@/lib/mayar-client";
 import { getMetaBrowserIds, trackAddToCart, trackPurchaseOnce } from "@/lib/meta-pixel";
 import { metaCatalogContentIds, metaCatalogContents, metaCatalogItemId } from "@/lib/meta-catalog";
 import { supabase } from "@/lib/supabase";
+import Breadcrumb from "@/components/Breadcrumb";
+import RemindForm from "./RemindForm";
 import StepAuth, { type AuthAccount } from "./StepAuth";
 import StepCart from "./StepCart";
 import StepCatalog from "./StepCatalog";
@@ -81,6 +83,7 @@ const BACK_TO: Partial<Record<Step, Step>> = { 2: 1, 3: 1, 4: 3, 5: 4 };
    Panggilan pertama ke API tarif J&T memang ~3 detik (yang berikutnya ~0,1 detik karena
    di-cache server 10 menit). Cache di klien (memori + localStorage) bikin kombinasi yang pernah
    dihitung tampil seketika — mis. customer buka lagi wizardnya atau bolak-balik ubah jumlah. */
+const REMINDER_KEY = "samaqu:open-order:reminder";
 const ONGKIR_CACHE_KEY = "samaqu:open-order:ongkir";
 const ONGKIR_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 type OngkirResult = { service: string; cost: number };
@@ -802,11 +805,24 @@ export default function OpenOrderWizard({
   // Fase event untuk tampilan (mockup): belum dibuka / sedang berjalan / sudah berakhir.
   const phase: OpenOrderPhase = openState === "open" ? "live" : openState === "before" ? "upcoming" : "ended";
 
-  // Toast lokal ala mockup (pengingat / kabari periode berikutnya / klik tombol terkunci).
-  const [toast, setToast] = useState("");
-  function showToast(message: string) {
-    setToast(message);
-    window.setTimeout(() => setToast(""), 2200);
+  // "Kabari saya": nomor tersamar yang sudah didaftarkan di perangkat ini untuk batch yang sama.
+  const remindBatch = endDateProp ?? "";
+  const [reminder, setReminder] = useState("");
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(REMINDER_KEY) || "null");
+      if (stored?.batch === remindBatch) setReminder(String(stored.phone || ""));
+    } catch {
+      /* localStorage diblokir → tombolnya tampil seperti belum mendaftar */
+    }
+  }, [remindBatch]);
+  function saveReminder(phone: string) {
+    setReminder(phone);
+    try {
+      window.localStorage.setItem(REMINDER_KEY, JSON.stringify({ batch: remindBatch, phone }));
+    } catch {
+      /* abaikan */
+    }
   }
 
   // Tanggal mulai & tutup (label "21 Oktober 2026 · 10.00 WIB" di bawah timer).
@@ -867,6 +883,25 @@ export default function OpenOrderWizard({
             Stok belum termuat. Muat ulang halaman ini — jangan mengira produk habis.
           </div>
         )}
+        {(step === 1 || step === 2) && (
+          /* Langkah wizard tidak punya URL sendiri: tautan "Open Order" cukup kembali ke langkah 1. */
+          <div
+            className="pt-2 sm:pt-5"
+            onClickCapture={(e) => {
+              if (!(e.target as Element).closest(`a[href="/${locale}/open-order"]`)) return;
+              e.preventDefault();
+              setStep(1);
+            }}
+          >
+            <Breadcrumb
+              items={[
+                { label: "Beranda", href: `/${locale}` },
+                { label: "Open Order", href: `/${locale}/open-order` },
+                ...(step === 2 && draft ? [{ label: findOpenOrderProduct(products, draft.productId)?.name ?? "Detail Produk" }] : []),
+              ]}
+            />
+          </div>
+        )}
         {step === 1 && (
           <StepCatalog
             products={products}
@@ -876,7 +911,7 @@ export default function OpenOrderWizard({
             startInfo={formatOpenOrderMoment(startDateProp ?? settings.open_order_start_date, settings.open_order_start_time)}
             startInfoShort={formatOpenOrderMoment(startDateProp ?? settings.open_order_start_date, settings.open_order_start_time, true)}
             endInfo={formatOpenOrderMoment(endDateProp ?? settings.open_order_end_date, settings.open_order_end_time, true)}
-            onRemind={() => showToast(phase === "ended" ? "Siap! Kami kabari periode berikutnya" : "Siap! Kami ingatkan saat Open Order dibuka")}
+            remindSlot={<RemindForm tone={phase === "ended" ? "dark" : "light"} saved={reminder} onSaved={saveReminder} />}
             cartCount={lines.reduce((sum, line) => sum + line.quantity, 0)}
             onOpen={(product, color) => openDetail(product.id, color)}
             onViewCart={() => setStep(3)}
@@ -894,6 +929,9 @@ export default function OpenOrderWizard({
                 endInfo={formatOpenOrderMoment(endDateProp ?? settings.open_order_end_date, settings.open_order_end_time, true)}
                 onChange={(patch) => setDraft((prev) => (prev ? { ...prev, ...patch } : prev))}
                 onAdd={addDraftToCart}
+                reminder={reminder}
+                onReminder={saveReminder}
+                kabakPrice={catalog.find((item) => item.id === "kabak")?.price}
               />
             )}
 
@@ -978,15 +1016,6 @@ export default function OpenOrderWizard({
           </div>
         )}
       </main>
-
-      {/* Toast ala mockup (pengingat / kabari periode berikutnya / klik tombol terkunci). */}
-      <div
-        className={`fixed bottom-[calc(var(--mobile-nav-h,0px)+1.5rem)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-black px-5 py-3 text-sm text-white shadow-xl transition-all duration-500 ${
-          toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-24 opacity-0"
-        }`}
-      >
-        {toast}
-      </div>
     </section>
   );
 }

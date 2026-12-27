@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Calendar, Edit, Loader2, Shirt } from "lucide-react";
+import { AlertTriangle, Bell, Calendar, Edit, Loader2, Shirt } from "lucide-react";
 import { useToast } from "@/components/AdminToast";
 import ProductsCatalog, { type CatalogCard } from "@/components/admin/ProductsCatalog";
 import { getProducts } from "@/lib/db";
@@ -154,9 +154,17 @@ export default function OpenOrderSettingsForm() {
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [reminders, setReminders] = useState<{ menunggu: number; dikabari: number; gagal: number } | null>(null);
 
   useEffect(() => {
     let mounted = true;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      const res = await fetch("/api/admin/open-order-reminders", {
+        headers: { Authorization: `Bearer ${data.session?.access_token || ""}` },
+      });
+      if (mounted && res.ok) setReminders(await res.json());
+    }).catch(() => {});
 
     supabase
       .from("store_settings")
@@ -357,6 +365,24 @@ export default function OpenOrderSettingsForm() {
           </p>
         )}
       </header>
+
+      {reminders && (
+        <div className="flex max-w-3xl items-start gap-3 rounded-2xl bg-white p-5 sm:px-7" style={{ border: "1px solid rgba(17,17,17,.08)" }}>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ background: "rgba(17,17,17,.04)", color: "var(--espresso)" }}>
+            <Bell size={17} />
+          </span>
+          <div>
+            <p className="text-[14px] font-semibold" style={{ color: "var(--espresso)" }}>
+              {reminders.menunggu} orang minta dikabari
+            </p>
+            <p className="mt-1 text-[12.5px] leading-relaxed" style={{ color: LABEL_COLOR }}>
+              WhatsApp terkirim otomatis dan bertahap saat Open Order dibuka, jam 08.00-22.00 WIB.
+              {reminders.dikabari > 0 ? ` Sudah pernah dikabari: ${reminders.dikabari}.` : ""}
+              {reminders.gagal > 0 ? ` Gagal terkirim: ${reminders.gagal}.` : ""}
+            </p>
+          </div>
+        </div>
+      )}
 
       {!needsSql && !hasTimeColumns && (
         <div
