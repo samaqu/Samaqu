@@ -218,7 +218,7 @@ export default function AffiliateCommissionsPage() {
 
   return (
     <div>
-      <div className="grid g5">
+      <div className="grid g5 kms-stat">
         <Stat
           icon="coins"
           label="Total Komisi"
@@ -241,7 +241,7 @@ export default function AffiliateCommissionsPage() {
         </div>
       ) : null}
 
-      <div className="card mt">
+      <div className="card mt ps kms">
         <div className="ch">
           <div>
             <h3>Riwayat Komisi</h3>
@@ -295,9 +295,10 @@ export default function AffiliateCommissionsPage() {
           <>
             <Table
               columns={[
-                { label: "Tanggal", render: (c) => tgl(c.createdAt) },
+                { label: "Tanggal", className: "k-tgl", render: (c) => tgl(c.createdAt) },
                 {
                   label: "No. Pesanan",
+                  className: "k-nomor",
                   render: (c) => (
                     <button
                       className="b"
@@ -309,9 +310,11 @@ export default function AffiliateCommissionsPage() {
                     </button>
                   ),
                 },
-                { label: "Dasar Penjualan", num: true, render: (c) => money(c.baseAmount) },
+                { label: "Dasar Penjualan", labelHp: "Dasar penjualan", className: "k-nilai", num: true, render: (c) => money(c.baseAmount) },
                 {
                   label: "Komisi %",
+                  labelHp: "Persen komisi",
+                  className: "k-baris",
                   num: true,
                   render: (c) =>
                     c.baseAmount
@@ -320,18 +323,23 @@ export default function AffiliateCommissionsPage() {
                 },
                 {
                   label: "Nilai Komisi",
+                  labelHp: "Komisi",
+                  className: "k-nilai k-komisi",
                   num: true,
                   render: (c) => (
                     <b className="dark">{money(c.amount)}</b>
                   ),
                 },
-                { label: "Status", render: (c) => <Badge label={COMMISSION_STATUS_LABEL[c.status] || c.status} /> },
+                { label: "Status", labelHp: "Status", className: "k-baris", render: (c) => <Badge label={COMMISSION_STATUS_LABEL[c.status] || c.status} /> },
                 {
                   label: "Keterangan",
-                  render: (c) => <span className="small muted">{c.reason || "-"}</span>,
+                  labelHp: "Keterangan",
+                  className: "k-baris",
+                  render: (c) => <span className={`small muted${c.reason ? "" : " k-kosong"}`}>{c.reason || "-"}</span>,
                 },
                 {
                   label: "",
+                  className: "k-aksi",
                   render: (c) => (
                     <button className="btn s sm" onClick={() => showDetail(c)} type="button">
                       Rincian

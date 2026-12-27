@@ -305,7 +305,7 @@ export default function AffiliateOrdersPage() {
   };
 
   return (
-    <div className="card">
+    <div className="card ps psn">
       <div className="ch">
         <div>
           <h3>Pesanan Teratribusi</h3>
@@ -317,7 +317,7 @@ export default function AffiliateOrdersPage() {
         </button>
       </div>
 
-      <div style={{ padding: "0 16px" }}>
+      <div className="ps-tab" style={{ padding: "0 16px" }}>
         <Tabs
           items={[
             ["", "Semua Pesanan", counts[""] || 0],
@@ -340,29 +340,35 @@ export default function AffiliateOrdersPage() {
           }}
           placeholder="Cari nomor pesanan…"
         />
-        <input
-          type="date"
-          className="inp"
-          style={{ width: "auto" }}
-          value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
-            setPage(1);
-          }}
-          title="Dari tanggal"
-        />
-        <span className="muted small">s.d.</span>
-        <input
-          type="date"
-          className="inp"
-          style={{ width: "auto" }}
-          value={to}
-          onChange={(e) => {
-            setTo(e.target.value);
-            setPage(1);
-          }}
-          title="Sampai tanggal"
-        />
+        <label className="psn-tgl">
+          <span className="kt-hp">Dari tanggal</span>
+          <input
+            type="date"
+            className="inp"
+            style={{ width: "auto" }}
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              setPage(1);
+            }}
+            title="Dari tanggal"
+          />
+        </label>
+        <span className="muted small kt-desk">s.d.</span>
+        <label className="psn-tgl">
+          <span className="kt-hp">Sampai tanggal</span>
+          <input
+            type="date"
+            className="inp"
+            style={{ width: "auto" }}
+            value={to}
+            onChange={(e) => {
+              setTo(e.target.value);
+              setPage(1);
+            }}
+            title="Sampai tanggal"
+          />
+        </label>
         <Select
           value={st}
           onChange={(v) => {
@@ -427,9 +433,10 @@ export default function AffiliateOrdersPage() {
                   </button>
                 ),
               },
-              { label: "Tanggal", render: (o) => tgl(o.createdAt) },
+              { label: "Tanggal", className: "k-tgl", render: (o) => tgl(o.createdAt) },
               {
                 label: "Produk",
+                className: "k-produk",
                 render: (o) => (
                   <ProductCell
                     name={o.items[0]?.productName || "-"}
@@ -440,12 +447,16 @@ export default function AffiliateOrdersPage() {
               },
               {
                 label: "Jumlah",
+                labelHp: "Jumlah",
+                className: "k-baris",
                 num: true,
                 render: (o) => num(o.items.reduce((s, i) => s + i.quantity, 0)),
               },
-              { label: "Nilai Pesanan", num: true, render: (o) => money(o.subtotal) },
+              { label: "Nilai Pesanan", labelHp: "Nilai pesanan", className: "k-nilai", num: true, render: (o) => money(o.subtotal) },
               {
                 label: "Komisi",
+                labelHp: "Komisi",
+                className: "k-nilai k-komisi",
                 num: true,
                 render: (o) => (
                   <b
@@ -460,9 +471,11 @@ export default function AffiliateOrdersPage() {
                   </b>
                 ),
               },
-              { label: "Status Pesanan", render: (o) => <Badge label={ORDER_STATUS_LABEL[o.status] || o.status} /> },
+              { label: "Status Pesanan", labelHp: "Status pesanan", className: "k-baris", render: (o) => <Badge label={ORDER_STATUS_LABEL[o.status] || o.status} /> },
               {
                 label: "Status Komisi",
+                labelHp: "Status komisi",
+                className: "k-baris",
                 render: (o) =>
                   o.commission ? (
                     <Badge label={COMMISSION_STATUS_LABEL[o.commission.status] || o.commission.status} />
@@ -472,6 +485,7 @@ export default function AffiliateOrdersPage() {
               },
               {
                 label: "Aksi",
+                className: "k-aksi",
                 render: (o) => (
                   <button className="btn s sm" onClick={() => showDetail(o)} type="button">
                     Detail

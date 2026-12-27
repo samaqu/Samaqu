@@ -203,8 +203,8 @@
   .af-root .ps .ch h3{font-size:17px}
   .af-root .ps .ch p{font-size:13px}
   .af-root .ps .ch .btn{width:100%;height:48px;border-radius:15px;background:#111;font-size:14.5px}
-  .af-root .ps .ps-tab{margin:14px -16px 0}
-  .af-root .ps .tabs{gap:8px;border:0}
+  .af-root .ps .ps-tab{margin:14px -16px 0;padding:0!important}
+  .af-root .ps .tabs{gap:8px;padding:0 16px;border:0}
   .af-root .ps .tabs::-webkit-scrollbar{display:none}
   .af-root .ps .tab{flex:none;height:40px;padding:0 14px;border:1px solid var(--af-bd);border-radius:99px;background:#fff;color:#111827}
   .af-root .ps .tab.on{border-color:#111;background:#111;color:#fff}
@@ -249,9 +249,9 @@
 
 /* ── Tautan Affiliate versi HP (< 768px): kartu yang sama dengan Produk Saya (.ps), isinya ditata ulang. ── */
 @media(max-width:767px){
-  .af-root .taut .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .af-root .taut .filters .search{grid-column:1/-1}
-  .af-root .taut .filters .sel{height:46px;border-radius:14px;font-weight:600}
+  .af-root :is(.taut,.psn,.kms) .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .af-root :is(.taut,.psn,.kms) .filters .search{grid-column:1/-1}
+  .af-root :is(.taut,.psn,.kms) .filters .sel{height:46px;border-radius:14px;font-weight:600}
   .af-root .taut .t td:first-child{grid-column:1/3;grid-row:1}
   .af-root .taut td:first-child .b.dark{font-size:16px;line-height:1.3}
   .af-root .taut td:first-child .small{margin-top:2px;font-size:13px}
@@ -268,4 +268,45 @@
   .af-root .taut .tl-url .btn:active{background:#3a3b3f}
   .af-root .taut .tl-aksi{grid-column:3;grid-row:4}
   .af-root .taut .tl-aksi .btn{width:100%;height:48px;border-radius:14px;font-size:14px}
+}
+
+/* ── Pesanan (.psn) dan Komisi (.kms) versi HP: kartu .ps dengan dua kolom.
+   .k-nilai = kotak angka, .k-baris = label di kiri dan isi di kanan. ── */
+.af-root .psn-tgl{display:contents}
+@media(max-width:767px){
+  .af-root .psn .ch .btn{width:auto;height:44px;border-radius:14px;background:#fff;font-size:13.5px}
+  .af-root .psn-tgl{display:block;min-width:0;color:#5b5b5b;font-size:12px;font-weight:600}
+  .af-root .psn-tgl .inp{display:block;width:100%!important;min-width:0;height:46px;margin-top:5px;border-radius:14px;color:#111827;font-size:16px}
+  /* Status pesanan sudah disaring lewat tab; pilihan kembarnya disembunyikan. */
+  .af-root .psn .filters .sel:first-of-type{display:none}
+  .af-root .psn .filters .sel,.af-root .psn .filters>.btn{grid-column:1/-1}
+  .af-root .psn .filters>.btn{height:44px;border:1px solid var(--af-bd);border-radius:14px}
+
+  .af-root :is(.psn,.kms) tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}
+  .af-root .psn .t td:first-child,.af-root .kms .t .k-nomor{grid-column:1;grid-row:1}
+  .af-root .psn .t td:first-child button,.af-root .kms .k-nomor button{font-size:clamp(14px,4vw,15px);text-align:left;white-space:nowrap}
+  .af-root :is(.psn,.kms) .t .k-tgl{grid-column:2;grid-row:1;color:#5b5b5b;font-size:13px;line-height:22px;text-align:right}
+  .af-root .psn .k-produk{grid-column:1/-1}
+  .af-root .psn .k-produk .thumb{width:48px!important;height:60px!important}
+
+  .af-root .ps .t .k-nilai{padding:11px 6px;font-size:clamp(15px,4.6vw,18px)}
+  .af-root .ps .k-nilai:not(.k-komisi){grid-column:1;border-radius:13px 0 0 13px}
+  .af-root .ps .k-komisi{grid-column:2;border-radius:0 13px 13px 0}
+  .af-root .ps .k-komisi b.dark{color:#0b5a2d}
+  .af-root .kms .k-nilai{grid-row:2}
+  /* Komisi yang tidak disetujui dicoret, sama seperti di halaman Pesanan. */
+  .af-root .kms tr:has(.b-err) .k-komisi b.dark{color:#6b7280;text-decoration:line-through}
+
+  .af-root .ps .t .k-baris{grid-column:1/-1;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:0;background:none;font-size:13.5px;font-weight:600;line-height:1.5;text-align:right}
+  .af-root .ps .k-baris::before{content:attr(data-label);flex:none;color:#5b5b5b;font-weight:500}
+  .af-root .ps .t .k-baris::after{content:none}
+  .af-root .ps .k-baris .small{font-size:13px}
+  .af-root .ps .t .k-baris:has(.k-kosong){display:none}
+  .af-root .ps .k-aksi{grid-column:1/-1}
+  .af-root .ps .k-aksi .btn{width:100%;height:46px;border-color:#111;border-radius:14px;color:#111;font-size:14px}
+
+  /* Lima kartu saldo: yang pertama selebar layar supaya tidak ada yang sendirian di baris terakhir. */
+  .af-root .kms-stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .af-root .kms-stat .stat:first-child{grid-column:1/-1}
+  .af-root .kms-stat .stat .v{font-size:clamp(15px,5vw,19px)}
 }
