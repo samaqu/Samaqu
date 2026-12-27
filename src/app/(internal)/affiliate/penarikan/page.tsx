@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/affiliate/icons";
 import {
@@ -71,6 +71,9 @@ export default function AffiliateWithdrawalsPage() {
   const [accountId, setAccountId] = useState("");
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Isi modal tidak ikut dirender ulang, jadi `busy` tidak bisa mematikan tombol Konfirmasi di dalamnya.
+  // Ref ini yang mencegah ketukan ganda mengirim dua pengajuan.
+  const mengirim = useRef(false);
   const [page, setPage] = useState(1);
   const { open, close } = useModal();
   const { toast } = useToast();
@@ -173,6 +176,8 @@ export default function AffiliateWithdrawalsPage() {
   };
 
   const confirm = async () => {
+    if (mengirim.current) return;
+    mengirim.current = true;
     setBusy(true);
     try {
       const res = await affiliateFetch<{ withdrawal: WithdrawalRow }>("/api/affiliate/withdrawals", {
@@ -216,6 +221,7 @@ export default function AffiliateWithdrawalsPage() {
     } catch (e) {
       toast(e instanceof Error ? e.message : "Gagal mengajukan penarikan", "err");
     } finally {
+      mengirim.current = false;
       setBusy(false);
     }
   };
@@ -313,7 +319,7 @@ export default function AffiliateWithdrawalsPage() {
 
   return (
     <div>
-      <div className="grid g4">
+      <div className="grid g4 wdr-stat">
         <Stat icon="cash" label="Saldo Tersedia" value={money(balance.available)} sub="Dapat ditarik sekarang" />
         <Stat icon="clock" label="Saldo Menunggu Validasi" value={money(balance.pending)} sub="Belum dapat ditarik" />
         <Stat icon="cc" label="Total Sudah Ditarik" value={money(balance.withdrawn)} sub="Penarikan berhasil" />
@@ -321,7 +327,7 @@ export default function AffiliateWithdrawalsPage() {
       </div>
 
       <div className="split mt" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.6fr)" }}>
-        <div className="card">
+        <div className="card wdr-form">
           <div className="ch">
             <div>
               <h3>Ajukan Penarikan</h3>
@@ -331,7 +337,7 @@ export default function AffiliateWithdrawalsPage() {
           <div className="cp">
             <div className="fg">
               <label className="fl">Jumlah Penarikan</label>
-              <div style={{ position: "relative" }}>
+              <div className="wdr-jumlah" style={{ position: "relative" }}>
                 <span style={{ position: "absolute", left: 12, top: 10 }} className="muted b">
                   Rp
                 </span>
@@ -354,7 +360,7 @@ export default function AffiliateWithdrawalsPage() {
               )}
             </div>
 
-            <div className="row wrap" style={{ margin: "-6px 0 14px", gap: 6 }}>
+            <div className="row wrap wdr-cepat" style={{ margin: "-6px 0 14px", gap: 6 }}>
               {[50000, 100000, 250000]
                 .filter((v) => v <= balance.available)
                 .map((v) => (
@@ -376,7 +382,7 @@ export default function AffiliateWithdrawalsPage() {
 
             <div className="fg">
               <label className="fl">Pilih Metode</label>
-              <div className="grid g2" style={{ gap: 8 }}>
+              <div className="grid g2 wdr-metode" style={{ gap: 8 }}>
                 {["Transfer Bank", "E-wallet"].map((m) => (
                   <button
                     key={m}
@@ -443,7 +449,7 @@ export default function AffiliateWithdrawalsPage() {
           </div>
         </div>
 
-        <div className="card">
+        <div className="card ps wdr">
           <div className="ch">
             <div>
               <h3>Riwayat Penarikan</h3>
@@ -470,21 +476,24 @@ export default function AffiliateWithdrawalsPage() {
                       </button>
                     ),
                   },
-                  { label: "Tanggal", render: (w) => tgl(w.createdAt) },
-                  { label: "Nominal", num: true, render: (w) => money(w.amount) },
-                  { label: "Biaya", num: true, render: (w) => money(w.fee) },
-                  { label: "Dana Bersih", num: true, render: (w) => <b className="dark">{money(w.netAmount)}</b> },
+                  { label: "Tanggal", className: "k-tgl", render: (w) => tgl(w.createdAt) },
+                  { label: "Nominal", labelHp: "Nominal", className: "k-nilai", num: true, render: (w) => money(w.amount) },
+                  { label: "Biaya", labelHp: "Biaya admin", className: "k-baris", num: true, render: (w) => money(w.fee) },
+                  { label: "Dana Bersih", labelHp: "Dana bersih", className: "k-nilai k-komisi", num: true, render: (w) => <b className="dark">{money(w.netAmount)}</b> },
                   {
                     label: "Metode",
+                    labelHp: "Tujuan",
+                    className: "k-baris",
                     render: (w) => (
                       <span className="small">
                         {w.bankName} {w.bankNumber}
                       </span>
                     ),
                   },
-                  { label: "Status", render: (w) => <Badge label={WITHDRAWAL_STATUS_LABEL[w.status] || w.status} /> },
+                  { label: "Status", labelHp: "Status", className: "k-baris", render: (w) => <Badge label={WITHDRAWAL_STATUS_LABEL[w.status] || w.status} /> },
                   {
                     label: "Aksi",
+                    className: "k-aksi",
                     render: (w) => (
                       <div className="row" style={{ gap: 4 }}>
                         <button className="btn s sm" onClick={() => showDetail(w)} type="button">

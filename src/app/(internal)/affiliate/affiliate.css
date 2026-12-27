@@ -270,7 +270,7 @@
   .af-root .taut .tl-aksi .btn{width:100%;height:48px;border-radius:14px;font-size:14px}
 }
 
-/* ── Pesanan (.psn) dan Komisi (.kms) versi HP: kartu .ps dengan dua kolom.
+/* ── Pesanan (.psn), Komisi (.kms), dan riwayat Penarikan (.wdr) versi HP: kartu .ps dengan dua kolom.
    .k-nilai = kotak angka, .k-baris = label di kiri dan isi di kanan. ── */
 .af-root .psn-tgl{display:contents}
 @media(max-width:767px){
@@ -282,10 +282,10 @@
   .af-root .psn .filters .sel,.af-root .psn .filters>.btn{grid-column:1/-1}
   .af-root .psn .filters>.btn{height:44px;border:1px solid var(--af-bd);border-radius:14px}
 
-  .af-root :is(.psn,.kms) tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}
-  .af-root .psn .t td:first-child,.af-root .kms .t .k-nomor{grid-column:1;grid-row:1}
-  .af-root .psn .t td:first-child button,.af-root .kms .k-nomor button{font-size:clamp(14px,4vw,15px);text-align:left;white-space:nowrap}
-  .af-root :is(.psn,.kms) .t .k-tgl{grid-column:2;grid-row:1;color:#5b5b5b;font-size:13px;line-height:22px;text-align:right}
+  .af-root :is(.psn,.kms,.wdr) tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}
+  .af-root :is(.psn,.wdr) .t td:first-child,.af-root .kms .t .k-nomor{grid-column:1;grid-row:1}
+  .af-root :is(.psn,.wdr) .t td:first-child button,.af-root .kms .k-nomor button{font-size:clamp(14px,4vw,15px);text-align:left;white-space:nowrap}
+  .af-root :is(.psn,.kms,.wdr) .t .k-tgl{grid-column:2;grid-row:1;color:#5b5b5b;font-size:13px;line-height:22px;text-align:right}
   .af-root .psn .k-produk{grid-column:1/-1}
   .af-root .psn .k-produk .thumb{width:48px!important;height:60px!important}
 
@@ -293,9 +293,9 @@
   .af-root .ps .k-nilai:not(.k-komisi){grid-column:1;border-radius:13px 0 0 13px}
   .af-root .ps .k-komisi{grid-column:2;border-radius:0 13px 13px 0}
   .af-root .ps .k-komisi b.dark{color:#0b5a2d}
-  .af-root .kms .k-nilai{grid-row:2}
-  /* Komisi yang tidak disetujui dicoret, sama seperti di halaman Pesanan. */
-  .af-root .kms tr:has(.b-err) .k-komisi b.dark{color:#6b7280;text-decoration:line-through}
+  .af-root :is(.kms,.wdr) .k-nilai{grid-row:2}
+  /* Komisi yang tidak disetujui dan penarikan yang ditolak dicoret, sama seperti di halaman Pesanan. */
+  .af-root :is(.kms,.wdr) tr:has(.b-err) .k-komisi b.dark{color:#6b7280;text-decoration:line-through}
 
   .af-root .ps .t .k-baris{grid-column:1/-1;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:0;background:none;font-size:13.5px;font-weight:600;line-height:1.5;text-align:right}
   .af-root .ps .k-baris::before{content:attr(data-label);flex:none;color:#5b5b5b;font-weight:500}
@@ -308,5 +308,35 @@
   /* Lima kartu saldo: yang pertama selebar layar supaya tidak ada yang sendirian di baris terakhir. */
   .af-root .kms-stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .af-root .kms-stat .stat:first-child{grid-column:1/-1}
-  .af-root .kms-stat .stat .v{font-size:clamp(15px,5vw,19px)}
+  .af-root :is(.kms-stat,.wdr-stat) .stat .v{font-size:clamp(15px,5vw,19px)}
+}
+
+/* ── Formulir Penarikan Dana versi HP ── */
+@media(max-width:767px){
+  .af-root .wdr-stat{gap:10px}
+  .af-root .wdr .tw{margin-top:12px}
+  .af-root .wdr .k-aksi .row{gap:8px!important}
+  .af-root .wdr-form{border-radius:20px}
+  .af-root .wdr-form .ch{padding:18px 16px 0;border:0}
+  .af-root .wdr-form .ch h3{font-size:17px}
+  .af-root .wdr-form .cp{padding:16px}
+  .af-root .wdr-form .fl{font-size:14px}
+  .af-root .wdr-jumlah .inp{height:60px;padding-left:52px!important;border-radius:16px;font-size:24px;font-weight:700}
+  .af-root .wdr-jumlah span{left:16px!important;top:18px!important;font-size:17px;line-height:24px}
+  .af-root .wdr-cepat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;margin:0 0 18px!important}
+  .af-root .wdr-metode{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .af-root .wdr-form .chip{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:13px!important;color:#111;font-size:13.5px}
+  .af-root .wdr-metode .chip{min-height:52px;padding:0 6px!important}
+  .af-root .wdr-form .chip.on{border-color:#111;background:#111;color:#fff}
+  .af-root .wdr-form .sel{height:50px;border-radius:14px;font-size:16px}
+  .af-root .wdr-form .fh a{display:inline-flex;align-items:center;min-height:36px;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+  .af-root .wdr-form .fe{font-size:13px}
+  .af-root .wdr-form .kv{font-size:13.5px}
+  .af-root .wdr-form .kv dd:nth-of-type(3){font-size:18px!important}
+  .af-root .wdr-form .btn.p{height:54px;border-radius:16px;background:#111;font-size:15.5px;font-weight:700}
+  .af-root .wdr-form button:focus-visible,.af-root .wdr-form a:focus-visible{outline:2px solid #111;outline-offset:2px}
+
+  /* Tombol di kaki jendela (semua halaman portal): selebar jendela dan setinggi jempol. */
+  .af-root .mf{padding:12px 16px}
+  .af-root .mf .btn{flex:1 1 auto;height:48px;border-radius:14px}
 }
