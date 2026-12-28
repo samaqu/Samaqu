@@ -15,7 +15,7 @@ export const THOBE_TEXT_DEFAULTS = {
   imron:
     "Kerah bulat dengan kancing diamond di bagian depan, memberi kesan lebih mewah tanpa berlebihan. Di balik plaketnya ada zipper, jadi tetap praktis dipakai. Cocok untuk Jumatan, hari raya, atau kondangan.",
   bayati:
-    "Thobe kerah bulat dengan hiasan eyelet (ring berlubang) di bagian depan. Lebih berkarakter, tapi tetap kalem dipakai ke mana saja.",
+    "Kerah bulat dengan hiasan eyelet (ring berlubang) di bagian depan, detail kecil yang bikin tampilan lebih berkarakter tapi tetap kalem. Ada zipper di balik plaket, jadi praktis dipakai. Cocok untuk kajian, kumpul keluarga, maupun harian.",
   nahawand:
     "Thobe kerah kemeja dengan bagian depan polos. Simpel, rapi, dan formal, pas buat yang sudah terbiasa pakai kemeja.",
   karim:
@@ -23,7 +23,7 @@ export const THOBE_TEXT_DEFAULTS = {
   imalah:
     "Thobe kerah kemeja dengan pin di bagian kerah, depannya tetap polos. Tampilannya modern dan tegas.",
   kabak:
-    "Kabak adalah kancing manset yang bikin ujung lengan terlihat lebih rapi dan berkelas. Dijual terpisah, belum termasuk harga di atas.",
+    "Kabak adalah kancing manset yang bikin ujung lengan terlihat lebih rapi dan berkelas. Harga di atas belum termasuk kabak.",
   cover: "Free cover + hanger khusus pembelian pertama, selama promo dan stok masih ada.",
 };
 
