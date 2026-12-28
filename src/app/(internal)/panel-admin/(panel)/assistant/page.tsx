@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import ApprovalCard from "@/components/ui/approval-card";
 import { Streamdown } from "streamdown";
+import { ArrowUp, BarChart3, Gauge, Package, Pencil, Truck } from "lucide-react";
 import { authToken, sessionEmail } from "../../panel-api";
 import {
   LEGACY_HISTORY_KEY,
@@ -43,11 +44,14 @@ const JUDUL = { balasan: "Balasan WhatsApp", closing: "Catat closing + draft", p
 const BELUM = { balasan: "Belum terkirim", closing: "Belum dicatat", preorder: "Belum disimpan" };
 
 const SUGGESTIONS = [
-  "Bagaimana kondisi operasional hari ini?",
-  "Omset bulan ini berapa?",
-  "Pesanan mana yang perlu dikirim?",
-  "Produk apa saja yang stoknya menipis?",
+  { text: "Bagaimana kondisi operasional hari ini?", Icon: Gauge },
+  { text: "Omset bulan ini berapa?", Icon: BarChart3 },
+  { text: "Pesanan mana yang perlu dikirim?", Icon: Truck },
+  { text: "Produk apa saja yang stoknya menipis?", Icon: Package },
 ];
+
+/** HP/tablet sentuh. Laptop dengan jendela sempit tetap memakai perilaku desktop. */
+const isTouch = () => window.matchMedia("(max-width: 900px) and (pointer: coarse)").matches;
 
 function newSessionId(): string {
   try {
@@ -91,6 +95,8 @@ export default function AssistantPage() {
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  /** Admin sedang di ujung bawah chat. Kalau tidak, di HP jawaban baru tidak menarik layar. */
+  const atBottomRef = useRef(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,8 +180,37 @@ export default function AssistantPage() {
 
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && (atBottomRef.current || !isTouch())) el.scrollTop = el.scrollHeight;
   }, [messages, busy, usulan]);
+
+  // Keyboard HP tidak mengubah 100dvh, jadi tinggi yang benar-benar terlihat dikirim ke CSS (--ai-vh).
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    const sync = () => {
+      if (vv.scale > 1.01) return; // sedang di-zoom dengan jari, bukan karena keyboard
+      root.style.setProperty("--ai-vh", `${vv.height}px`);
+      if (!isTouch()) return;
+      window.scrollTo(0, 0);
+      const el = listRef.current;
+      if (el && atBottomRef.current) el.scrollTop = el.scrollHeight;
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      root.style.removeProperty("--ai-vh");
+    };
+  }, []);
+
+  // Di HP kolom ketik meninggi mengikuti isi (batasnya max-height di CSS).
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el || !isTouch()) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input, ready]);
 
   /** Tandai jawaban terakhir sebagai belum lengkap + tampilkan alasannya. */
   function markIncomplete(why: string) {
@@ -226,7 +261,8 @@ export default function AssistantPage() {
     setInput("");
     setError(null);
     setNotice(null);
-    inputRef.current?.focus();
+    atBottomRef.current = true;
+    if (!isTouch()) inputRef.current?.focus();
   }
 
   /** Jalankan kartu lewat jalur yang sudah ada: wa-panel untuk balasan/closing, draft Perlu Review untuk Pre-Order. */
@@ -285,6 +321,7 @@ export default function AssistantPage() {
     if (usulan && isSetuju(question)) return jalankan(question);
     // Arahan lain = kartu lama gugur, supaya "gas" berikutnya tidak mengirim usulan basi.
     setUsulan(null);
+    atBottomRef.current = true;
 
     const history = [...messages, { role: "user" as const, content: question }];
     setMessages(history);
@@ -386,17 +423,20 @@ export default function AssistantPage() {
     } finally {
       abortRef.current = null;
       setBusy(false);
-      inputRef.current?.focus();
+      // Di HP fokus otomatis memunculkan keyboard dan menutupi jawaban.
+      if (!isTouch()) inputRef.current?.focus();
     }
   }
 
   const activeQuestion = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
 
   return (
-    <div className={styles.aiWrap}>
+    <div className={`${styles.aiWrap}${hasUserTurn(messages) ? "" : ` ${styles.aiEmpty}`}`}>
       <div className={styles.aiHead}>
         <div className={styles.aiHeadText}>
-          <h1 className={styles.aiTitle}>Asisten Operasional</h1>
+          <h1 className={styles.aiTitle}>
+            Asisten<span className={styles.aiDesk}> Operasional</span>
+          </h1>
           <p className={styles.aiSub}>
             Tanya kondisi toko dengan bahasa biasa. Asisten membaca data langsung dari database. Balasan, closing, dan Pre-Order baru dijalankan setelah Anda setujui.
           </p>
@@ -407,12 +447,21 @@ export default function AssistantPage() {
           onClick={startNewConversation}
           disabled={busy || !hasUserTurn(messages)}
           title="Mulai percakapan kosong (percakapan sekarang tetap tersimpan)"
+          aria-label="Percakapan baru"
         >
-          + Percakapan baru
+          <span className={styles.aiDesk}>+ Percakapan baru</span>
+          <Pencil size={21} className={styles.aiMob} aria-hidden="true" />
         </button>
       </div>
 
-      <div className={styles.aiLog} ref={listRef}>
+      <div
+        className={styles.aiLog}
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+        }}
+      >
         {messages.map((m, i) => (
           <div key={i} className={`${styles.aiRow} ${m.role === "user" ? styles.aiRowUser : ""}`}>
             <div className={`${styles.aiBubble} ${m.role === "user" ? styles.aiUser : styles.aiBot}`}>
@@ -470,9 +519,10 @@ export default function AssistantPage() {
       </div>
 
       <div className={styles.aiChips}>
-        {SUGGESTIONS.map((s) => (
-          <button key={s} type="button" className={styles.aiChip} disabled={busy} onClick={() => void send(s)}>
-            {s}
+        {SUGGESTIONS.map(({ text, Icon }) => (
+          <button key={text} type="button" className={styles.aiChip} disabled={busy} onClick={() => void send(text)}>
+            <Icon size={21} className={styles.aiMob} aria-hidden="true" />
+            {text}
           </button>
         ))}
       </div>
@@ -491,28 +541,33 @@ export default function AssistantPage() {
           ref={inputRef}
           className={styles.aiInput}
           rows={1}
-          placeholder="Tulis pertanyaan operasional… (Enter kirim, Shift+Enter baris baru)"
+          aria-label="Tulis pertanyaan"
+          placeholder={ready && isTouch() ? "Tanya Asisten…" : "Tulis pertanyaan operasional… (Enter kirim, Shift+Enter baris baru)"}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !isTouch()) {
               e.preventDefault();
               void send(input);
             }
           }}
         />
         {busy ? (
-          <button className={styles.aiStop} type="button" onClick={stop}>
-            Stop
+          <button className={styles.aiStop} type="button" onClick={stop} aria-label="Stop">
+            <span className={styles.aiDesk}>Stop</span>
+            <svg viewBox="0 0 14 14" width="14" height="14" fill="currentColor" className={styles.aiMob} aria-hidden="true">
+              <rect width="14" height="14" rx="3" />
+            </svg>
           </button>
         ) : (
-          <button className={styles.aiSend} type="submit" disabled={!input.trim()}>
-            Kirim
+          <button className={styles.aiSend} type="submit" disabled={!input.trim()} aria-label="Kirim">
+            <span className={styles.aiDesk}>Kirim</span>
+            <ArrowUp size={21} className={styles.aiMob} aria-hidden="true" />
           </button>
         )}
       </form>
 
-      <p className={styles.aiNote}>
+      <p className={`${styles.aiNote}${usulan ? ` ${styles.aiNoteOn}` : ""}`}>
         Jawaban bisa salah · baca isi kartu sebelum menyetujui.
       </p>
     </div>
