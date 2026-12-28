@@ -1049,7 +1049,7 @@ export default function TambahProdukPage({
           setPaketMediaColor(rowsPaket[0]?.color || "");
         } else if (dbVariants && dbVariants.length > 0) {
           const colorGroups: Record<string, Variant> = {};
-          dbVariants.forEach((v: { id: string; color: string; hex: string | null; size: string; stock: number; weight: number | null; price_override: number | null; sku: string | null; track_stock?: boolean | null; is_sellable?: boolean | null }) => {
+          dbVariants.forEach((v: { id: string; color: string; hex: string | null; size: string; stock: number; weight: number | null; price_override: number | null; sku: string | null; track_stock?: boolean | null; is_sellable?: boolean | null; series_stock?: number | null }) => {
             if (!colorGroups[v.color]) colorGroups[v.color] = { color: v.color, hex: v.hex || colorMap[v.color] || "#141414", sizes: [] };
             // `id` dibawa supaya simpan berikutnya memperbarui baris ini, bukan membuat ulang.
             colorGroups[v.color].sizes.push({
@@ -1063,6 +1063,7 @@ export default function TambahProdukPage({
               trackStock: v.track_stock !== false,
               // Varian yang sudah tidak dijual tetap tampil (dengan label), tidak diubah.
               notSellable: v.is_sellable === false,
+              seriesStock: Number(v.series_stock) || 0,
             });
           });
           const varList = Object.values(colorGroups);
@@ -3091,6 +3092,10 @@ export default function TambahProdukPage({
                           series,
                           color: resolveColorName({ color: activeVariant.color, productName: name, category, series }),
                         }}
+                        // Koko Lengan Pendek: stok ikut Lengan Panjang; barang yang datang sudah berlengan pendek = stok khusus.
+                        stockLocked={isLenganPendekRow}
+                        stockLockedLabel="ikut Lengan Panjang"
+                        seriesAdjust={isLenganPendekRow && editProductId ? { productId: editProductId, color: activeVariant.color, seriesName: LENGAN_PENDEK, productName: name } : undefined}
                       />
                     </div>
                   )}

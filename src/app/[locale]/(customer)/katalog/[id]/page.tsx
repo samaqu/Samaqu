@@ -496,6 +496,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   useEffect(() => {
     if (!stockId || !selectedColor || !selectedSize) { setVariantPrice(null); setVariantWeight(null); setStock(null); return; }
+    // Pilihan bisa berganti sebelum stok selesai dimuat: jawaban lama tidak boleh menimpa yang baru.
+    let batal = false;
     /*
      * Stok dibaca dari VIEW `product_variant_stock`, bukan tabel mentah.
      *
@@ -508,6 +510,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       .select("price_override, effective_stock, weight, base_product_id, base_size, is_sellable")
       .eq("product_id", displayId).eq("color", selectedColor).eq("size", selectedSize).maybeSingle()
       .then(async ({ data, error }) => {
+        if (batal) return;
         // Query gagal JANGAN ditampilkan sebagai "Habis".
         if (error) {
           console.error("[katalog] gagal memuat stok varian:", error.message, error.details ?? "");
@@ -517,27 +520,35 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         }
         setStockError(false);
         // View stok publik hanya memuat produk yang tampil di website, sedangkan baris Lengan
-        // Pendek sengaja tidak tampil. Stok Lengan Pendek = stok Lengan Panjang (stok sharing),
-        // jadi stok selalu dibaca dari produk ini; baris pendek hanya dicek ketersediaannya.
+        // Pendek sengaja tidak tampil. Stok Lengan Pendek (= stok Lengan Panjang + stok khusus
+        // Pendek) dibaca lewat fungsi database di bawah.
         if (!pendekActive) setVariantPrice(data?.price_override ?? null);
         setVariantWeight(Number(data?.weight) || null);
         // View sudah memecahkan stok sharing, jadi `effective_stock` langsung dipakai.
-        setStock(typeof data?.effective_stock === "number" ? data.effective_stock : null);
+        let stok = typeof data?.effective_stock === "number" ? data.effective_stock : null;
         // Varian pensiun tidak boleh bisa dibeli, termasuk lewat `?color=` di URL.
         let retired = data?.is_sellable === false;
         if (pendekActive) {
           // Lengan Pendek: warna/ukuran yang belum ada di model pendek dianggap tidak tersedia
           // (bukan "stok tak terbatas") supaya tidak bisa masuk keranjang.
-          const { data: pv } = await supabase
-            .from("product_variants")
-            .select("is_sellable, price_override")
-            .eq("product_id", stockId).eq("color", selectedColor).eq("size", selectedSize).maybeSingle();
+          const [{ data: pv }, { data: stokPendek }] = await Promise.all([
+            supabase
+              .from("product_variants")
+              .select("is_sellable, price_override")
+              .eq("product_id", stockId).eq("color", selectedColor).eq("size", selectedSize).maybeSingle(),
+            supabase.rpc("samaqu_public_variant_stock", { p_product_id: stockId, p_color: selectedColor, p_size: selectedSize }),
+          ]);
+          if (batal) return;
+          // Gagal dibaca: tetap pakai stok Lengan Panjang (tidak pernah lebih besar dari stok Pendek).
+          if (typeof stokPendek === "number") stok = stokPendek;
           retired = retired || !pv || pv.is_sellable === false;
           // Harga Pendek: harga khusus per ukuran milik baris Pendek, kalau tidak ada pakai harga Pendek.
           setVariantPrice(pv?.price_override ?? null);
         }
+        setStock(stok);
         setVariantRetired(retired);
       });
+    return () => { batal = true; };
   }, [stockId, displayId, pendekActive, selectedColor, selectedSize]);
 
   const currentPrice = variantPrice ?? (pendekActive && lenganPendek ? lenganPendek.price : product?.price) ?? 0;
