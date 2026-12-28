@@ -29,7 +29,7 @@ export function KabakNote({ category, linkLabel }: { category: string; linkLabel
       <div className="min-w-0 text-[13.5px] leading-relaxed">
         <p className="text-[14.5px] font-semibold">Kabak dijual terpisah</p>
         <p className="mt-0.5" style={{ color: "rgba(0,0,0,.7)" }}>
-          Kabak adalah kancing manset untuk mempercantik ujung lengan. Harga di atas belum termasuk kabak.
+          Kabak adalah kancing manset yang bikin ujung lengan terlihat lebih rapi dan berkelas. Dijual terpisah, belum termasuk harga di atas.
         </p>
         {linkLabel ? (
           <Link href={`/${locale}/katalog/kabak`} className="mt-1 inline-flex min-h-9 items-center font-semibold !underline underline-offset-4">

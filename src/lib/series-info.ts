@@ -12,7 +12,7 @@ const SERIES_INFO: Record<string, SeriesInfo> = {
   jiharkah: {
     points: ["Kerah bulat", "Depan polos"],
     description:
-      "Thobe kerah bulat dengan bagian depan polos tanpa hiasan. Tampilannya paling bersih dan sederhana, cocok untuk ibadah dan dipakai sehari-hari.",
+      "Kerah bulat dengan plaket depan polos tanpa aksesori. Tampilannya bersih dan tenang, dengan zipper tersembunyi di balik plaket supaya praktis dipakai. Pas untuk ibadah, kajian, maupun harian.",
   },
   imron: {
     points: ["Kerah bulat", "Kancing diamond"],
