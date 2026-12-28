@@ -15,12 +15,11 @@
  * `Transaction.createResi` (route admin `PATCH /api/admin/orders` aksi `createJnt`, apa adanya).
  */
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, ChevronRight, Clipboard, ClipboardCheck, RefreshCw, Truck } from "lucide-react";
 import { base44 } from "@/lib/ops-api";
 import { formatWeightExact } from "@/lib/shipping-weight";
-import { formatRupiah } from "@/components/ops/transaksi/transaksi-format";
 import { formatTrackingTime } from "@/lib/jnt/track-status";
 import { jntServiceCodeFromShippingMethod } from "@/lib/jnt/layanan";
 import { gosendCaption, isGosend } from "@/lib/gosend";
@@ -88,9 +87,6 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
   const [manualShipped, setManualShipped] = useState("belum");
   const [confirmLain, setConfirmLain] = useState(false);
   const [manualBusy, setManualBusy] = useState(false);
-  const [packagingPreview, setPackagingPreview] = useState(null);
-  const [packagingQty, setPackagingQty] = useState({});
-  const [packagingLoading, setPackagingLoading] = useState(false);
   const [packagingWarning, setPackagingWarning] = useState(false);
   const [manualError, setManualError] = useState("");
   const [shippingBusy, setShippingBusy] = useState(false);
@@ -144,10 +140,8 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
   /** Status Dikirim: link resi manual memakai teks "Ubah nomor resi". */
   const isDikirim = order.status === "dikirim" || shippingStatus === "dikirim";
   // Kurir lain: form resi manual langsung terbuka begitu pesanan Diproses (tanpa tombol "Buat Resi" J&T).
-  /** Belum boleh ada resi: menunggu stok, sisa DP belum lunas, atau ongkir belum diisi. */
-  const terkunci = !cancelled && (order.preorder_waiting === true || order.dp_pending === true || order.shipping_pending === true);
   const manualFormOpen =
-    !terkunci && !resiFinal && (manualOpen || (isHbo && !awb) || (isCustom && !awb && order.status === "diproses"));
+    !resiFinal && (manualOpen || (isHbo && !awb) || (isCustom && !awb && order.status === "diproses"));
   const bisaTandaiDikirim =
     !!awb &&
     !cancelled &&
@@ -155,45 +149,6 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
     order.status !== "selesai" &&
     shippingStatus !== "dikirim" &&
     shippingStatus !== "selesai";
-
-  /** Paket kemasan default dari resep; harga hanya ada kalau pemanggil Owner. */
-  const loadPackaging = async () => {
-    if (!order.order_number) return;
-    setPackagingLoading(true);
-    setPackagingPreview(null);
-    setPackagingWarning(false);
-    try {
-      const data = await base44.entities.Transaction.packaging(order.order_number);
-      setPackagingPreview(data);
-      setPackagingQty(
-        Object.fromEntries(
-          (data?.items || []).map((item) => [item.component_id, String(item.qty)]),
-        ),
-      );
-    } catch {
-      setPackagingPreview(null);
-    } finally {
-      setPackagingLoading(false);
-    }
-  };
-
-  const getPackagingPayload = () => {
-    if (!packagingPreview || packagingPreview.already_packaged) return undefined;
-    return {
-      items: (packagingPreview.items || [])
-        .map((item) => ({
-          component_id: item.component_id,
-          qty: Number(packagingQty[item.component_id] ?? item.qty),
-        }))
-        .filter((item) => Number.isFinite(item.qty) && item.qty > 0),
-    };
-  };
-
-  useEffect(() => {
-    if (!manualFormOpen) return;
-    loadPackaging();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manualFormOpen, order.order_number]);
 
   // Return lebih awal harus SESUDAH semua hook: status bisa berubah selagi drawer terbuka (mis. pelunasan dicatat).
   // Pre-order yang menunggu stok: belum ada barang untuk dikirim, jadi TIDAK ada tombol resi/kirim/GoSend
@@ -246,7 +201,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
     // Selalu mulai dari belum dicentang — pengaman dari klik tak sengaja.
     setSiapKirim(false);
     setResiCheck(null);
-    void loadPackaging();
+    setPackagingWarning(false);
     try {
       const result = await base44.entities.Resi.check(order.order_number);
       setResiCheck(result);
@@ -272,7 +227,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
     setResiBusy(true);
     setResiError("");
     try {
-      const result = await base44.entities.Transaction.createResi(order.order_number, getPackagingPayload());
+      const result = await base44.entities.Transaction.createResi(order.order_number);
       const awbNo = result?.awbNo || "";
       setPackagingWarning(Boolean(result?.packagingWarning));
       setCreatedAwb(awbNo);
@@ -352,7 +307,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
         order.order_number,
         resi,
         manualShipped === "sudah",
-        getPackagingPayload(),
+        undefined, // kemasan dihitung server dari resep
         courierText ? { name: courierText, service: manualCourierService } : undefined,
       );
       const awbNo = result?.awbNo || resi;
@@ -392,12 +347,11 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
     }
   };
 
-  /** GoSend: buka dialog konfirmasi. "ship" memuat paket kemasan dulu (dipotong saat ditandai dikirim). */
+  /** GoSend: buka dialog konfirmasi. Kemasan dipotong server saat ditandai dikirim. */
   const openGoConfirm = (kind) => {
     if (goBusy) return;
     setGoError("");
     setGoConfirm(kind);
-    if (kind === "ship") void loadPackaging();
   };
 
   const submitVoidResi = async () => {
@@ -423,7 +377,7 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
     setGoError("");
     try {
       if (goConfirm === "ship") {
-        const result = await base44.entities.Transaction.gosendShip(order.order_number, getPackagingPayload());
+        const result = await base44.entities.Transaction.gosendShip(order.order_number);
         setPackagingWarning(Boolean(result?.packagingWarning));
         const patch = { status: result?.status || "dikirim", shipping_status: result?.shippingStatus || "dikirim" };
         setGoPatch(patch);
@@ -445,71 +399,6 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
 
   const inputClass =
     "mt-1 w-full px-3 py-2 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:border-slate-400 dark:focus:border-slate-500 focus:outline-none disabled:opacity-60";
-
-  const packagingForm = (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Paket kemasan
-        </p>
-        {packagingPreview?.already_packaged ? (
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-            Sudah dikemas
-          </span>
-        ) : null}
-      </div>
-
-      {packagingLoading ? (
-        <p className="mt-2 text-[11px] font-semibold text-slate-400">Memuat paket kemasan…</p>
-      ) : !packagingPreview ? (
-        <p className="mt-2 text-[11px] font-semibold text-slate-400">
-          Paket default akan dihitung server saat resi dibuat.
-        </p>
-      ) : (packagingPreview.items || []).length === 0 ? (
-        <p className="mt-2 text-[11px] font-semibold text-slate-400">
-          Tidak ada komponen kemasan di resep kategori ini.
-        </p>
-      ) : (
-        <>
-          <div className="mt-2 space-y-1.5">
-            {(packagingPreview.items || [])
-              .map((item) => {
-                const qty = Number(packagingQty[item.component_id] ?? item.qty) || 0;
-                const shortage = item.stock != null && qty > Number(item.stock);
-                return (
-                  <div key={item.component_id} className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                        {item.component_name}
-                      </p>
-                      <p className={`text-[9.5px] font-semibold ${shortage ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`}>
-                        {item.stock != null ? `stok ${item.stock} ${item.unit_use || ""}` : item.unit_use || ""}
-                        {shortage ? " · akan minus" : ""}
-                        {item.real_price != null ? ` · Rp ${formatRupiah(item.real_price)}` : ""}
-                      </p>
-                    </div>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.0001"
-                      value={packagingQty[item.component_id] ?? item.qty}
-                      onChange={(event) =>
-                        setPackagingQty((current) => ({
-                          ...current,
-                          [item.component_id]: event.target.value,
-                        }))
-                      }
-                      disabled={packagingPreview.already_packaged}
-                      className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-xs font-bold text-slate-800 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    />
-                  </div>
-                );
-              })}
-          </div>
-        </>
-      )}
-    </div>
-  );
 
   const manualForm = (
     <div className="space-y-2.5">
@@ -577,7 +466,6 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
           <option value="sudah">Sudah dikirim</option>
         </select>
       </label>
-      {packagingForm}
       {manualError ? <p className="text-xs font-semibold text-red-600 dark:text-red-400">{manualError}</p> : null}
       <div className="flex gap-2">
         {awb ? (
@@ -906,8 +794,6 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
                 </div>
               </div>
 
-              <div className="mt-3">{packagingForm}</div>
-
               <ul className="mt-3 space-y-1.5">
                 {(resiCheck.checks || []).map((check) => (
                   <li key={check.key} className="flex items-start gap-2 text-xs">
@@ -1008,8 +894,6 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
                   <p className="text-xs font-bold text-slate-900 dark:text-white">{order.shipping_method}</p>
                 </div>
               </div>
-
-              {goConfirm === "ship" ? <div className="mt-3">{packagingForm}</div> : null}
 
               <p className="mt-3 flex items-start gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
                 <AlertCircle size={14} className="mt-px shrink-0" />
