@@ -35,6 +35,7 @@ import { Toaster, usePromiseToast } from "@/components/kokonutui/promise-toast";
 import ResellerOrderBlock from "@/components/reseller/admin/ResellerOrderBlock";
 import { describePayment } from "@/lib/order-shared";
 import { lenganModelLabel } from "@/lib/lengan-pendek";
+import { pesanPelunasanPO } from "@/lib/pesan-pelunasan";
 import { PREORDER_CUSTOMER_DAYS, addDaysToDate, daysToDeadline, deadlineText } from "@/lib/preorder";
 
 /** "2026-12-10" → "10 Des 2026". Deadline tersimpan sebagai tanggal (date) saja, tanpa jam. */
@@ -535,9 +536,9 @@ export default function TransaksiDetailDrawer({ cek = null, open, order, variant
       />
     );
 
-    // PO ber-DP yang sisanya belum dibayar: pengingat pelunasan lewat WhatsApp (nomor pesanan + sisa).
+    // PO ber-DP yang sisanya belum dibayar: pengingat pelunasan lewat WhatsApp (barang, sisa, rekening).
     if (order.dp_pending && canHubungiPanel) {
-      const pesanDp = `Halo Ka, pre-order ${order.order_number} di SAMAQU sudah kami catat dengan DP. Sisa pembayarannya Rp ${formatRupiah(order.balance_due)}. Yuk dilunasi ya Ka supaya pesanan bisa segera kami kirim setelah barangnya siap. Terima kasih!`;
+      const pesanDp = pesanPelunasanPO(order);
       aksi.push({
         key: "ingatkan-lunas",
         label: "Ingatkan Pelunasan",
