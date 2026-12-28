@@ -57,7 +57,8 @@ assert.equal(kirim.length, 1);
 akunRusak = false;
 fonnteGagal = true;
 assert.equal(await jalan(), false);
-assert.equal(kirim.length, 1, "WA lunas gagal: video tidak dikirim");
+assert.equal(kirim.length, 2, "WA lunas ditolak: teks yang sama dicoba sekali lagi");
+assert.ok(kirim.every((k) => !k.get("url")), "WA lunas gagal: video tidak dikirim");
 
 fonnteGagal = false;
 preorder = true;

@@ -1265,6 +1265,8 @@ export async function POST(req: NextRequest) {
     const baru = Date.now() - createdAt.getTime() < 24 * 60 * 60 * 1000;
     const footer = baru ? await accountNote(customerName, customerWhatsapp) : "";
     const waResults: boolean[] = []; // satu transaksi bisa kirim invoice + WA pre-order
+    let waAlasan = "";
+    const onGagal = (alasan: string) => { waAlasan = alasan; };
     if (baru && paid && !wantsPreorder) {
       waResults.push(await sendOnce(order.id, "created", "WA pesanan diproses", () =>
         notifyCustomerOrderProcessing({
@@ -1282,7 +1284,7 @@ export async function POST(req: NextRequest) {
           })),
           total,
           footer,
-        }),
+        }, onGagal),
       ));
     }
 
@@ -1306,7 +1308,7 @@ export async function POST(req: NextRequest) {
         shippingCost,
         total,
         paid: false,
-      }));
+      }, onGagal));
     }
 
     // Pre-order dicatat → SATU WA ke pembeli (estimasi + "tidak dapat dibatalkan"). Klaim
@@ -1330,11 +1332,11 @@ export async function POST(req: NextRequest) {
           estimate: normalizePreorderEstimate(body?.preorder_estimate),
           // DP: teks WA menyebut DP yang diterima dan sisa yang harus dibayar.
           ...(dpAmount > 0 ? { dp: { amount: dpAmount, balance: Math.max(0, total - dpAmount), total } } : {}),
-        }),
+        }, onGagal),
       ));
     }
 
-    if (waResults.length) await recordCreatedNotifyStatus(order.id, waResults.every(Boolean));
+    if (waResults.length) await recordCreatedNotifyStatus(order.id, waResults.every(Boolean), waAlasan);
 
     // Bubble kedua: video cara buat password, sama dengan pesanan website. Belum bayar = menunggu WA lunas.
     const tautanAkun = tautanAktivasiDi(footer);

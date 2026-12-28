@@ -181,6 +181,12 @@ export async function resolveAdminTargets(configuredNumber?: string): Promise<st
   }
 }
 
+/** Dipanggil saat pengiriman gagal; arti alasannya di `wa-status.ts`. */
+export type OnGagal = (alasan: string) => void;
+
+/** Error yang pasti terjadi SEBELUM pesan sampai ke Fonnte, jadi aman dikirim ulang. */
+const BELUM_SAMPAI = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT/;
+
 /**
  * Kirim satu pesan via Fonnte. `countryCode` "62" membuat Fonnte ikut menormalkan nomor
  * lokal Indonesia. Mengembalikan false kalau token/target kosong atau Fonnte menolak.
@@ -189,7 +195,7 @@ export async function sendFonnteMessage(
   token: string,
   target: string,
   message: string,
-  opts: { url?: string; filename?: string; inboxid?: string } = {}
+  opts: { url?: string; filename?: string; inboxid?: string; onGagal?: OnGagal } = {}
 ): Promise<boolean> {
   if (!token || !target) return false;
 
@@ -216,6 +222,8 @@ export async function sendFonnteMessage(
 
     if (!response.ok || result?.status === false) {
       console.error("[FONNTE] Gagal mengirim pesan:", result?.reason || response.status);
+      // Tanpa jawaban `status: false` yang jelas (mis. 502/504) pesannya mungkin sudah diterima.
+      opts.onGagal?.(result?.status === false ? `ditolak:${String(result.reason || "tanpa alasan").slice(0, 120)}` : "telat");
       return false;
     }
 
@@ -223,6 +231,8 @@ export async function sendFonnteMessage(
     return true;
   } catch (error) {
     console.error("[FONNTE] Error saat mengirim pesan:", error);
+    const kode = String((error as { cause?: { code?: string } })?.cause?.code || "");
+    opts.onGagal?.(BELUM_SAMPAI.test(kode) ? "putus" : "telat");
     return false;
   }
 }
@@ -886,19 +896,42 @@ export function buildOrderCancelledMessage(order: OrderCancelledNotification): s
   return lines.join("\n");
 }
 
+/**
+ * Kirim, lalu coba SEKALI lagi kalau pesannya pasti belum terkirim (ditolak Fonnte / tidak terhubung).
+ * "telat" tidak diulang: customer bisa menerima pesan dobel.
+ */
+export async function kirimDenganUlang(
+  token: string,
+  target: string,
+  message: string,
+  opts: Parameters<typeof sendFonnteMessage>[3] = {},
+  jedaMs = 1500,
+): Promise<boolean> {
+  let alasan = "";
+  const coba = () => sendFonnteMessage(token, target, message, { ...opts, onGagal: (a) => { alasan = a; } });
+  if (await coba()) return true;
+  if (alasan === "putus" || alasan.startsWith("ditolak:")) {
+    await new Promise((r) => setTimeout(r, jedaMs));
+    if (await coba()) return true;
+  }
+  opts.onGagal?.(alasan);
+  return false;
+}
+
 /** Kirim satu pesan ke customer memakai token jalur customer. Tidak pernah melempar error. */
 async function sendToCustomer(
   customerWhatsapp: string | null | undefined,
   message: string,
-  opts: { url?: string; filename?: string } = {}
+  opts: { url?: string; filename?: string; onGagal?: OnGagal } = {}
 ): Promise<boolean> {
   const { customer } = await getFonnteConfigs();
-  if (!customer.enabled || !customer.token) return false;
-
   const target = normalizeWhatsappTarget(String(customerWhatsapp ?? ""));
-  if (!target) return false;
+  if (!customer.enabled || !customer.token || !target) {
+    opts.onGagal?.("mati");
+    return false;
+  }
 
-  return sendFonnteMessage(customer.token, target, message, opts);
+  return kirimDenganUlang(customer.token, target, message, opts);
 }
 
 /**
@@ -986,7 +1019,7 @@ export async function notifyCustomerPreorderPaid(order: PreorderPaidNotification
 }
 
 /** WA "pre-order dicatat" (sekali, lewat klaim `notify_created_at` di pemanggil). */
-export async function notifyCustomerPreorderCreated(order: PreorderCreatedNotification): Promise<boolean> {
+export async function notifyCustomerPreorderCreated(order: PreorderCreatedNotification, onGagal?: OnGagal): Promise<boolean> {
   // PO ber-DP memakai template sendiri (menyebut DP dan sisa); PO Lunas persis seperti sebelumnya.
   if (order.dp && order.dp.amount > 0) {
     return sendToCustomer(
@@ -1000,6 +1033,7 @@ export async function notifyCustomerPreorderCreated(order: PreorderCreatedNotifi
         dp: rupiah(order.dp.amount),
         sisa: rupiah(order.dp.balance),
       })) + withFooter(order.footer),
+      { onGagal },
     );
   }
   return sendToCustomer(
@@ -1010,6 +1044,7 @@ export async function notifyCustomerPreorderCreated(order: PreorderCreatedNotifi
       daftar_produk: whatsAppItemLines(order.items),
       estimasi: order.estimate,
     })) + withFooter(order.footer),
+    { onGagal },
   );
 }
 
@@ -1079,8 +1114,8 @@ export function buildOrderProcessingMessage(order: { orderNumber: string; custom
   ].join("\n");
 }
 
-export async function notifyCustomerOrderProcessing(order: Parameters<typeof buildOrderProcessingMessage>[0] & { customerWhatsapp: string }): Promise<boolean> {
-  return sendToCustomer(order.customerWhatsapp, buildOrderProcessingMessage(order));
+export async function notifyCustomerOrderProcessing(order: Parameters<typeof buildOrderProcessingMessage>[0] & { customerWhatsapp: string }, onGagal?: OnGagal): Promise<boolean> {
+  return sendToCustomer(order.customerWhatsapp, buildOrderProcessingMessage(order), { onGagal });
 }
 
 export async function notifyCustomerActivationLink(name: string, whatsapp: string, url: string): Promise<boolean> {
@@ -1432,7 +1467,7 @@ async function activeBankInstructions(): Promise<PaymentInstruction[]> {
 }
 
 /** Kirim invoice ke WA pembeli. Tidak pernah melempar error (kontrak modul ini). */
-export async function notifyCustomerInvoice(invoice: InvoiceNotification): Promise<boolean> {
+export async function notifyCustomerInvoice(invoice: InvoiceNotification, onGagal?: OnGagal): Promise<boolean> {
   const banks = invoice.paid ? [] : await activeBankInstructions();
   const bawaan = buildInvoiceMessage(invoice, banks);
   return sendToCustomer(
@@ -1459,6 +1494,7 @@ export async function notifyCustomerInvoice(invoice: InvoiceNotification): Promi
         )
         .join("\n\n"),
     })) + withFooter(invoice.footer),
+    { onGagal },
   );
 }
 

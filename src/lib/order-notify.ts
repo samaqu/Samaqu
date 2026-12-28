@@ -90,12 +90,12 @@ export async function recordShippedNotifyStatus(orderId: string, sent: boolean):
   }
 }
 
-/** Hasil kirim WA saat transaksi dicatat admin (`supabase/order-created-notify-status.sql`). */
-export async function recordCreatedNotifyStatus(orderId: string, sent: boolean): Promise<void> {
+/** Hasil kirim WA saat transaksi dicatat admin (`supabase/order-created-notify-status.sql`); `alasan` dibaca `wa-status.ts`. */
+export async function recordCreatedNotifyStatus(orderId: string, sent: boolean, alasan = ""): Promise<void> {
   try {
     const { error } = await getSupabaseAdmin()
       .from("orders")
-      .update({ created_notify_status: sent ? "sent" : "failed" })
+      .update({ created_notify_status: sent ? "sent" : alasan ? `failed:${alasan}` : "failed" })
       .eq("id", orderId);
     if (error) console.error("[NOTIFY] Gagal menyimpan status WA pesanan baru:", error.message);
   } catch (e) {

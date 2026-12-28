@@ -20,6 +20,7 @@ import { usePaymentMethodName } from "@/lib/use-payment-methods";
 import { paymentChannelLabel } from "@/lib/payment-channel";
 import { supabase } from "@/lib/supabase";
 import { formatWeightExact } from "@/lib/shipping-weight";
+import { teksWaPembeli } from "@/lib/wa-status";
 import { waNumber } from "@/lib/whatsapp";
 import { formatTrackingTime, sortHistoryDesc, trackingRow, trackingSummary } from "@/lib/jnt/track-status";
 import { jntServiceTag } from "@/lib/jnt/layanan";
@@ -666,7 +667,7 @@ export default function TransaksiDetailDrawer({ cek = null, open, order, variant
                 </AnimatePresence>
                 {order.created_notify_status ? (
                   <p className={order.created_notify_status === "sent" ? "dp-catatan" : "dp-error"}>
-                    WA ke pembeli: <b>{order.created_notify_status === "sent" ? "Terkirim" : "Gagal terkirim"}</b>
+                    WA ke pembeli: <b>{teksWaPembeli(order.created_notify_status)}</b>
                   </p>
                 ) : null}
                 {order.is_preorder && order.preorder_dp_amount ? (
@@ -872,7 +873,7 @@ export default function TransaksiDetailDrawer({ cek = null, open, order, variant
                 {order.created_notify_status ? (
                   <Row
                     label="WA ke pembeli"
-                    value={order.created_notify_status === "sent" ? "Terkirim" : "Gagal terkirim"}
+                    value={teksWaPembeli(order.created_notify_status)}
                   />
                 ) : null}
                 <Row label="Waktu dicatat" value={formatTanggalJamID(order.created_at)} />
