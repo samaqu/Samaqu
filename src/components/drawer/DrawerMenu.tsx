@@ -67,10 +67,7 @@ export default function DrawerMenu({
   const showFch = Boolean(promo?.bonusAvailable);
   // Kuota dianggap tersedia bila angka total & sisa masuk akal.
   const quotaKnown = Boolean(promo && promo.quotaTotal > 0);
-  const quotaPct = quotaKnown
-    ? Math.max(0, Math.min(100, Math.round((promo!.quotaLeft / promo!.quotaTotal) * 100)))
-    : 0;
-  // Teks kuota memakai template terjemahan `nav.fch_quota_left` ("Tinggal %s/%s bonus").
+  // Teks kuota memakai template terjemahan `nav.fch_quota_left` ("Tinggal %s dari %s").
   // Placeholder sengaja `%s` (bukan `{...}`) supaya next-intl tidak menganggapnya variabel ICU
   // dan mengembalikan nama key mentah.
   const quotaTemplate = t("nav.fch_quota_left");
@@ -109,13 +106,10 @@ export default function DrawerMenu({
             eyebrow={t("nav.fch_eyebrow")}
             titlePre={t("nav.fch_title_pre")}
             titleAccent={t("nav.fch_title_accent")}
-            note={t("nav.fch_note")}
             priceBefore={t("nav.fch_price_before")}
             priceFree={t("nav.fch_price_free")}
-            quotaText={quotaKnown ? quotaText : null}
+            quota={quotaText ? { left: promo!.quotaLeft, total: promo!.quotaTotal, text: quotaText } : null}
             cta={t("nav.fch_cta")}
-            quotaPct={quotaPct}
-            showQuota={quotaKnown}
             animating={open}
             onNavigate={onNavigate}
           />

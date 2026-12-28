@@ -74,10 +74,10 @@ export default function TentangKamiPage() {
               <div className={s.heroArtFrame}>
                 <img
                   className={s.heroImage}
-                  src="https://res.cloudinary.com/kq5d3al5/image/upload/v1793159114/samaqu-hero-thobe-1000.webp"
+                  src="/images/tentang-hero-sketsa.webp"
                   alt={t("heroArtAlt")}
-                  width={1000}
-                  height={1250}
+                  width={940}
+                  height={1175}
                   fetchPriority="high"
                 />
               </div>

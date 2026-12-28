@@ -102,186 +102,159 @@
   height: 13px;
 }
 
-/* ── Kartu Gratis Cover Hanger ── */
+/* ── Kartu Gratis Cover Hanger (kupon) ── */
 .fchCard {
   --fch-accent: #1f6b45;
-  --fch-bg: #ffffff;
 
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1.5px solid var(--fch-accent);
-  border-radius: 16px;
-  background: var(--fch-bg);
-  box-shadow: 0 6px 18px rgba(31, 107, 69, 0.16);
+  border-radius: 18px;
+  background: #f2efe8;
   color: #111111;
   text-decoration: none;
   overflow: hidden;
-  box-sizing: border-box;
-}
-
-.fchShine {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 70px;
-  height: 100%;
-  background: linear-gradient(
-    100deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.75) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  pointer-events: none;
 }
 
 .fchHead {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 12px;
 }
 
-.fchIcon {
+.fchPhoto {
   display: grid;
-  width: 48px;
-  height: 48px;
+  width: 84px;
+  height: 88px;
   flex: none;
   place-items: center;
-  border-radius: 13px;
-  background: var(--fch-accent);
-  color: #ffffff;
+  border-radius: 12px;
+  background: #ffffff;
 }
 
-.fchHanger {
+.fchPhoto img {
   display: block;
-  width: 28px;
-  height: 28px;
-  transform-origin: 50% 20%;
+  width: auto;
+  height: 78px;
+  transform-origin: 50% 0;
 }
 
 .fchCopy {
   display: flex;
   min-width: 0;
-  flex-grow: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .fchEyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   color: var(--fch-accent);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1.2;
-  text-transform: uppercase;
-}
-
-.fchDot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--fch-accent);
 }
 
 .fchTitle {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.4px;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
-.fchAccent {
-  color: var(--fch-accent);
-}
-
-.fchNote {
+.fchPrice {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  color: #4a4a4a;
-  font-size: 11px;
-  line-height: 1.3;
+  color: #5f5f5f;
+  font-size: 12.5px;
+  line-height: 1.2;
 }
 
-.fchStrike {
-  color: #6b6b6b;
-  text-decoration: line-through;
-}
-
-.fchFree {
+.fchPrice strong {
   color: var(--fch-accent);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
 
+/* Garis sobek + takik setengah lingkaran; warna takik = latar drawer. */
 .fchFoot {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  padding: 11px 12px;
+  border-top: 2px dashed #c9c3b5;
+}
+
+.fchFoot::before,
+.fchFoot::after {
+  position: absolute;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  content: "";
+}
+
+.fchFoot::before {
+  left: -9px;
+}
+
+.fchFoot::after {
+  right: -9px;
 }
 
 .fchQuota {
   display: flex;
   min-width: 0;
-  flex-grow: 1;
+  flex: 1;
   flex-direction: column;
-  gap: 4px;
-}
-
-.fchBar {
-  display: block;
-  height: 6px;
-  border-radius: 3px;
-  background: #e3d8c6;
-  overflow: hidden;
-}
-
-.fchBarFill {
-  display: block;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--fch-accent);
-}
-
-.fchQuotaText {
-  color: #8a3b12;
-  font-size: 10px;
+  gap: 6px;
+  font-size: 11.5px;
   font-weight: 700;
   line-height: 1.2;
 }
 
+.fchTicks {
+  display: flex;
+  gap: 3px;
+}
+
+.fchTicks i {
+  height: 6px;
+  flex: 1;
+  border-radius: 2px;
+  background: #d8d2c4;
+}
+
+.fchTicks i[data-on] {
+  background: var(--fch-accent);
+}
+
 .fchCta {
   display: flex;
-  height: 38px;
+  height: 40px;
   flex: none;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 14px;
-  border-radius: 19px;
+  padding: 0 15px;
+  border-radius: 20px;
   background: #111111;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+}
+
+.fchCta svg {
+  display: block;
+  width: 13px;
+  height: 13px;
 }
 
 /* Tanpa kuota → tombol mengisi lebar baris. */
 .fchCta[data-grow="1"] {
   flex-grow: 1;
-}
-
-.fchNudge {
-  display: block;
-  width: 13px;
-  height: 13px;
 }
 
 /* ── Menu utama ── */
@@ -457,80 +430,31 @@
 }
 
 /* ── Animasi kartu Free Cover Hanger (hanya saat drawer terbuka) ── */
-@keyframes fchShine {
-  0% {
-    transform: translateX(-120px);
-  }
-  55% {
-    transform: translateX(420px);
-  }
-  100% {
-    transform: translateX(420px);
-  }
-}
-
-@keyframes fchPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(31, 107, 69, 0.55);
-  }
-  70% {
-    box-shadow: 0 0 0 7px rgba(31, 107, 69, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(31, 107, 69, 0);
-  }
-}
-
 @keyframes fchSwing {
   0%,
   100% {
     transform: rotate(0);
   }
   20% {
-    transform: rotate(-9deg);
+    transform: rotate(-4deg);
   }
   40% {
-    transform: rotate(7deg);
+    transform: rotate(3deg);
   }
   60% {
-    transform: rotate(-4deg);
+    transform: rotate(-2deg);
   }
   80% {
     transform: rotate(0);
   }
 }
 
-@keyframes fchNudge {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(4px);
-  }
-}
-
-.fchCard[data-anim] .fchShine {
-  animation: fchShine 3.2s ease-in-out infinite;
-}
-
-.fchCard[data-anim] .fchDot {
-  animation: fchPulse 1.8s ease-out infinite;
-}
-
-.fchCard[data-anim] .fchHanger {
-  animation: fchSwing 3.2s ease-in-out infinite;
-}
-
-.fchCard[data-anim] .fchNudge {
-  animation: fchNudge 1.4s ease-in-out infinite;
+.fchCard[data-anim] .fchPhoto img {
+  animation: fchSwing 3.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fchShine,
-  .fchDot,
-  .fchHanger,
-  .fchNudge {
+  .fchCard[data-anim] .fchPhoto img {
     animation: none !important;
   }
 
@@ -553,25 +477,29 @@
     font-size: 15px;
   }
 
-  .fchCard {
-    gap: 8px;
-    padding: 10px;
-    border-radius: 14px;
+  .fchHead {
+    padding: 8px 10px;
   }
 
-  .fchIcon {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
+  .fchPhoto {
+    width: 62px;
+    height: 64px;
   }
 
-  .fchHanger {
-    width: 24px;
-    height: 24px;
+  .fchPhoto img {
+    height: 56px;
   }
 
   .fchTitle {
-    font-size: 15px;
+    font-size: 17px;
+  }
+
+  .fchFoot {
+    padding: 8px 10px;
+  }
+
+  .fchCta {
+    height: 36px;
   }
 
   .navLink {
@@ -611,18 +539,6 @@
 @media (max-height: 599px) {
   .wrap {
     gap: 8px;
-  }
-
-  .fchCard {
-    gap: 6px;
-  }
-
-  .fchEyebrow {
-    font-size: 8px;
-  }
-
-  .fchNote {
-    font-size: 10px;
   }
 
   .navLink {

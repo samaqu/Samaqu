@@ -2,14 +2,10 @@
 
 import Link from "next/link";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
-import { cloudinaryUrl } from "@/lib/cloudinary";
 import { useSafeLocale, useSafeTranslations } from "@/lib/safe-i18n";
 import s from "./SamaQuran.module.css";
 
-const READING_IMAGE_SRC = cloudinaryUrl(
-  "https://res.cloudinary.com/kq5d3al5/image/upload/v1793154057/Membaca_Al-Qur_an_di_Bawah_Cahaya_Jendela.png",
-  { width: 960 },
-);
+const READING_IMAGE_SRC = "/images/sama-quran-membaca.webp";
 
 type IconProps = { className?: string };
 
@@ -231,8 +227,8 @@ export default function SamaQuran() {
               className={s.readingImage}
               src={READING_IMAGE_SRC}
               alt={t("readingAlt")}
-              width={1166}
-              height={1349}
+              width={940}
+              height={1087}
               loading="lazy"
               decoding="async"
             />
