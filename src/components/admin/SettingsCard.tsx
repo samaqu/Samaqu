@@ -100,6 +100,7 @@ export function Field({
   placeholder,
   hint,
   multiline = false,
+  rows = 2,
   mono = false,
 }: {
   label: string;
@@ -109,6 +110,7 @@ export function Field({
   placeholder?: string;
   hint?: string;
   multiline?: boolean;
+  rows?: number;
   mono?: boolean;
 }) {
   return (
@@ -119,7 +121,7 @@ export function Field({
           <textarea
             value={value}
             onChange={(e) => onChange?.(e.target.value)}
-            rows={2}
+            rows={rows}
             placeholder={placeholder}
             className="mt-1.5 w-full rounded-xl px-4 py-2.5 bg-white text-sm outline-none resize-none"
             style={{ border: "1px solid #e4e4e7" }}

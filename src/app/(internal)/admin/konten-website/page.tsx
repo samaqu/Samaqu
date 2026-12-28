@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { requestRevalidate } from "@/lib/admin-revalidate";
 import { useToast } from "@/components/AdminToast";
 import AdminShell from "@/components/AdminShell";
+import ThobeTextsForm from "@/components/admin/ThobeTextsForm";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 import { uploadToR2 } from "@/lib/r2-upload-client";
 
@@ -291,6 +292,7 @@ export default function KontenWebsitePage() {
               {s.edit && <button onClick={s.edit} className="shrink-0 px-5 py-2 rounded-xl text-sm font-medium transition-colors hover:bg-[#f4f4f5]" style={{ border: "1px solid #d4d4d8", color: "var(--gold)" }}>Edit Bagian</button>}
             </div>
           ))}
+          <ThobeTextsForm />
         </div>
       </div>
 

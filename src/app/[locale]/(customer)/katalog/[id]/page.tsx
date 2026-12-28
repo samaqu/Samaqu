@@ -28,14 +28,14 @@ import { useSafeLocale } from "@/lib/safe-i18n";
 import { PAKET_SIZE, isPaketKategori, variantName as paketName, variantTitleSuffix } from "@/lib/item-label";
 import { WEB_PO_MAX_QTY, formatReadyDate, isWebPreorderProduct, webPreorderReadyDate } from "@/lib/preorder-web";
 import { CoverNote, KabakNote, SeriesPoints } from "@/components/SeriesNotes";
-import { seriesInfo } from "@/lib/series-info";
+import { seriesInfo, type ThobeTexts } from "@/lib/series-info";
 import PreorderNotice from "@/components/PreorderNotice";
 import { metaCatalogItemId, metaCatalogItemIds } from "@/lib/meta-catalog";
 import { trackViewContent, trackAddToCart, trackWhatsAppClick, sendCAPIEvent } from "@/lib/meta-pixel";
 
 const FALLBACK_SIZES = ["S", "M", "L", "XL", "XXL"];
 
-function getDescription(product: Product): string {
+function getDescription(product: Product, texts?: ThobeTexts): string {
   if (product.description) return product.description;
   const map: Record<string, string> = {
     Thobe: "Thobe premium dengan bahan pilihan yang adem dan nyaman. Potongan presisi, jahitan rapi, cocok untuk ibadah maupun acara istimewa. Tersedia dalam berbagai pilihan kain dan warna.",
@@ -45,7 +45,7 @@ function getDescription(product: Product): string {
     Kabak: "Kabak premium dengan kualitas terbaik. Tersedia dalam berbagai pilihan.",
     "Cover & Hanger": "Cover dan hanger premium untuk menjaga busana tetap rapi dan terlindungi.",
   };
-  return seriesInfo(product.category, product.series)?.description || map[product.category] || "";
+  return seriesInfo(product.category, product.series, texts)?.description || map[product.category] || "";
 }
 
 /* ── Media renderer ── */
@@ -1080,7 +1080,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           </div>
           <SeriesPoints info={seriesInfo(product.category, product.series)} />
           <p className="whitespace-pre-line text-[13px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.75)" }}>
-            {getDescription(product)}
+            {getDescription(product, storeSettings.thobe_texts)}
           </p>
           <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />
           <CoverNote category={product.category} />
@@ -1411,7 +1411,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </div>
             <SeriesPoints info={seriesInfo(product.category, product.series)} />
             <p className={`whitespace-pre-line text-sm sm:text-[15px] leading-relaxed font-ui ${product.category === "Thobe" ? "mb-5" : "mb-8"}`} style={{ color: "rgba(0,0,0,.75)" }}>
-              {getDescription(product)}
+              {getDescription(product, storeSettings.thobe_texts)}
             </p>
             <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />
             <CoverNote category={product.category} />

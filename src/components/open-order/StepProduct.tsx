@@ -24,6 +24,7 @@ import {
   type OpenOrderProduct,
 } from "@/lib/open-order-offering";
 import { seriesInfo } from "@/lib/series-info";
+import { useStoreSettings } from "@/lib/store-settings";
 import { KabakNote, SeriesPoints } from "@/components/SeriesNotes";
 import type { ProductDraft } from "./types";
 import RemindForm from "./RemindForm";
@@ -89,6 +90,7 @@ export default function StepProduct({
   /** Harga kabak di katalog; kosong = kabak tidak sedang dijual, tautannya tidak ditampilkan. */
   kabakPrice?: number;
 }) {
+  const { thobe_texts: thobeTexts } = useStoreSettings();
   const product = findOpenOrderProduct(products, draft.productId);
   const series = product?.series.find((option) => option.name === draft.series) ?? null;
   const variant = product ? openOrderVariantFor(product, draft.color, series?.name ?? null) : undefined;
@@ -150,7 +152,7 @@ export default function StepProduct({
   const finalPrice = cypEnabled ? (price >= minimum ? price : minimum) : minimum;
   const priceTooLow = cypEnabled && price < minimum;
   const lineTotal = finalPrice * draft.quantity;
-  const info = seriesInfo(product.category, series?.name);
+  const info = seriesInfo(product.category, series?.name, thobeTexts);
   const description = product.description || info?.description || DESCRIPTION_BY_CATEGORY[product.category] || "";
 
   function handlePriceInput(raw: string) {

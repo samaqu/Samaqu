@@ -8,39 +8,54 @@ export interface SeriesInfo {
   description: string;
 }
 
-const SERIES_INFO: Record<string, SeriesInfo> = {
-  jiharkah: {
-    points: ["Kerah bulat", "Depan polos"],
-    description:
-      "Kerah bulat dengan plaket depan polos tanpa aksesori. Tampilannya bersih dan tenang, dengan zipper tersembunyi di balik plaket supaya praktis dipakai. Pas untuk ibadah, kajian, maupun harian.",
-  },
-  imron: {
-    points: ["Kerah bulat", "Kancing diamond"],
-    description:
-      "Kerah bulat dengan kancing diamond di bagian depan, memberi kesan lebih mewah tanpa berlebihan. Di balik plaketnya ada zipper, jadi tetap praktis dipakai. Cocok untuk Jumatan, hari raya, atau kondangan.",
-  },
-  bayati: {
-    points: ["Kerah bulat", "Hiasan eyelet"],
-    description:
-      "Thobe kerah bulat dengan hiasan eyelet (ring berlubang) di bagian depan. Lebih berkarakter, tapi tetap kalem dipakai ke mana saja.",
-  },
-  nahawand: {
-    points: ["Kerah kemeja", "Depan polos"],
-    description:
-      "Thobe kerah kemeja dengan bagian depan polos. Simpel, rapi, dan formal, pas buat yang sudah terbiasa pakai kemeja.",
-  },
-  karim: {
-    points: ["Kerah kemeja", "Kancing diamond"],
-    description:
-      "Thobe kerah kemeja dengan kancing diamond di bagian depan. Formal dan berkelas, cocok untuk acara resmi.",
-  },
-  imalah: {
-    points: ["Kerah kemeja", "Pin di kerah"],
-    description:
-      "Thobe kerah kemeja dengan pin di bagian kerah, depannya tetap polos. Tampilannya modern dan tegas.",
-  },
+/** Teks bawaan. Admin bisa menggantinya di Konten Website (`store_settings.thobe_texts`). */
+export const THOBE_TEXT_DEFAULTS = {
+  jiharkah:
+    "Kerah bulat dengan plaket depan polos tanpa aksesori. Tampilannya bersih dan tenang, dengan zipper tersembunyi di balik plaket supaya praktis dipakai. Pas untuk ibadah, kajian, maupun harian.",
+  imron:
+    "Kerah bulat dengan kancing diamond di bagian depan, memberi kesan lebih mewah tanpa berlebihan. Di balik plaketnya ada zipper, jadi tetap praktis dipakai. Cocok untuk Jumatan, hari raya, atau kondangan.",
+  bayati:
+    "Thobe kerah bulat dengan hiasan eyelet (ring berlubang) di bagian depan. Lebih berkarakter, tapi tetap kalem dipakai ke mana saja.",
+  nahawand:
+    "Thobe kerah kemeja dengan bagian depan polos. Simpel, rapi, dan formal, pas buat yang sudah terbiasa pakai kemeja.",
+  karim:
+    "Thobe kerah kemeja dengan kancing diamond di bagian depan. Formal dan berkelas, cocok untuk acara resmi.",
+  imalah:
+    "Thobe kerah kemeja dengan pin di bagian kerah, depannya tetap polos. Tampilannya modern dan tegas.",
+  kabak:
+    "Kabak adalah kancing manset yang bikin ujung lengan terlihat lebih rapi dan berkelas. Dijual terpisah, belum termasuk harga di atas.",
+  cover: "Free cover + hanger khusus pembelian pertama, selama promo dan stok masih ada.",
 };
 
-export function seriesInfo(category: string, series?: string | null): SeriesInfo | null {
-  return category === "Thobe" ? SERIES_INFO[(series ?? "").trim().toLowerCase()] ?? null : null;
+export type ThobeTextKey = keyof typeof THOBE_TEXT_DEFAULTS;
+export type ThobeTexts = Partial<Record<ThobeTextKey, string>>;
+
+export const THOBE_TEXT_LABELS: Record<ThobeTextKey, string> = {
+  jiharkah: "Series Jiharkah",
+  imron: "Series Imron",
+  bayati: "Series Bayati",
+  nahawand: "Series Nahawand",
+  karim: "Series Karim",
+  imalah: "Series Imalah",
+  kabak: "Catatan kabak dijual terpisah",
+  cover: "Keterangan free cover + hanger (katalog, selama promo aktif)",
+};
+
+const SERIES_POINTS: Record<string, string[]> = {
+  jiharkah: ["Kerah bulat", "Depan polos"],
+  imron: ["Kerah bulat", "Kancing diamond"],
+  bayati: ["Kerah bulat", "Hiasan eyelet"],
+  nahawand: ["Kerah kemeja", "Depan polos"],
+  karim: ["Kerah kemeja", "Kancing diamond"],
+  imalah: ["Kerah kemeja", "Pin di kerah"],
+};
+
+export function thobeText(key: ThobeTextKey, texts?: ThobeTexts | null): string {
+  return texts?.[key]?.trim() || THOBE_TEXT_DEFAULTS[key];
+}
+
+export function seriesInfo(category: string, series?: string | null, texts?: ThobeTexts | null): SeriesInfo | null {
+  const key = (series ?? "").trim().toLowerCase();
+  const points = category === "Thobe" ? SERIES_POINTS[key] : undefined;
+  return points ? { points, description: thobeText(key as ThobeTextKey, texts) } : null;
 }

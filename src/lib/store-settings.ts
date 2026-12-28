@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import type { ThobeTexts } from "./series-info";
 import { ambilSetting } from "./toko-cache";
 import { OPEN_ORDER_PERIOD, DEFAULT_OPEN_ORDER_ADDON_WEIGHT } from "./open-order-config";
 
@@ -30,6 +31,8 @@ interface StoreSettings {
    * Null/kosong = pakai default 300 g (`DEFAULT_OPEN_ORDER_ADDON_WEIGHT`).
    */
   open_order_addon_weight: number | null;
+  /** Teks detail Thobe yang diedit admin (Konten Website); kunci kosong = teks bawaan. */
+  thobe_texts: ThobeTexts;
 }
 
 const DEFAULTS: StoreSettings = {
@@ -48,6 +51,7 @@ const DEFAULTS: StoreSettings = {
   open_order_start_time: null,
   open_order_end_time: null,
   open_order_addon_weight: DEFAULT_OPEN_ORDER_ADDON_WEIGHT,
+  thobe_texts: {},
 };
 
 let cached: StoreSettings = DEFAULTS;

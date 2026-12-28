@@ -17,7 +17,7 @@ const PRODUCT_COLUMNS =
 
 /** Pengaturan yang dibaca `useStoreSettings()`, Meta Pixel, dan `readPromoFchSettings()`. */
 const SETTING_COLUMNS =
-  "store_name, tagline, email, whatsapp, origin_district_id, enabled_couriers, instagram_url, cyp_microcopy, open_order_period, open_order_active, open_order_start_date, open_order_end_date, open_order_start_time, open_order_end_time, open_order_addon_weight, meta_pixel_id, meta_pixel_enabled, meta_test_event_code, promo_fch_active, promo_fch_title, promo_fch_eyebrow, promo_fch_description, promo_fch_quota_total, promo_fch_quota_left, promo_fch_quota_note, promo_fch_start_date, promo_fch_end_date";
+  "store_name, tagline, email, whatsapp, origin_district_id, enabled_couriers, instagram_url, cyp_microcopy, open_order_period, open_order_active, open_order_start_date, open_order_end_date, open_order_start_time, open_order_end_time, open_order_addon_weight, meta_pixel_id, meta_pixel_enabled, meta_test_event_code, promo_fch_active, promo_fch_title, promo_fch_eyebrow, promo_fch_description, promo_fch_quota_total, promo_fch_quota_left, promo_fch_quota_note, promo_fch_start_date, promo_fch_end_date, thobe_texts";
 
 /** Langsung dari database. Galat dilempar, supaya hasil kosong tidak pernah ikut tersimpan di cache. */
 export async function bacaKatalog(): Promise<KatalogData> {
