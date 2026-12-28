@@ -128,46 +128,6 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
 
   if (!order) return null;
 
-  // Pre-order yang menunggu stok: belum ada barang untuk dikirim, jadi TIDAK ada tombol resi/kirim/GoSend
-  // (server juga menolaknya). Dibuka lagi setelah admin menandai "Stok sudah ready" di menu Pre-Order.
-  if (order.preorder_waiting === true && !cancelled) {
-    return (
-      <div
-        data-testid="preorder-waiting-panel"
-        className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs font-semibold text-purple-800 dark:border-purple-900/40 dark:bg-purple-900/20 dark:text-purple-200"
-      >
-        Pre-order menunggu stok. Resi dan pengiriman dibuka setelah barangnya tersedia: klik “Isi barang datang” di menu Pre-Order.
-        {order.dp_pending ? ` Sisa DP Rp ${Math.round(Number(order.balance_due) || 0).toLocaleString("id-ID")} juga harus dilunasi dulu (Catat pelunasan).` : ""}
-      </div>
-    );
-  }
-
-  // Pre-order ber-DP yang stoknya sudah ready tapi sisanya belum dibayar: resi/kirim/GoSend dikunci
-  // (server juga menolaknya) sampai admin menekan "Catat pelunasan".
-  if (order.dp_pending === true && !cancelled) {
-    return (
-      <div
-        data-testid="preorder-unsettled-panel"
-        className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200"
-      >
-        Sisa DP Rp {Math.round(Number(order.balance_due) || 0).toLocaleString("id-ID")} belum dibayar. Resi dan pengiriman dibuka setelah pelunasan dicatat: tekan “Catat Pelunasan” di bawah.
-      </div>
-    );
-  }
-
-  // Pesanan reseller "ongkir menyusul": ongkir belum diisi, jadi belum ada resi/kirim/GoSend (server juga
-  // menolaknya). Dibuka setelah admin menekan "Isi Ongkir" di menu Reseller → Riwayat Pesanan.
-  if (order.shipping_pending === true && !cancelled) {
-    return (
-      <div
-        data-testid="shipping-pending-panel"
-        className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs font-semibold text-cyan-800 dark:border-cyan-900/40 dark:bg-cyan-900/20 dark:text-cyan-200"
-      >
-        Ongkir pesanan reseller ini belum diisi. Resi dan pengiriman dibuka setelah ongkir terisi: pakai “Isi Ongkir” di menu Reseller → Riwayat Pesanan.
-      </div>
-    );
-  }
-
   // Status GoSend terkini: hasil aksi barusan menang atas data pesanan yang dibawa dari induk.
   const goStatus = goPatch?.status ?? order.status;
   const goShip = goPatch?.shipping_status ?? order.shipping_status ?? "";
@@ -184,8 +144,10 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
   /** Status Dikirim: link resi manual memakai teks "Ubah nomor resi". */
   const isDikirim = order.status === "dikirim" || shippingStatus === "dikirim";
   // Kurir lain: form resi manual langsung terbuka begitu pesanan Diproses (tanpa tombol "Buat Resi" J&T).
+  /** Belum boleh ada resi: menunggu stok, sisa DP belum lunas, atau ongkir belum diisi. */
+  const terkunci = !cancelled && (order.preorder_waiting === true || order.dp_pending === true || order.shipping_pending === true);
   const manualFormOpen =
-    !resiFinal && (manualOpen || (isHbo && !awb) || (isCustom && !awb && order.status === "diproses"));
+    !terkunci && !resiFinal && (manualOpen || (isHbo && !awb) || (isCustom && !awb && order.status === "diproses"));
   const bisaTandaiDikirim =
     !!awb &&
     !cancelled &&
@@ -232,6 +194,47 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
     loadPackaging();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manualFormOpen, order.order_number]);
+
+  // Return lebih awal harus SESUDAH semua hook: status bisa berubah selagi drawer terbuka (mis. pelunasan dicatat).
+  // Pre-order yang menunggu stok: belum ada barang untuk dikirim, jadi TIDAK ada tombol resi/kirim/GoSend
+  // (server juga menolaknya). Dibuka lagi setelah admin menandai "Stok sudah ready" di menu Pre-Order.
+  if (order.preorder_waiting === true && !cancelled) {
+    return (
+      <div
+        data-testid="preorder-waiting-panel"
+        className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs font-semibold text-purple-800 dark:border-purple-900/40 dark:bg-purple-900/20 dark:text-purple-200"
+      >
+        Pre-order menunggu stok. Resi dan pengiriman dibuka setelah barangnya tersedia: klik “Isi barang datang” di menu Pre-Order.
+        {order.dp_pending ? ` Sisa DP Rp ${Math.round(Number(order.balance_due) || 0).toLocaleString("id-ID")} juga harus dilunasi dulu (Catat pelunasan).` : ""}
+      </div>
+    );
+  }
+
+  // Pre-order ber-DP yang stoknya sudah ready tapi sisanya belum dibayar: resi/kirim/GoSend dikunci
+  // (server juga menolaknya) sampai admin menekan "Catat pelunasan".
+  if (order.dp_pending === true && !cancelled) {
+    return (
+      <div
+        data-testid="preorder-unsettled-panel"
+        className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200"
+      >
+        Sisa DP Rp {Math.round(Number(order.balance_due) || 0).toLocaleString("id-ID")} belum dibayar. Resi dan pengiriman dibuka setelah pelunasan dicatat: tekan “Catat Pelunasan” di bawah.
+      </div>
+    );
+  }
+
+  // Pesanan reseller "ongkir menyusul": ongkir belum diisi, jadi belum ada resi/kirim/GoSend (server juga
+  // menolaknya). Dibuka setelah admin menekan "Isi Ongkir" di menu Reseller → Riwayat Pesanan.
+  if (order.shipping_pending === true && !cancelled) {
+    return (
+      <div
+        data-testid="shipping-pending-panel"
+        className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-xs font-semibold text-cyan-800 dark:border-cyan-900/40 dark:bg-cyan-900/20 dark:text-cyan-200"
+      >
+        Ongkir pesanan reseller ini belum diisi. Resi dan pengiriman dibuka setelah ongkir terisi: pakai “Isi Ongkir” di menu Reseller → Riwayat Pesanan.
+      </div>
+    );
+  }
 
   /** Langkah 1: pra-cek baca-saja (server memeriksa alamat, nomor, kode area J&T, berat). */
   const openResiConfirm = async () => {
