@@ -258,7 +258,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [variantPrice, setVariantPrice] = useState<number | null>(null);
   /** Berat varian/paket yang sedang dipilih (gram) — dipakai untuk Cover & Hanger. */
   const [variantWeight, setVariantWeight] = useState<number | null>(null);
-  const [stock, setStock] = useState<number | null>(null);
+  const [stockMuat, setStock] = useState<number | null>(null);
+  /** Pilihan (produk|warna|ukuran) yang stoknya sudah selesai dimuat. */
+  const [stockUntuk, setStockUntuk] = useState("");
   // Query stok GAGAL ≠ stok habis. Tanpa ini, error query tampil sebagai "Stok Habis".
   const [stockError, setStockError] = useState(false);
   /** Varian terpilih sudah tidak dijual (`is_sellable = false`) — tidak boleh dibeli. */
@@ -511,11 +513,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       .eq("product_id", displayId).eq("color", selectedColor).eq("size", selectedSize).maybeSingle()
       .then(async ({ data, error }) => {
         if (batal) return;
+        const selesai = () => setStockUntuk(`${stockId}|${selectedColor}|${selectedSize}`);
         // Query gagal JANGAN ditampilkan sebagai "Habis".
         if (error) {
           console.error("[katalog] gagal memuat stok varian:", error.message, error.details ?? "");
           setStockError(true);
-          setVariantPrice(null); setVariantWeight(null); setStock(null);
+          setVariantPrice(null); setVariantWeight(null); setStock(null); selesai();
           return;
         }
         setStockError(false);
@@ -547,15 +550,20 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         }
         setStock(stok);
         setVariantRetired(retired);
+        selesai();
       });
     return () => { batal = true; };
   }, [stockId, displayId, pendekActive, selectedColor, selectedSize]);
 
   const currentPrice = variantPrice ?? (pendekActive && lenganPendek ? lenganPendek.price : product?.price) ?? 0;
+  // Baru ganti ukuran/series: stok pilihan SEBELUMNYA jangan dipakai (dulu "Pre-Order" size S ikut terbawa ke size M
+  // yang ada stoknya). Tombol pesan ditahan sampai stok pilihan ini selesai dimuat.
+  const stockLoading = Boolean(stockId && selectedColor && selectedSize) && stockUntuk !== `${stockId}|${selectedColor}|${selectedSize}`;
+  const stock = stockLoading ? null : stockMuat;
   // Stok varian yang sedang dipilih (color + size). null = varian tidak dikelola stoknya
   // Varian pensiun (is_sellable = false) diperlakukan tidak tersedia.
-  // Pre-Order web: thobe 4 warna, ukuran yang stok efektifnya 0. Syarat yang sama dicek ULANG di server (/api/orders).
-  const isPreorder = !variantRetired && stock === 0 && isWebPreorderProduct({ category: product?.category, name: product?.name });
+  // Pre-Order web: thobe 4 warna kain B-01/B-02, ukuran yang stok efektifnya 0. Syarat yang sama dicek ULANG di server (/api/orders).
+  const isPreorder = !variantRetired && stock === 0 && isWebPreorderProduct({ category: product?.category, name: product?.name, kain: product?.jenis_kain?.name || product?.kain });
   const isOutOfStock = (stock === 0 && !isPreorder) || variantRetired;
   const stockExceeded = isPreorder ? qty > WEB_PO_MAX_QTY : stock !== null && qty > stock;
   const preorderReadyText = isPreorder ? formatReadyDate(webPreorderReadyDate()) : "";
@@ -1146,13 +1154,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </p>
           )}
           <div className="flex gap-2">
-            <button onClick={handleAddToCart} disabled={(isCYP && !isPriceValid) || stockExceeded || isOutOfStock}
+            <button onClick={handleAddToCart} disabled={(isCYP && !isPriceValid) || stockLoading || stockExceeded || isOutOfStock}
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[11px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-300 active:scale-[0.98] disabled:opacity-40"
               style={{ background: "transparent", color: "#000000", border: "1.5px solid #000000" }}>
               <ShoppingCart size={15} strokeWidth={1.5} />
               <span>{isOutOfStock ? "Stok Habis" : isPreorder ? "Pre-Order" : "Keranjang"}</span>
             </button>
-            <button onClick={handleBuyNow} disabled={stockExceeded || isOutOfStock}
+            <button onClick={handleBuyNow} disabled={stockLoading || stockExceeded || isOutOfStock}
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[11px] tracking-[0.06em] uppercase font-ui font-semibold transition-all duration-300 active:scale-[0.98] disabled:opacity-40"
               style={{ background: "#000000", color: "white" }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>
@@ -1438,13 +1446,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </div>
 
             <div className="flex gap-3">
-              <button onClick={handleAddToCart} disabled={(isCYP && !isPriceValid) || stockExceeded || isOutOfStock}
+              <button onClick={handleAddToCart} disabled={(isCYP && !isPriceValid) || stockLoading || stockExceeded || isOutOfStock}
                 className="flex-1 flex items-center justify-center gap-2.5 py-4 rounded-sm text-[12px] tracking-[0.08em] uppercase font-ui font-semibold transition-all duration-300 hover:scale-[1.01] disabled:opacity-40"
                 style={{ background: "transparent", color: "#000000", border: "1.5px solid #000000" }}>
                 <ShoppingCart size={16} strokeWidth={1.5} />
                 <span>{isOutOfStock ? "Stok Habis" : isPreorder ? "Pre-Order" : "Keranjang"}</span>
               </button>
-              <button onClick={handleBuyNow} disabled={stockExceeded || isOutOfStock}
+              <button onClick={handleBuyNow} disabled={stockLoading || stockExceeded || isOutOfStock}
                 className="flex-1 flex items-center justify-center gap-2.5 py-4 rounded-sm text-[12px] tracking-[0.08em] uppercase font-ui font-semibold transition-all duration-300 hover:scale-[1.01] hover:shadow-lg disabled:opacity-40"
                 style={{ background: "#000000", color: "white", boxShadow: "0 8px 28px -8px rgba(0,0,0,.35)" }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>

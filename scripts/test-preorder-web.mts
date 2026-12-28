@@ -12,17 +12,21 @@ assert.equal(webPreorderColor("Thobe Navy"), null);
 assert.equal(webPreorderColor("Thobe Maroon C-01"), null); // bukan Deep Maroon
 
 // Eligibility produk
-assert.ok(isWebPreorderProduct({ category: "Thobe", name: "Thobe Superblack" }));
-assert.ok(!isWebPreorderProduct({ category: "Kandora", name: "Kandora Superblack" }));
-assert.ok(!isWebPreorderProduct({ category: "Thobe", name: "Thobe Navy" }));
+assert.ok(isWebPreorderProduct({ category: "Thobe", name: "Thobe Superblack", kain: "B-01" }));
+assert.ok(isWebPreorderProduct({ category: "Thobe", name: "Thobe Deep Maroon", kain: "B-02" }));
+// Kain C-01 (dan kain yang tidak diketahui) tidak bisa PO walau warnanya sama
+assert.ok(!isWebPreorderProduct({ category: "Thobe", name: "Thobe Superblack C-01", kain: "C-01" }));
+assert.ok(!isWebPreorderProduct({ category: "Thobe", name: "Thobe Superblack" }));
+assert.ok(!isWebPreorderProduct({ category: "Kandora", name: "Kandora Superblack", kain: "B-01" }));
+assert.ok(!isWebPreorderProduct({ category: "Thobe", name: "Thobe Navy", kain: "B-01" }));
 assert.ok(!isWebPreorderProduct(null));
 
 // PO hanya saat stok efektif 0
-const latte = { category: "Thobe", name: "Thobe Latte" };
+const latte = { category: "Thobe", name: "Thobe Latte", kain: "B-01" };
 assert.ok(canWebPreorder(latte, 0));
 assert.ok(!canWebPreorder(latte, 1));
 assert.ok(!canWebPreorder(latte, null));
-assert.ok(!canWebPreorder({ category: "Thobe", name: "Thobe Navy" }, 0));
+assert.ok(!canWebPreorder({ category: "Thobe", name: "Thobe Navy", kain: "B-01" }, 0));
 
 // Tanggal: 22 Des 2026 siang WIB → deadline produksi +14, siap +21
 const now = new Date("2026-12-22T06:00:00Z");
@@ -38,10 +42,11 @@ console.log("test-preorder-web: OK");
 import { validateWebPreorderLines, WEB_PO_MAX_QTY } from "../src/lib/preorder-web";
 import { variantKey } from "../src/lib/preorder";
 
-const products: Record<string, { name: string; category: string }> = {
-  "thobe-latte-karim": { name: "Thobe Latte", category: "Thobe" },
-  "thobe-navy-karim": { name: "Thobe Navy", category: "Thobe" },
-  "kandora-superblack": { name: "Kandora Superblack", category: "Kandora" },
+const products: Record<string, { name: string; category: string; kain: string }> = {
+  "thobe-latte-karim": { name: "Thobe Latte", category: "Thobe", kain: "B-01" },
+  "thobe-superblack-c-01": { name: "Thobe Superblack C-01", category: "Thobe", kain: "C-01" },
+  "thobe-navy-karim": { name: "Thobe Navy", category: "Thobe", kain: "B-01" },
+  "kandora-superblack": { name: "Kandora Superblack", category: "Kandora", kain: "B-01" },
 };
 const key = (id: string, size: string) => variantKey({ product_id: id, color: "default", size });
 const stock = new Map<string, number>([
@@ -73,6 +78,9 @@ assert.ok(!cod.ok && cod.code === "preorder_no_cod");
 // Gagal: warna tidak termasuk 4 warna PO
 const navy = check({ lines: [line("thobe-navy-karim")] });
 assert.ok(!navy.ok && navy.code === "preorder_not_allowed");
+// Gagal: kain C-01
+const c01 = check({ lines: [line("thobe-superblack-c-01")] });
+assert.ok(!c01.ok && c01.code === "preorder_not_allowed");
 // Gagal: bukan thobe
 const kandora = check({ lines: [line("kandora-superblack")] });
 assert.ok(!kandora.ok && kandora.code === "preorder_not_allowed");

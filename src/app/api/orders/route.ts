@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
     const { data: productRows, error: productsError } = requestedProductIds.length
       ? await supabase
           .from("products")
-          .select("id, name, price, create_your_price_enabled, minimum_price, series, category")
+          .select("id, name, price, create_your_price_enabled, minimum_price, series, category, jenis_kain(name)")
           .in("id", requestedProductIds)
       : { data: [], error: null };
     if (productsError) {
@@ -265,7 +265,10 @@ export async function POST(request: NextRequest) {
         consent: body.preorderConsent,
         paymentType,
         stock: poStock,
-        productOf: (id) => productsById.get(id) as { name?: string; category?: string } | undefined,
+        productOf: (id) => {
+          const p = productsById.get(id);
+          return p && { name: p.name, category: p.category, kain: p.jenis_kain?.name };
+        },
       });
       if (!poCheck.ok) {
         return NextResponse.json({ error: poCheck.error, code: poCheck.code }, { status: poCheck.status });

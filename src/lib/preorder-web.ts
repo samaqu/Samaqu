@@ -4,6 +4,7 @@
  * Aturan bisnis (Surya):
  *  - Hanya thobe warna Superblack, Broken White, Latte, Deep Maroon, pada ukuran yang stok EFEKTIFNYA 0
  *    (stok efektif = stok induk + stok khusus series; lihat `samaqu_public_variant_stock`).
+ *  - Hanya kain B-01 dan B-02. Kain C-01 tidak bisa PO walau warnanya sama (Surya, 28 Des 2026).
  *  - Estimasi customer 21 hari sejak pembayaran; target produksi internal 14 hari (tidak ditampilkan).
  *  - Harga PO = harga katalog. v1 hanya bayar LUNAS (tanpa COD, tanpa DP web).
  *  - Wajib persetujuan "PO tidak bisa dibatalkan" sebelum membuat pesanan.
@@ -14,6 +15,7 @@
 import { PREORDER_CUSTOMER_DAYS, PREORDER_PRODUCTION_DAYS, addDaysToDate, variantKey } from "@/lib/preorder";
 
 export const WEB_PO_COLORS = ["Superblack", "Broken White", "Latte", "Deep Maroon"] as const;
+export const WEB_PO_KAIN = ["B-01", "B-02"] as const;
 export const WEB_PO_CATEGORY = "Thobe";
 export const WEB_PO_ESTIMATE = `${PREORDER_CUSTOMER_DAYS} hari`;
 export const WEB_PO_LABEL = `Pre-Order ${PREORDER_CUSTOMER_DAYS} hari`;
@@ -33,15 +35,20 @@ export function webPreorderColor(productName: unknown): string | null {
   return WEB_PO_COLORS.find((color) => name.includes(norm(color))) ?? null;
 }
 
-/** Produk yang boleh PO web: kategori Thobe + salah satu dari empat warna. */
-export function isWebPreorderProduct(product: { category?: unknown; name?: unknown } | null | undefined): boolean {
+/** Produk yang boleh PO web: kategori Thobe + salah satu dari empat warna + kain B-01/B-02. Kain tidak diketahui = tidak boleh. */
+export function isWebPreorderProduct(product: { category?: unknown; name?: unknown; kain?: unknown } | null | undefined): boolean {
   if (!product) return false;
-  return norm(String(product.category ?? "")) === norm(WEB_PO_CATEGORY) && webPreorderColor(product.name) !== null;
+  const kain = norm(String(product.kain ?? "")).replace(/^kain /, "");
+  return (
+    norm(String(product.category ?? "")) === norm(WEB_PO_CATEGORY) &&
+    webPreorderColor(product.name) !== null &&
+    WEB_PO_KAIN.some((k) => norm(k) === kain)
+  );
 }
 
 /** Satu ukuran boleh dipesan sebagai PO: produknya eligible dan stok efektifnya tepat 0. */
 export function canWebPreorder(
-  product: { category?: unknown; name?: unknown } | null | undefined,
+  product: { category?: unknown; name?: unknown; kain?: unknown } | null | undefined,
   effectiveStock: number | null | undefined,
 ): boolean {
   return isWebPreorderProduct(product) && effectiveStock !== null && effectiveStock !== undefined && effectiveStock <= 0;
@@ -76,14 +83,14 @@ export type WebPreorderCheck = { ok: true } | { ok: false; status: number; code:
  * Aturan server untuk baris PO dari checkout website. MURNI: stok efektif dan data produk diberikan
  * pemanggil (dibaca dari database), jadi bisa diuji tanpa database.
  *  - `stock`: peta kunci varian (`variantKey`) → stok efektif; kunci yang tidak ada = varian tidak ditemukan.
- *  - `productOf`: produk (nama + kategori) dari database untuk id tertentu.
+ *  - `productOf`: produk (nama + kategori + kain) dari database untuk id tertentu.
  */
 export function validateWebPreorderLines(input: {
   lines: WebPreorderLine[];
   consent: unknown;
   paymentType: string;
   stock: Map<string, number>;
-  productOf: (productId: string) => { name?: unknown; category?: unknown } | undefined;
+  productOf: (productId: string) => { name?: unknown; category?: unknown; kain?: unknown } | undefined;
 }): WebPreorderCheck {
   const { lines, consent, paymentType, stock, productOf } = input;
   if (lines.length === 0) return { ok: true };
