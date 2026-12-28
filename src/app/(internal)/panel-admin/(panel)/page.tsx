@@ -210,6 +210,95 @@ function EmptyStockArt() {
 
 /** Pendaftar "Kabari Saya" di halaman Open Order website, per status. */
 type Pendaftar = { menunggu: number; dikabari: number; gagal: number };
+type NomorPendaftar = { id: string; phone: string; status: keyof Pendaftar; created_at: string };
+const STATUS_PENDAFTAR = { menunggu: "Menunggu", dikabari: "Sudah dikabari", gagal: "Gagal terkirim" };
+
+/** Baris "Minta dikabari Open Order"; nomornya baru diambil saat dibuka. */
+function PendaftarOpenOrder({ jumlah }: { jumlah: Pendaftar }) {
+  const [buka, setBuka] = useState(false);
+  const [nomor, setNomor] = useState<NomorPendaftar[] | null>(null);
+  const [gagal, setGagal] = useState(false);
+
+  function toggle() {
+    setBuka(!buka);
+    if (buka) return;
+    setGagal(false);
+    opsGet<{ items: NomorPendaftar[] }>("/api/admin/open-order-reminders?daftar=1")
+      .then((res) => setNomor(res.items))
+      .catch(() => setGagal(true));
+  }
+
+  return (
+    <div className={styles.card}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div className={styles.ph} style={{ minWidth: 0 }}>
+          <div
+            className={styles.ic}
+            style={{ background: "var(--panel-soon-bg, #fde4ec)", color: "var(--panel-soon-fg, #d6336c)" }}
+          >
+            <StatIcon name="bell" />
+          </div>
+          <div>
+            <b>Minta dikabari Open Order</b>
+            <small>
+              Customer yang daftar lewat &quot;Kabari Saya&quot; di website. WhatsApp terkirim otomatis saat Open Order dibuka.
+            </small>
+          </div>
+        </div>
+        <div className={styles.listVal} style={{ flexShrink: 0 }}>
+          {jumlah.menunggu.toLocaleString("id-ID")} menunggu
+          {jumlah.dikabari > 0 ? <small>{jumlah.dikabari.toLocaleString("id-ID")} sudah dikabari</small> : null}
+          {jumlah.gagal > 0 ? (
+            <small style={{ color: "var(--panel-danger, #e8365d)" }}>{jumlah.gagal.toLocaleString("id-ID")} gagal terkirim</small>
+          ) : null}
+          {jumlah.menunggu + jumlah.dikabari + jumlah.gagal > 0 ? (
+            <button
+              type="button"
+              className={styles.all}
+              style={{ display: "block", marginTop: 6, cursor: "pointer" }}
+              aria-expanded={buka}
+              onClick={toggle}
+            >
+              {buka ? "Tutup" : "Lihat nomor"}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {buka ? (
+        <div className={styles.list} style={{ marginTop: 12, maxHeight: 340, overflowY: "auto" }}>
+          {gagal ? <p>Gagal memuat nomor. Tutup lalu buka lagi.</p> : !nomor ? <p>Memuat nomor…</p> : null}
+          {(gagal ? [] : (nomor ?? [])).map((n) => (
+            <div key={n.id} className={styles.listRow}>
+              <div className={styles.listMain}>
+                <b>
+                  <a href={`https://wa.me/${n.phone}`} target="_blank" rel="noopener noreferrer">
+                    {n.phone.replace(/^62/, "0")}
+                  </a>
+                </b>
+                <small>
+                  Daftar{" "}
+                  {new Date(n.created_at).toLocaleString("id-ID", {
+                    timeZone: "Asia/Jakarta",
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </small>
+              </div>
+              <div
+                className={styles.listVal}
+                style={n.status === "gagal" ? { color: "var(--panel-danger, #e8365d)" } : undefined}
+              >
+                {STATUS_PENDAFTAR[n.status]}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 type LeadCounts = { today: number; yesterday: number; month: number };
 
@@ -430,29 +519,7 @@ export default function PanelAdminHome() {
 
       {pendaftar ? (
         <section className={styles.grid2} style={{ gridTemplateColumns: "1fr" }}>
-          <div className={styles.card} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div className={styles.ph} style={{ minWidth: 0 }}>
-              <div
-                className={styles.ic}
-                style={{ background: "var(--panel-soon-bg, #fde4ec)", color: "var(--panel-soon-fg, #d6336c)" }}
-              >
-                <StatIcon name="bell" />
-              </div>
-              <div>
-                <b>Minta dikabari Open Order</b>
-                <small>
-                  Customer yang daftar lewat &quot;Kabari Saya&quot; di website. WhatsApp terkirim otomatis saat Open Order dibuka.
-                </small>
-              </div>
-            </div>
-            <div className={styles.listVal} style={{ flexShrink: 0 }}>
-              {pendaftar.menunggu.toLocaleString("id-ID")} menunggu
-              {pendaftar.dikabari > 0 ? <small>{pendaftar.dikabari.toLocaleString("id-ID")} sudah dikabari</small> : null}
-              {pendaftar.gagal > 0 ? (
-                <small style={{ color: "var(--panel-danger, #e8365d)" }}>{pendaftar.gagal.toLocaleString("id-ID")} gagal terkirim</small>
-              ) : null}
-            </div>
-          </div>
+          <PendaftarOpenOrder jumlah={pendaftar} />
         </section>
       ) : null}
 
