@@ -1079,7 +1079,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             {isPreorder ? <PreorderNotice readyText={preorderReadyText} /> : null}
           </div>
           <SeriesPoints info={seriesInfo(product.category, product.series)} />
-          <p className="text-[13px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.75)" }}>
+          <p className="whitespace-pre-line text-[13px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.75)" }}>
             {getDescription(product)}
           </p>
           <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />
@@ -1409,7 +1409,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               {isPreorder ? <PreorderNotice readyText={preorderReadyText} /> : null}
             </div>
             <SeriesPoints info={seriesInfo(product.category, product.series)} />
-            <p className={`text-sm sm:text-[15px] leading-relaxed font-ui ${product.category === "Thobe" ? "mb-5" : "mb-8"}`} style={{ color: "rgba(0,0,0,.75)" }}>
+            <p className={`whitespace-pre-line text-sm sm:text-[15px] leading-relaxed font-ui ${product.category === "Thobe" ? "mb-5" : "mb-8"}`} style={{ color: "rgba(0,0,0,.75)" }}>
               {getDescription(product)}
             </p>
             <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />

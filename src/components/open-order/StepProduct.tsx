@@ -491,7 +491,7 @@ export default function StepProduct({
 
         <SeriesPoints info={info} />
         {description && (
-          <p className="text-[14.5px] md:text-[15px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.8)" }}>
+          <p className="whitespace-pre-line text-[14.5px] md:text-[15px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.8)" }}>
             {description}
           </p>
         )}
