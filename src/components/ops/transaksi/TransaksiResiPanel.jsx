@@ -17,7 +17,7 @@
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, ChevronRight, Clipboard, ClipboardCheck, RefreshCw, Truck } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronRight, Clipboard, ClipboardCheck, MapPin, Package, RefreshCw, Truck, User, X } from "lucide-react";
 import { base44 } from "@/lib/ops-api";
 import { formatWeightExact } from "@/lib/shipping-weight";
 import { formatTrackingTime } from "@/lib/jnt/track-status";
@@ -34,6 +34,23 @@ const RESI_ISSUED_NOT_SAVED = "Resi J&T terbit tapi gagal disimpan";
 
 /** Ukuran label terakhir yang dipakai admin — biar tidak memilih lagi tiap kali mencetak. */
 const LABEL_SIZE_KEY = "samaqu:ops-label-size";
+
+/** Warna aksen dialog Buat Resi: `--il-1` diisi tema panel admin; di office kosong, jadi warna teks biasa. */
+const RESI_ACCENT_STYLE = { color: "var(--il-1, currentColor)" };
+const RESI_ICON_STYLE = { ...RESI_ACCENT_STYLE, background: "color-mix(in srgb, var(--il-1, #64748b) 14%, transparent)" };
+const RESI_BORDER_STYLE = { borderColor: "var(--il-1, currentColor)" };
+
+/** Judul masalah per pra-cek yang belum lolos (label dari server berbunyi "sudah beres", mis. "Kecamatan terisi"). */
+const RESI_PROBLEM_TITLE = {
+  receiver_name: "Nama penerima belum terisi",
+  receiver_phone: "Nomor WhatsApp penerima belum benar",
+  address: "Alamat belum terisi",
+  city: "Kota/kabupaten belum terisi",
+  district: "Kecamatan belum terisi",
+  area_code: "Kecamatan belum dikenali J&T",
+  not_cancelled: "Pesanan sudah dibatalkan",
+  no_resi: "Pesanan sudah punya nomor resi",
+};
 
 function readLabelSize() {
   try {
@@ -135,6 +152,9 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
   const shippingStatus = createdAwb ? "menunggu_pickup" : order.shipping_status || "";
   /** Layanan tersimpan — HBO = pesanan dibuat manual di J&T VIP, resinya diinput admin. */
   const isHbo = jntServiceCodeFromShippingMethod(order.shipping_method) === "HBO";
+  /** Isi dialog Buat Resi: nama layanan dan pra-cek yang belum lolos. */
+  const resiService = jntServiceCodeFromShippingMethod(order.shipping_method);
+  const resiProblems = (resiCheck?.checks || []).filter((check) => !check.ok);
   /** Pesanan sudah diterima: resi final, opsi ganti/input resi manual ditutup. */
   const resiFinal = cancelled || order.status === "selesai" || shippingStatus === "selesai";
   /** Status Dikirim: link resi manual memakai teks "Ubah nomor resi". */
@@ -752,105 +772,133 @@ const TransaksiResiPanel = forwardRef(function TransaksiResiPanel(
         </div>
       ) : null}
 
-      {/* Konfirmasi "Buat Resi": hasil pra-cek + peringatan sebelum memanggil J&T */}
+      {/* Konfirmasi "Buat Resi": hasil pra-cek + peringatan sebelum memanggil J&T.
+          HP: panel dari bawah layar; layar lebar: kotak di tengah. Warna aksen ikut tema panel (`--il-1`). */}
       <AnimatePresence>
         {resiCheck && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[10000] bg-black/50 backdrop-blur-sm flex items-center justify-center p-5"
+            className="fixed inset-0 z-[10000] bg-black/50 flex items-end sm:items-center justify-center sm:p-5"
             onClick={closeResiConfirm}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md max-h-full overflow-y-auto no-scrollbar rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a1d28] p-5 shadow-xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="buat-resi-judul"
+              initial={{ opacity: 0, y: 48 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 48 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="w-full sm:max-w-md max-h-[94%] sm:max-h-full overflow-y-auto no-scrollbar rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#1a1d28] px-5 pt-2.5 sm:pt-5 shadow-xl"
+              style={{ paddingBottom: "calc(20px + env(safe-area-inset-bottom))" }}
               onClick={(event) => event.stopPropagation()}
             >
-              <h4 className="font-heading font-bold text-slate-900 dark:text-white">Buat resi J&T?</h4>
+              <div aria-hidden="true" className="sm:hidden mx-auto mb-3.5 h-1 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />
 
-              <div className="mt-3 rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                <div className="px-3.5 py-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Penerima</p>
-                  <p className="font-bold text-slate-900 dark:text-white">{resiCheck.receiver?.name || "-"}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{resiCheck.receiver?.phone || "-"}</p>
-                </div>
-                <div className="px-3.5 py-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Alamat</p>
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 leading-snug">
-                    {resiCheck.receiver?.address || "-"}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {[resiCheck.receiver?.kecamatan, resiCheck.receiver?.city, resiCheck.receiver?.postal_code]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </p>
-                </div>
-                <div className="px-3.5 py-2 flex items-center justify-between gap-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Berat estimasi</p>
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">{formatWeightExact(resiCheck.weight_grams)}</p>
-                </div>
-              </div>
-
-              <ul className="mt-3 space-y-1.5">
-                {(resiCheck.checks || []).map((check) => (
-                  <li key={check.key} className="flex items-start gap-2 text-xs">
-                    <span className={check.ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>
-                      {check.ok ? "✓" : "!"}
-                    </span>
-                    <span className="min-w-0">
-                      <span className={`font-bold ${check.ok ? "text-slate-700 dark:text-slate-200" : "text-amber-700 dark:text-amber-300"}`}>
-                        {check.label}
-                      </span>
-                      {!check.ok && check.detail ? (
-                        <span className="block font-semibold text-amber-700 dark:text-amber-300">{check.detail}</span>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <p className="mt-3 flex items-start gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-                <AlertCircle size={14} className="mt-px shrink-0" />
-                <span>Ini membuat order sungguhan di J&T dan kurir akan menjemput. Pastikan alamat dan ongkir sudah benar.</span>
-              </p>
-
-              {/* Pengaman aksi tak sengaja: tombol "Buat Resi" baru aktif setelah ini dicentang. */}
-              <label className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={siapKirim}
-                  onChange={(event) => setSiapKirim(event.target.checked)}
-                  disabled={resiBusy}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-slate-900 dark:accent-white"
-                />
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                  Barang sudah ready dan siap diserahkan ke kurir.
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] dark:text-white" style={RESI_ICON_STYLE}>
+                  <Truck size={22} aria-hidden="true" />
                 </span>
-              </label>
-
-              {resiError ? <p className="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">{resiError}</p> : null}
-
-              <div className="flex gap-2 mt-4">
+                <div className="min-w-0 flex-1">
+                  <h4 id="buat-resi-judul" className="font-heading text-lg font-extrabold leading-tight text-slate-900 dark:text-white">Buat resi J&T</h4>
+                  {resiService ? <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400">Layanan {resiService}</p> : null}
+                </div>
                 <button
                   type="button"
                   onClick={closeResiConfirm}
                   disabled={resiBusy}
-                  className="flex-1 px-4 py-2.5 border-2 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 transition-all"
+                  aria-label="Tutup"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-60"
                 >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={submitResi}
-                  disabled={resiBusy || !resiCheck.ok || !siapKirim}
-                  className="flex-1 px-4 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl hover:bg-slate-800 dark:hover:bg-slate-100 disabled:opacity-60 transition-all"
-                >
-                  {resiBusy ? "Membuat resi…" : "Buat Resi"}
+                  <X size={20} aria-hidden="true" />
                 </button>
               </div>
+
+              <div className="mt-4 rounded-[20px] bg-slate-50 dark:bg-slate-900 px-4 divide-y divide-slate-200 dark:divide-slate-800">
+                <div className="flex gap-3 py-3.5">
+                  <User size={20} aria-hidden="true" className="mt-0.5 shrink-0" style={RESI_ACCENT_STYLE} />
+                  <div className="min-w-0">
+                    <p className="text-base font-bold text-slate-900 dark:text-white">{resiCheck.receiver?.name || "-"}</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">{resiCheck.receiver?.phone || "-"}</p>
+                  </div>
+                </div>
+                <div className="flex gap-3 py-3.5">
+                  <MapPin size={20} aria-hidden="true" className="mt-0.5 shrink-0" style={RESI_ACCENT_STYLE} />
+                  <div className="min-w-0 text-sm leading-normal">
+                    <p className="break-words font-semibold text-slate-800 dark:text-slate-100">{resiCheck.receiver?.address || "-"}</p>
+                    <p className="text-slate-600 dark:text-slate-400">
+                      {[resiCheck.receiver?.kecamatan, resiCheck.receiver?.city, resiCheck.receiver?.postal_code]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 py-3.5">
+                  <Package size={20} aria-hidden="true" className="shrink-0" style={RESI_ACCENT_STYLE} />
+                  <p className="flex-1 text-sm text-slate-600 dark:text-slate-400">Berat paket</p>
+                  <p className="text-base font-extrabold text-slate-900 dark:text-white">{formatWeightExact(resiCheck.weight_grams)}</p>
+                </div>
+              </div>
+
+              {/* Semua beres = satu baris; ada yang kurang = hanya masalahnya yang tampil. */}
+              {resiProblems.length === 0 && resiCheck.ok ? (
+                <p className="mt-3.5 flex items-center gap-2.5 text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 size={20} aria-hidden="true" className="shrink-0" />
+                  Data pengiriman sudah lengkap
+                </p>
+              ) : (
+                <div className="mt-3.5 flex gap-2.5 rounded-2xl bg-amber-50 dark:bg-amber-900/20 px-3.5 py-3 text-sm text-amber-800 dark:text-amber-200">
+                  <AlertCircle size={20} aria-hidden="true" className="mt-px shrink-0" />
+                  <ul className="min-w-0 space-y-2">
+                    {resiProblems.length === 0 ? <li className="font-bold">Resi belum bisa dibuat untuk pesanan ini.</li> : null}
+                    {resiProblems.map((check) => (
+                      <li key={check.key}>
+                        <span className="font-bold">{RESI_PROBLEM_TITLE[check.key] || `Belum lolos: ${check.label}`}</span>
+                        {check.detail ? <span className="block">{check.detail}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Pengaman aksi tak sengaja: tombol "Buat Resi" baru aktif setelah ini dinyalakan. */}
+              <label
+                className="mt-3.5 flex min-h-[58px] cursor-pointer select-none items-center gap-3 rounded-[18px] border-[1.5px] border-slate-200 dark:border-slate-700 px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-400"
+                style={siapKirim ? RESI_BORDER_STYLE : undefined}
+              >
+                <span className="flex-1 text-[15px] font-bold text-slate-800 dark:text-slate-100">Barang siap diserahkan ke kurir</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={siapKirim}
+                  onChange={(event) => setSiapKirim(event.target.checked)}
+                  disabled={resiBusy}
+                  className="sr-only"
+                />
+                <span aria-hidden="true" className={`h-[30px] w-[50px] shrink-0 rounded-full p-[3px] transition-colors ${siapKirim ? "bg-slate-900 dark:bg-emerald-600" : "bg-slate-300 dark:bg-slate-600"}`}>
+                  <span className={`block h-6 w-6 rounded-full bg-white transition-transform ${siapKirim ? "translate-x-5" : ""}`} />
+                </span>
+              </label>
+
+              {resiError ? <p role="alert" className="mt-3 text-sm font-semibold text-red-600 dark:text-red-400">{resiError}</p> : null}
+
+              <button
+                type="button"
+                onClick={submitResi}
+                disabled={resiBusy || !resiCheck.ok || !siapKirim}
+                className={`mt-4 h-[54px] w-full rounded-[18px] text-base! font-extrabold! transition-colors ${
+                  resiCheck.ok && siapKirim
+                    ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 disabled:opacity-70"
+                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                }`}
+              >
+                {resiBusy ? "Membuat resi…" : "Buat Resi"}
+              </button>
+              <p className="mt-3 text-center text-[12.5px] font-medium text-slate-500 dark:text-slate-400">
+                Order langsung masuk ke J&T dan kurir akan menjemput. Pastikan alamat dan ongkir sudah benar.
+              </p>
             </motion.div>
           </motion.div>
         )}
