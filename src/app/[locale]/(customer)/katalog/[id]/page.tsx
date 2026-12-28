@@ -27,6 +27,8 @@ import { useWishlist } from "@/lib/use-wishlist";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { PAKET_SIZE, isPaketKategori, variantName as paketName, variantTitleSuffix } from "@/lib/item-label";
 import { WEB_PO_MAX_QTY, formatReadyDate, isWebPreorderProduct, webPreorderReadyDate } from "@/lib/preorder-web";
+import { KabakNote, SeriesPoints } from "@/components/SeriesNotes";
+import { seriesInfo } from "@/lib/series-info";
 import PreorderNotice from "@/components/PreorderNotice";
 import { metaCatalogItemId, metaCatalogItemIds } from "@/lib/meta-catalog";
 import { trackViewContent, trackAddToCart, trackWhatsAppClick, sendCAPIEvent } from "@/lib/meta-pixel";
@@ -43,7 +45,7 @@ function getDescription(product: Product): string {
     Kabak: "Kabak premium dengan kualitas terbaik. Tersedia dalam berbagai pilihan.",
     "Cover & Hanger": "Cover dan hanger premium untuk menjaga busana tetap rapi dan terlindungi.",
   };
-  return map[product.category] || "";
+  return seriesInfo(product.category, product.series)?.description || map[product.category] || "";
 }
 
 /* ── Media renderer ── */
@@ -1076,9 +1078,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </div>
             {isPreorder ? <PreorderNotice readyText={preorderReadyText} /> : null}
           </div>
+          <SeriesPoints info={seriesInfo(product.category, product.series)} />
           <p className="text-[13px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.75)" }}>
             {getDescription(product)}
           </p>
+          <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />
 
           <div className="h-px mb-5" style={{ background: "rgba(0,0,0,.1)" }} />
 
@@ -1404,9 +1408,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               </div>
               {isPreorder ? <PreorderNotice readyText={preorderReadyText} /> : null}
             </div>
-            <p className="text-sm sm:text-[15px] leading-relaxed font-ui mb-8" style={{ color: "rgba(0,0,0,.75)" }}>
+            <SeriesPoints info={seriesInfo(product.category, product.series)} />
+            <p className={`text-sm sm:text-[15px] leading-relaxed font-ui ${product.category === "Thobe" ? "mb-5" : "mb-8"}`} style={{ color: "rgba(0,0,0,.75)" }}>
               {getDescription(product)}
             </p>
+            <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />
             <div className="h-px mb-7" style={{ background: "rgba(0,0,0,.1)" }} />
 
             <div className="flex items-center justify-between mb-8">

@@ -12,8 +12,7 @@
  */
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Bell, ChevronDown, ChevronLeft, ChevronRight, Info, Minus, Plus } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { colorMap } from "@/lib/katalog-data";
 import { toImgUrl, toLegacyUrl } from "@/lib/image-url";
 import { openOrderGallery, openOrderImage } from "@/lib/open-order-catalog";
@@ -24,8 +23,8 @@ import {
   openOrderVariantFor,
   type OpenOrderProduct,
 } from "@/lib/open-order-offering";
-import { useSafeLocale } from "@/lib/safe-i18n";
 import { seriesInfo } from "@/lib/series-info";
+import { KabakNote, SeriesPoints } from "@/components/SeriesNotes";
 import type { ProductDraft } from "./types";
 import RemindForm from "./RemindForm";
 import Countdown, { type OpenOrderPhase } from "./Countdown";
@@ -102,7 +101,6 @@ export default function StepProduct({
   const [price, setPrice] = useState(draft.price);
   const [photo, setPhoto] = useState(0);
   const [remindSignal, setRemindSignal] = useState(0);
-  const locale = useSafeLocale();
   // Video: tampilkan poster + tombol play dulu (sama seperti halaman katalog), supaya
   // tidak ada kotak hitam saat frame video belum ter-paint.
   const [playing, setPlaying] = useState(false);
@@ -491,36 +489,13 @@ export default function StepProduct({
           </div>
         </div>
 
-        {info && (
-          <ul className="mb-3 flex flex-wrap gap-2">
-            {info.points.map((point) => (
-              <li key={point} className="rounded-full border border-black/15 bg-white px-3 py-1.5 text-[12.5px] font-ui font-medium" style={{ color: "var(--espresso)" }}>
-                {point}
-              </li>
-            ))}
-          </ul>
-        )}
+        <SeriesPoints info={info} />
         {description && (
           <p className="text-[14.5px] md:text-[15px] leading-relaxed font-ui mb-5" style={{ color: "rgba(0,0,0,.8)" }}>
             {description}
           </p>
         )}
-        {product.category === "Thobe" && (
-          <div className="mb-5 md:mb-8 flex gap-3 rounded-2xl border border-black/15 bg-white p-4 font-ui" style={{ color: "var(--espresso)" }}>
-            <Info size={20} strokeWidth={1.8} className="mt-0.5 shrink-0" aria-hidden />
-            <div className="min-w-0 text-[13.5px] leading-relaxed">
-              <p className="text-[14.5px] font-semibold">Kabak dijual terpisah</p>
-              <p className="mt-0.5" style={{ color: "rgba(0,0,0,.7)" }}>
-                Kabak adalah kancing manset untuk mempercantik ujung lengan. Harga di atas belum termasuk kabak.
-              </p>
-              {kabakPrice ? (
-                <Link href={`/${locale}/katalog/kabak`} className="mt-1 inline-flex min-h-9 items-center font-semibold !underline underline-offset-4">
-                  Lihat pilihan kabak, {rupiah(kabakPrice)}
-                </Link>
-              ) : null}
-            </div>
-          </div>
-        )}
+        <KabakNote category={product.category} linkLabel={kabakPrice ? `Lihat pilihan kabak, ${rupiah(kabakPrice)}` : undefined} />
 
         <div className="h-px mb-5 md:mb-7" style={{ background: "rgba(0,0,0,.2)" }} />
 
