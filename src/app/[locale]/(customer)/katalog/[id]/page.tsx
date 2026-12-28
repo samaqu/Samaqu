@@ -27,7 +27,7 @@ import { useWishlist } from "@/lib/use-wishlist";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { PAKET_SIZE, isPaketKategori, variantName as paketName, variantTitleSuffix } from "@/lib/item-label";
 import { WEB_PO_MAX_QTY, formatReadyDate, isWebPreorderProduct, webPreorderReadyDate } from "@/lib/preorder-web";
-import { KabakNote, SeriesPoints } from "@/components/SeriesNotes";
+import { CoverNote, KabakNote, SeriesPoints } from "@/components/SeriesNotes";
 import { seriesInfo } from "@/lib/series-info";
 import PreorderNotice from "@/components/PreorderNotice";
 import { metaCatalogItemId, metaCatalogItemIds } from "@/lib/meta-catalog";
@@ -1083,6 +1083,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             {getDescription(product)}
           </p>
           <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />
+          <CoverNote category={product.category} />
 
           <div className="h-px mb-5" style={{ background: "rgba(0,0,0,.1)" }} />
 
@@ -1413,6 +1414,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               {getDescription(product)}
             </p>
             <KabakNote category={product.category} linkLabel="Lihat pilihan kabak" />
+            <CoverNote category={product.category} />
             <div className="h-px mb-7" style={{ background: "rgba(0,0,0,.1)" }} />
 
             <div className="flex items-center justify-between mb-8">

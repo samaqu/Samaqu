@@ -17,7 +17,7 @@ const SERIES_INFO: Record<string, SeriesInfo> = {
   imron: {
     points: ["Kerah bulat", "Kancing diamond"],
     description:
-      "Thobe kerah bulat dengan kancing diamond di bagian depan. Kesannya lebih mewah, cocok untuk Jumatan, hari raya, atau kondangan.",
+      "Kerah bulat dengan kancing diamond di bagian depan, memberi kesan lebih mewah tanpa berlebihan. Di balik plaketnya ada zipper, jadi tetap praktis dipakai. Cocok untuk Jumatan, hari raya, atau kondangan.",
   },
   bayati: {
     points: ["Kerah bulat", "Hiasan eyelet"],

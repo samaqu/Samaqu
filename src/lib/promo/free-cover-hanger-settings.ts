@@ -7,7 +7,7 @@
  * (kolom belum ada) jatuh ke nilai bawaan.
  */
 
-import { supabase } from "../supabase";
+import { ambilSetting } from "@/lib/toko-cache";
 import { PROMO_COLLECTIONS, PROMO_QUOTA } from "./free-cover-hanger";
 
 export interface PromoFchSettings {
@@ -59,9 +59,6 @@ export const DEFAULT_PROMO_FCH: PromoFchSettings = {
   bonusAvailable: true,
 };
 
-const COLUMNS =
-  "promo_fch_active, promo_fch_title, promo_fch_eyebrow, promo_fch_description, promo_fch_quota_total, promo_fch_quota_left, promo_fch_quota_note, promo_fch_start_date, promo_fch_end_date";
-
 function toInt(value: unknown, fallback: number): number {
   const n = Math.round(Number(value));
   return Number.isFinite(n) && n >= 0 ? n : fallback;
@@ -102,13 +99,7 @@ function mapRow(row: Record<string, unknown> | null): PromoFchSettings {
 /** Pengaturan promo aktif. Gagal / kolom belum ada → nilai bawaan, halaman tetap jalan. */
 export async function readPromoFchSettings(): Promise<PromoFchSettings> {
   try {
-    const { data, error } = await supabase.from("store_settings").select(COLUMNS).eq("id", 1).maybeSingle();
-    if (error) {
-      // Kolom belum dibuat → pakai bawaan (jangan sampai halaman promo kosong).
-      console.warn("[PROMO-FCH] kolom pengaturan belum ada, memakai bawaan:", error.message);
-      return DEFAULT_PROMO_FCH;
-    }
-    return mapRow(data as Record<string, unknown> | null);
+    return mapRow(await ambilSetting());
   } catch (error) {
     console.error("[PROMO-FCH] gagal membaca pengaturan:", error);
     return DEFAULT_PROMO_FCH;

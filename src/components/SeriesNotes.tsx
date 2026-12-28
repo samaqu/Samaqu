@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Info } from "lucide-react";
+import { readPromoFchSettings } from "@/lib/promo/free-cover-hanger-settings";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import type { SeriesInfo } from "@/lib/series-info";
 
@@ -16,6 +18,29 @@ export function SeriesPoints({ info }: { info: SeriesInfo | null }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Cover dan hanger ikut terlihat di foto Thobe, padahal hanya bonus promo. Bonusnya didapat lewat halaman promo (atau WA),
+ * TIDAK otomatis dari keranjang katalog, jadi keterangannya menaut ke sana. Hilang kalau promo mati atau kuotanya habis.
+ */
+export function CoverNote({ category }: { category: string }) {
+  const locale = useSafeLocale();
+  const [aktif, setAktif] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (category === "Thobe") void readPromoFchSettings().then((promo) => { if (alive) setAktif(promo.bonusAvailable); });
+    return () => { alive = false; };
+  }, [category]);
+  if (category !== "Thobe" || !aktif) return null;
+  return (
+    <p className="-mt-2 md:-mt-5 mb-5 md:mb-8 text-[12.5px] leading-relaxed font-ui" style={{ color: "rgba(0,0,0,.65)" }}>
+      Free cover + hanger khusus pembelian pertama, selama promo dan stok masih ada.{" "}
+      <Link href={`/${locale}/promo/free-cover-hanger`} className="font-semibold !underline underline-offset-4" style={{ color: "var(--espresso)" }}>
+        Lihat promonya
+      </Link>
+    </p>
   );
 }
 

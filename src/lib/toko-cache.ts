@@ -15,9 +15,9 @@ export type KatalogData = { products: DbProduct[]; images: KatalogImage[] };
 const PRODUCT_COLUMNS =
   "id, name, category, description, kain, series, colors, price, tag, badge_type, note, image, images, created_at, jenis_kain_id, catatan_harga, minimum_price, recommended_price, create_your_price_enabled, cyp_microcopy_override, open_order_enabled, promo_fch_enabled, is_published, open_order_price, open_order_minimum_price, open_order_recommended_price, open_order_cyp_enabled, open_order_cyp_microcopy, weight, jenis_kain(*)";
 
-/** Pengaturan yang dibaca `useStoreSettings()` dan Meta Pixel. */
+/** Pengaturan yang dibaca `useStoreSettings()`, Meta Pixel, dan `readPromoFchSettings()`. */
 const SETTING_COLUMNS =
-  "store_name, tagline, email, whatsapp, origin_district_id, enabled_couriers, instagram_url, cyp_microcopy, open_order_period, open_order_active, open_order_start_date, open_order_end_date, open_order_start_time, open_order_end_time, open_order_addon_weight, meta_pixel_id, meta_pixel_enabled, meta_test_event_code";
+  "store_name, tagline, email, whatsapp, origin_district_id, enabled_couriers, instagram_url, cyp_microcopy, open_order_period, open_order_active, open_order_start_date, open_order_end_date, open_order_start_time, open_order_end_time, open_order_addon_weight, meta_pixel_id, meta_pixel_enabled, meta_test_event_code, promo_fch_active, promo_fch_title, promo_fch_eyebrow, promo_fch_description, promo_fch_quota_total, promo_fch_quota_left, promo_fch_quota_note, promo_fch_start_date, promo_fch_end_date";
 
 /** Langsung dari database. Galat dilempar, supaya hasil kosong tidak pernah ikut tersimpan di cache. */
 export async function bacaKatalog(): Promise<KatalogData> {
