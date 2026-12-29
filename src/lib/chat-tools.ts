@@ -383,7 +383,8 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
     );
   }
 
-  products = products.slice(0, 8);
+  // Teks untuk model tetap 8 produk; kartu memakai daftar lebih panjang supaya saringan ukuran tidak kehabisan pilihan.
+  products = products.slice(0, 30);
 
   const byProduct = new Map<string, VariantRow[]>();
   for (const p of products) {
@@ -461,7 +462,7 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
     : [];
 
   return {
-    text: `Ditemukan ${products.length} produk:\n${lines.join("\n")}`,
+    text: `Ditemukan ${Math.min(lines.length, 8)} produk:\n${lines.slice(0, 8).join("\n")}`,
     products: cards,
     ...(productImages.length ? { images: productImages } : {}),
   };
