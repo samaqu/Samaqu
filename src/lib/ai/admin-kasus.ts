@@ -210,7 +210,7 @@ async function cariProdukClosing(cari: string): Promise<string> {
   const tampil = cocok.slice(0, 20);
   const ids = tampil.map((p) => p.id);
   const [varian, stok] = await Promise.all([
-    db.from("product_variants").select("product_id, color, size").in("product_id", ids),
+    db.from("product_variants").select("product_id, color, size, price_override").in("product_id", ids),
     // VIEW stok efektif (stok bersama antar series sudah dihitung), sama dengan katalog dan bot WA.
     db.from("product_variant_stock").select("product_id, size, effective_stock").in("product_id", ids),
   ]);
@@ -226,7 +226,8 @@ async function cariProdukClosing(cari: string): Promise<string> {
     const ukuran = [...new Set(milik.map((v) => String(v.size || "ALL SIZE")))]
       .map((u) => (stok.error ? u : `${u}:${sisa.get(`${p.id}|${u.toUpperCase()}`) ?? 0}`))
       .join(" ");
-    return `- product_id=${p.id} · ${p.name}${p.series ? ` (${p.series})` : ""}${p.jenis_kain?.name ? ` · kain ${p.jenis_kain.name}` : ""} · Rp${p.price} · warna ${unik("color") || "default"} · stok ${ukuran || "ALL SIZE"}`;
+    const khusus = [...new Set(milik.filter((v) => Number(v.price_override) > 0).map((v) => `${v.size} Rp${v.price_override}`))].join(", ");
+    return `- product_id=${p.id} · ${p.name}${p.series ? ` (${p.series})` : ""}${p.jenis_kain?.name ? ` · kain ${p.jenis_kain.name}` : ""} · Rp${p.price}${khusus ? ` (khusus ${khusus})` : ""} · warna ${unik("color") || "default"} · stok ${ukuran || "ALL SIZE"}`;
   });
   if (cocok.length > tampil.length) baris.push(`(Masih ada ${cocok.length - tampil.length} produk lain yang cocok; persempit dengan series atau kain.)`);
   return baris.join("\n");
@@ -345,7 +346,7 @@ export async function executeKasusTool(
       const ids = (Array.isArray(args.barang) ? args.barang : []).map((b) => String((b as { product_id?: unknown })?.product_id || ""));
       const [produk, varian, stok, bukti] = await Promise.all([
         db.from("products").select("id, name, series, price, category, jenis_kain(name)").in("id", ids),
-        db.from("product_variants").select("product_id, color, size").in("product_id", ids),
+        db.from("product_variants").select("product_id, color, size, price_override").in("product_id", ids),
         effectiveStockMap(db, ids),
         buktiTerakhir(kasus.sender),
       ]);
@@ -397,7 +398,7 @@ export async function executeKasusTool(
       const ids = (Array.isArray(args.barang) ? args.barang : []).map((b) => String((b as { product_id?: unknown })?.product_id || ""));
       const [produk, varian] = await Promise.all([
         db.from("products").select("id, name, price").in("id", ids),
-        db.from("product_variants").select("product_id, color, size").in("product_id", ids),
+        db.from("product_variants").select("product_id, color, size, price_override").in("product_id", ids),
       ]);
       if (produk.error) throw new Error(produk.error.message);
       if (varian.error) throw new Error(varian.error.message);

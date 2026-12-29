@@ -181,6 +181,12 @@ type Snapshot = {
 
 type Admin = ReturnType<typeof getSupabaseAdmin>;
 
+/** Harga katalog satu baris: harga khusus per ukuran (mis. 3XL) kalau diisi, selain itu harga produk. */
+function hargaKatalog(product: any, variants: any[], row: { product_id: string; color: string; size: string }): number {
+  const v = variants.find((x) => x.product_id === row.product_id && x.color === row.color && String(x.size).toUpperCase() === row.size);
+  return Number(v?.price_override) || Number(product.price) || 0;
+}
+
 /**
  * Nama & harga produk dibaca ulang dari database (tidak dipercaya dari layar), sama seperti
  * checkout website. Ukuran juga divalidasi harus benar-benar ada supaya pemotongan stok tidak
@@ -222,7 +228,7 @@ async function buildSnapshot(
   const productIds = [...new Set(cleaned.map((row) => row.product_id))];
   const [{ data: products }, { data: variants }] = await Promise.all([
     admin.from("products").select("id, name, series, price, category, jenis_kain(name)").in("id", productIds),
-    admin.from("product_variants").select("product_id, color, size").in("product_id", productIds),
+    admin.from("product_variants").select("product_id, color, size, price_override").in("product_id", productIds),
   ]);
 
   const productById = new Map<string, any>((products || []).map((p: any) => [p.id, p]));
@@ -253,7 +259,7 @@ async function buildSnapshot(
 
     // Harga katalog dari database sebagai default; harga manual hanya dipakai kalau dikirim
     // DAN lolos validasi batas. Yang dikirim klien tidak pernah masuk tanpa diperiksa.
-    let price = Number(product.price) || 0;
+    let price = hargaKatalog(product, variants || [], row);
     let manual = false;
     if (hasManualPrice(row.price)) {
       const typed = manualPrice(row.price);
@@ -403,7 +409,7 @@ async function buildEditSnapshot(
           "id, name, series, price, minimum_price, create_your_price_enabled, open_order_price, open_order_minimum_price, open_order_cyp_enabled, jenis_kain(name)",
         )
         .in("id", productIds),
-      admin.from("product_variants").select("product_id, color, size").in("product_id", productIds),
+      admin.from("product_variants").select("product_id, color, size, price_override").in("product_id", productIds),
     ]);
     products = productResult.data || [];
     variants = variantResult.data || [];
@@ -478,7 +484,7 @@ async function buildEditSnapshot(
       ? Number(old!.price) || 0
       : group === "open_order"
         ? openOrderEffectivePrice(product)
-        : Number(product.price) || 0;
+        : hargaKatalog(product, variants, row);
     let manual = false;
     if (hasManualPrice(row.price)) {
       const typed = manualPrice(row.price);

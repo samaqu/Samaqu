@@ -36,4 +36,8 @@ for (const id of ["cb", "sbc"]) { const r = susun({ barang: [{ product_id: id, s
 const ready = susun({ barang: [{ product_id: "navy", size: "L" }] });
 assert.ok("error" in ready && /bukan Pre-Order/.test(ready.error));
 for (const rusak of [{ nomor: "" }, { nominal: 0 }, { kode_pos: "" }, { barang: [] }, { deadline: "2026-12-01" }, { deadline: "besok" }, { diskon: 999999 }, { barang: [{ product_id: "bw", size: "M" }] }]) assert.ok("error" in susun(rusak), JSON.stringify(rusak));
+// 3XL punya harga khusus (+Rp35.000): kartu dan DP harus ikut harga itu, bukan harga produk.
+const sb3 = { id: "sb", name: "Thobe Superblack", series: "Jiharkah", price: 359000, category: "Thobe", kain: "B-01" };
+const r3 = susunPreorder({ ...dasar, nominal: 403000, barang: [{ product_id: "sb", size: "3XL", quantity: 1 }] }, [sb3], [{ product_id: "sb", color: "default", size: "3XL", price_override: 394000 }, { product_id: "sb", color: "default", size: "L", price_override: null }], new Map([["sb||default||3XL", 0]]), T);
+assert.ok("args" in r3 && /size 3XL x1 - Rp394\.000 \(\*\*Pre-Order\*\*/.test(r3.ringkas) && /Total Rp403\.000/.test(r3.ringkas));
 console.log("OK");

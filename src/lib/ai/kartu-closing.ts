@@ -3,7 +3,7 @@
  * katalog (bukan karangan model). Murni, diuji di scripts/test-asisten-closing.mts.
  */
 export interface Produk { id: string; name: string; price: number; series?: string | null; category?: string | null; kain?: string | null }
-export interface Varian { product_id: string; color: string | null; size: string | null }
+export interface Varian { product_id: string; color: string | null; size: string | null; price_override?: number | null }
 
 export const rp = (n: number) => "Rp" + Math.round(n).toLocaleString("id-ID");
 export const teks = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
@@ -41,7 +41,7 @@ export function pilihBarang(
   b: Record<string, unknown>,
   produk: Produk[],
   varian: Varian[],
-): { error: string } | { p: Produk; size: string; color: string; quantity: number } {
+): { error: string } | { p: Produk; size: string; color: string; quantity: number; harga: number } {
   const p = produk.find((x) => x.id === teks(b.product_id));
   if (!p) return { error: `product_id "${teks(b.product_id)}" tidak ada. Pakai cari_produk_closing.` };
   const size = teks(b.size).toUpperCase().replace(/^2XL$/, "XXL") || "ALL SIZE";
@@ -51,7 +51,9 @@ export function pilihBarang(
   if (!color) {
     return { error: warna.length ? `${p.name} ${size}: pilih warna (${warna.join(", ")}).` : `${p.name} tidak punya ukuran ${size}.` };
   }
-  return { p, size, color, quantity: Math.max(1, Math.trunc(Number(b.quantity) || 1)) };
+  // Harga khusus per ukuran (mis. 3XL) menang atas harga produk, sama dengan website.
+  const harga = Number(milik.find((v) => sama(v.color || "default", color))?.price_override) || p.price;
+  return { p, size, color, quantity: Math.max(1, Math.trunc(Number(b.quantity) || 1)), harga };
 }
 
 export function susunClosing(
@@ -74,10 +76,10 @@ export function susunClosing(
   for (const b of barang) {
     const pilih = pilihBarang(b, produk, varian);
     if ("error" in pilih) return pilih;
-    const { p, size, color, quantity } = pilih;
-    total += p.price * quantity;
+    const { p, size, color, quantity, harga } = pilih;
+    total += harga * quantity;
     items.push({ product_id: p.id, product_name: p.name, color, size, quantity });
-    baris.push(`${p.name} size ${size} x${quantity} - ${rp(p.price * quantity)}`);
+    baris.push(`${p.name} size ${size} x${quantity} - ${rp(harga * quantity)}`);
   }
 
   const ongkir = Math.max(0, Math.round(Number(input.ongkir) || 0));

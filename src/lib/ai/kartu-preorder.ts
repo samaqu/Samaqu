@@ -44,7 +44,7 @@ export function susunPreorder(
   for (const b of barang) {
     const pilih = pilihBarang(b, produk, varian);
     if ("error" in pilih) return pilih;
-    const { p, size, color, quantity } = pilih;
+    const { p, size, color, quantity, harga } = pilih;
     const nama = [p.name, p.series].filter(Boolean).join(" ");
     const jasa = sama(p.category, "jasa");
     const sisa = stok.get(variantKey({ product_id: p.id, color, size })) ?? 0;
@@ -53,10 +53,10 @@ export function susunPreorder(
       return { error: `${nama} size ${size} kosong dan tidak bisa Pre-Order. Yang bisa: thobe Superblack, Broken White, Latte, Deep Maroon (bukan kain C-01).` };
     }
     if (kosong) adaPo = true;
-    subtotal += p.price * quantity;
+    subtotal += harga * quantity;
     // Baris jasa ikut nilai bawaan form (true): tidak punya stok, jadi tidak ada yang dipotong.
     items.push({ product_id: p.id, product_name: p.name, color, size, quantity, is_preorder_item: jasa || kosong });
-    baris.push(`${nama} size ${size} x${quantity} - ${rp(p.price * quantity)} (${jasa ? "jasa" : kosong ? `**Pre-Order**${sisa > 0 ? `, stok sekarang ${sisa}` : ""}` : "ready, stok dipotong"})`);
+    baris.push(`${nama} size ${size} x${quantity} - ${rp(harga * quantity)} (${jasa ? "jasa" : kosong ? `**Pre-Order**${sisa > 0 ? `, stok sekarang ${sisa}` : ""}` : "ready, stok dipotong"})`);
   }
   if (!adaPo) return { error: "Semua barang ini masih ada stoknya, jadi bukan Pre-Order. Pakai usul_closing." };
 

@@ -319,8 +319,10 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
    * Dipakai untuk chip series/paket, opsi ukuran, dan placeholder harga — jadi admin selalu
    * melihat & memakai harga dari menu yang benar, bukan tertukar.
    */
-  const pathPrice = (entry) =>
-    isOpenOrderEdit ? openOrderEffectivePrice(entry) || Number(entry?.price) || 0 : Number(entry?.price) || 0;
+  const pathPrice = (entry, size = "") =>
+    isOpenOrderEdit
+      ? openOrderEffectivePrice(entry) || Number(entry?.price) || 0
+      : Number(entry?.prices?.[String(size).toUpperCase()]) || Number(entry?.price) || 0;
 
   /** Label sumber harga supaya admin tahu patokan yang sedang dipakai. */
   const priceSourceTitle = isOpenOrderEdit ? "Harga Open Order" : "Harga katalog";
@@ -522,6 +524,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
         ? Object.fromEntries(Object.keys(variant.stock_efektif || variant.stock || {}).map((size) => [size, PO_STOCK_CAP]))
         : variant.stock_efektif || variant.stock || {},
       realSizes: variant.stock_efektif || variant.stock || {},
+      // Harga per ukuran (mis. 3XL lebih mahal), sama dengan website.
+      prices: variant.prices || {},
       // Berat per ukuran + berat produk (gram) — dari API varian yang sama dengan ongkir/resi.
       weights: variant.weights || {},
       product_weight: Number(variant.product_weight) || 0,
@@ -779,7 +783,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
         };
       }
       // Pembanding harga "manual" = harga JALUR pesanan ini (Open Order vs katalog), bukan selalu katalog.
-      const manual = recordedManualPrice(item.price, pathPrice(group));
+      const manual = recordedManualPrice(item.price, pathPrice(group, item.size));
       return {
         product: group.product_name,
         category: group.category,
@@ -999,7 +1003,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
           showColor: multiColor,
           stock: (Number(entry.sizes?.[size]) || 0) + reservedFor(entry.product_id, entry.color, size),
           realStock: Number((entry.realSizes || entry.sizes)?.[size]) || 0,
-          price: pathPrice(entry),
+          price: pathPrice(entry, size),
           linkedTo: entry.linkedTo,
           service: Boolean(entry.service),
         })),
