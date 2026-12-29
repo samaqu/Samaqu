@@ -21,7 +21,9 @@ import { assignUnownedChats, filterBulkSenders, guardLeadPic, guardPic, ownersFo
  * Gembok PIC (tahap 5b-2, `lib/wa-assign.ts`): reply, takeover, release ditolak (403) bila chat itu PIC-nya
  * admin lain; Owner/Leader harus "Ambil alih" dulu (`take-pic`, tercatat di wa_chat_owner_log). Chat tanpa PIC boleh
  * ditangani siapa saja dan yang menangani jadi PIC. "Tandai semua dibalas": admin biasa hanya chat miliknya/tanpa PIC.
- * Catat closing dan mark-replied ikut PIC LEAD (`guardLeadPic`), bukan PIC chat: admin membalas dari aplikasi WA.
+ * mark-replied ikut PIC LEAD (`guardLeadPic`), bukan PIC chat: admin membalas dari aplikasi WA.
+ * Kartu Asisten (closing, dan reply dengan `dari: "asisten"`) TIDAK digembok PIC sama sekali: Asisten untuk mempermudah input
+ * order, siapa pun yang memegang chat. Closing tetap dihitung ke PIC lead (keputusan Surya, 29 Des 2026).
  * Saklar darurat gembok: env `WA_PIC_RESTRICT=off` (tanpa deploy). Gagal membaca tabel PIC = diizinkan (fail-open).
  * Inbox Academy TIDAK dibatasi.
  */
@@ -169,9 +171,7 @@ export async function POST(req: NextRequest) {
     const { args } = (await req.json().catch(() => ({}))) as { args?: Record<string, unknown> };
     const sender = String(args?.nomor ?? "");
     if (!args || !/^\d{6,20}$/.test(sender)) return NextResponse.json({ ok: false, error: "Data closing tidak valid." }, { status: 400 });
-    // Mencatat closing bukan mengambil alih chat: PIC tidak berubah (chat bot tetap dipegang bot).
-    const guard = await guardLeadPic(sender, identity);
-    if (!guard.ok) return forbiddenJson(guard.error);
+    // Siapa pun boleh mencatat: PIC chat dan PIC lead tidak berubah, closing tetap dihitung ke PIC lead.
     try {
       const res = await fetch(`${ACADEMY_URL}/functions/v1/wa-agent`, {
         method: "POST",
@@ -197,6 +197,7 @@ export async function POST(req: NextRequest) {
     limit?: unknown;
     message?: unknown;
     media?: { data?: unknown; mime?: unknown } | null;
+    dari?: unknown;
   } | null;
   const action = String(body?.action ?? "");
   if (!ALLOWED_ACTIONS.has(action)) {
@@ -220,8 +221,11 @@ export async function POST(req: NextRequest) {
     payload.sender = sender;
     // Gembok PIC: chat milik admin lain ditolak (Owner/Leader harus "Ambil alih" dulu). Membalas atau mengambil alih
     // dari bot pada chat yang belum bertuan membuat pemanggil jadi PIC; mengembalikan ke bot tidak mengklaim.
-    const guard = await guardPic(sender, identity.userId, identity.role, { claim: action !== "release" });
-    if (!guard.ok) return forbiddenJson(guard.error);
+    // Balasan dari kartu Asisten dilewati: tidak ditolak dan tidak mengubah PIC chat.
+    if (!(action === "reply" && body?.dari === "asisten")) {
+      const guard = await guardPic(sender, identity.userId, identity.role, { claim: action !== "release" });
+      if (!guard.ok) return forbiddenJson(guard.error);
+    }
   }
   if (action === "reply") {
     const message = String(body?.message ?? "").trim();

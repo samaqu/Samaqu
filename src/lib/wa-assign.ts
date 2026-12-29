@@ -315,7 +315,7 @@ export function decideLeadPic(actor: LeadActor, pic: string | null | undefined):
 }
 
 /**
- * Gembok untuk catat closing dan "Sudah dibalas di HP": ikut PIC LEAD, bukan PIC chat. Admin membalas dari aplikasi WA,
+ * Gembok untuk "Sudah dibalas di HP": ikut PIC LEAD, bukan PIC chat. Admin membalas dari aplikasi WA,
  * sedangkan PIC chat dibagi otomatis dan bisa berbeda (keputusan Surya, 23 Des 2026). Gagal membaca = diizinkan (fail-open).
  */
 export async function guardLeadPic(sender: string, actor: LeadActor): Promise<PicGuard> {

@@ -282,7 +282,7 @@ export default function AssistantPage() {
             ? usulan.args
             : usulan.jenis === "closing"
             ? { action: "closing", args: usulan.args }
-            : { action: "reply", sender: usulan.sender, message: usulan.pesan },
+            : { action: "reply", dari: "asisten", sender: usulan.sender, message: usulan.pesan },
         ),
       });
       const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; text?: string; duplicate?: boolean } | null;

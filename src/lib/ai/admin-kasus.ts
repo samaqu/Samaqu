@@ -2,7 +2,7 @@
  * Tool asisten admin untuk kasus yang diteruskan bot WA (`wa_escalations`).
  *
  * Tetap TIDAK menulis apa pun: `usul_balasan` hanya menghasilkan kartu usulan. Pengiriman dilakukan
- * halaman Asisten lewat `/api/ops/wa-panel` (aksi `reply`) SETELAH admin menyetujui, jadi gembok PIC,
+ * halaman Asisten lewat `/api/ops/wa-panel` (aksi `reply`) SETELAH admin menyetujui (tanpa gembok PIC), jadi
  * catatan "siapa yang membalas", handover, dan penandaan kasus terjawab ikut jalur yang sudah ada.
  *
  * Server-only.
