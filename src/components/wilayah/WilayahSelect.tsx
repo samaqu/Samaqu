@@ -28,8 +28,8 @@ export interface WilayahSelectProps {
   error?: string;
   /** Keterangan tambahan di bawah isian (mis. penanda hasil tebakan otomatis). */
   hint?: string;
-  /** "ops" untuk dashboard internal, "store" untuk halaman customer, "reseller" untuk portal reseller. */
-  variant?: "ops" | "store" | "reseller";
+  /** "ops" untuk dashboard internal, "store" untuk halaman customer, "reseller" untuk portal reseller, "akun" untuk alamat di akun customer. */
+  variant?: "ops" | "store" | "reseller" | "akun";
   required?: boolean;
 }
 
@@ -83,13 +83,21 @@ export default function WilayahSelect({
   const isStore = variant === "store";
   // Portal reseller: gaya dari `reseller.css` (`rs-wil-*`) supaya sama dengan kolom isian lainnya.
   const isReseller = variant === "reseller";
+  // Akun customer: bentuk kolomnya sama dengan isian lain di form Tambah Alamat.
+  const isAkun = variant === "akun";
   const labelClass = isReseller
     ? "rs-wil-label"
+    : isAkun
+      ? "block text-xs md:text-sm font-bold text-[#777777] mb-1.5"
     : isStore
       ? "block text-[13px] sm:text-sm font-ui mb-1.5"
       : "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1.5";
   const buttonClass = isReseller
     ? "rs-wil-btn"
+    : isAkun
+    ? `w-full flex items-center justify-between gap-2 rounded-2xl border bg-white px-4 py-3.5 text-left text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:bg-[#f7f7f7] ${
+        error ? "border-[#e74c3c]" : open ? "border-[#000000]" : "border-[#D8D8D8]"
+      } ${value ? "text-[#000000]" : "text-[#777777]"}`
     : isStore
     ? "w-full flex items-center justify-between gap-2 rounded-lg px-4 py-3 text-left text-sm font-ui transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
     : `w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border-2 bg-gray-50 dark:bg-slate-900 text-left text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -126,12 +134,12 @@ export default function WilayahSelect({
         >
           {value || (loading ? "Memuat…" : placeholder)}
         </span>
-        <ChevronDown size={15} className="shrink-0 opacity-60" />
+        <ChevronDown size={15} className={`shrink-0 opacity-60${isAkun ? ` transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}` : ""}`} />
       </button>
 
       {open && !disabled && (
         <div
-          className="absolute left-0 right-0 z-40 mt-1 overflow-hidden rounded-xl border bg-white shadow-xl"
+          className={`absolute left-0 right-0 z-40 overflow-hidden border bg-white shadow-xl ${isAkun ? "akun-wil-panel mt-1.5 rounded-2xl" : "mt-1 rounded-xl"}`}
           style={{ borderColor: isStore ? "rgba(0,0,0,.15)" : "rgb(226 232 240)" }}
         >
           <div className="relative border-b border-slate-100">
@@ -140,7 +148,7 @@ export default function WilayahSelect({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Ketik untuk mencari…"
-              className="w-full bg-transparent px-3 py-2.5 pr-8 text-sm text-slate-900 outline-none placeholder-slate-400"
+              className={`w-full bg-transparent pr-8 text-slate-900 outline-none placeholder-slate-400 ${isAkun ? "px-4 py-3 text-base md:text-sm" : "px-3 py-2.5 text-sm"}`}
             />
             {query && (
               <button
@@ -162,12 +170,12 @@ export default function WilayahSelect({
                   key={option}
                   type="button"
                   onClick={() => pick(option)}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50 ${
+                  className={`flex w-full items-center justify-between gap-2 text-left text-sm hover:bg-slate-50 ${isAkun ? "px-4 py-3 transition-colors" : "px-3 py-2.5"} ${
                     option === value ? "font-bold text-slate-900" : "text-slate-700"
                   }`}
                 >
                   <span className="truncate">{option}</span>
-                  {option === value ? <Check size={14} className="shrink-0 text-blue-600" /> : null}
+                  {option === value ? <Check size={14} className={`shrink-0 ${isAkun ? "text-black" : "text-blue-600"}`} /> : null}
                 </button>
               ))
             )}

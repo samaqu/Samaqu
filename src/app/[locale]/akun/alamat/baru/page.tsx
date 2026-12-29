@@ -7,15 +7,24 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import { useSafeLocale } from "@/lib/safe-i18n";
 import { AkunHeader } from "@/components/akun/AkunShell";
 import { localPhone } from "@/lib/whatsapp";
+import WilayahSelect from "@/components/wilayah/WilayahSelect";
 
-const PROVINCES = [
-  "ACEH","SUMATERA UTARA","SUMATERA BARAT","RIAU","JAMBI","SUMATERA SELATAN","BENGKULU","LAMPUNG",
-  "KEPULAUAN BANGKA BELITUNG","KEPULAUAN RIAU","DKI JAKARTA","JAWA BARAT","JAWA TENGAH","DI YOGYAKARTA",
-  "JAWA TIMUR","BANTEN","BALI","NUSA TENGGARA BARAT","NUSA TENGGARA TIMUR","KALIMANTAN BARAT",
-  "KALIMANTAN TENGAH","KALIMANTAN SELATAN","KALIMANTAN TIMUR","KALIMANTAN UTARA","SULAWESI UTARA",
-  "SULAWESI TENGAH","SULAWESI SELATAN","SULAWESI TENGGARA","GORONTALO","MALUKU","MALUKU UTARA",
-  "PAPUA BARAT","PAPUA","SULAWESI BARAT",
-];
+/** Daftar wilayah dari data area J&T (sama dengan checkout). Kosong selama `query` null atau gagal dimuat. */
+function useWilayah(query: string | null) {
+  const [hasil, setHasil] = useState<{ query: string; data: string[] }>({ query: "", data: [] });
+  useEffect(() => {
+    if (query === null) return;
+    let active = true;
+    fetch(`/api/shipping/wilayah?${query}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (active && Array.isArray(json?.data)) setHasil({ query, data: json.data.map((o: { name: string }) => o.name) });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [query]);
+  return query !== null && hasil.query === query ? hasil.data : [];
+}
 
 const EMPTY = { label: "Rumah", recipient_name: "", phone: "", address: "", province: "", city: "", kecamatan: "", postal_code: "", is_default: false };
 
@@ -30,6 +39,12 @@ export default function AlamatBaruPage() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [manual, setManual] = useState(false);
+  const provinsi = useWilayah("");
+  // Alamat lama menyimpan "JAWA BARAT", data wilayah memakai "Jawa Barat".
+  const namaProvinsi = provinsi.find((p) => p.toLowerCase() === form.province.toLowerCase()) ?? form.province;
+  const kota = useWilayah(namaProvinsi ? `province=${encodeURIComponent(namaProvinsi)}` : null);
+  const kecamatan = useWilayah(form.city ? `city=${encodeURIComponent(form.city)}` : null);
 
   useEffect(() => {
     async function init() {
@@ -62,6 +77,7 @@ export default function AlamatBaruPage() {
     if (!form.address.trim()) e.address = "Alamat lengkap wajib diisi";
     if (!form.province) e.province = "Provinsi wajib dipilih";
     if (!form.city.trim()) e.city = "Kota wajib diisi";
+    if (!form.kecamatan.trim()) e.kecamatan = "Kecamatan wajib diisi";
     if (!form.postal_code.trim()) e.postal_code = "Kode pos wajib diisi";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -85,6 +101,11 @@ export default function AlamatBaruPage() {
   }
 
   const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  // Wilayah diganti: pilihan di bawahnya tidak berlaku lagi, jadi dikosongkan.
+  const pilih = (patch: Partial<typeof form>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setErrors((e) => ({ ...e, province: "", city: "", kecamatan: "" }));
+  };
 
   return (
     <>
@@ -133,33 +154,46 @@ export default function AlamatBaruPage() {
                 {errors.phone && <span className="block text-[11px] text-red-600 mt-1.5">{errors.phone}</span>}
               </label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="block text-xs md:text-sm font-bold text-[#777777] mb-1.5">Provinsi</span>
-                  <select value={form.province} onChange={(e) => set("province", e.target.value)}
-                    className="w-full rounded-2xl border bg-white px-3.5 py-3.5 text-sm font-semibold outline-none focus:border-[#000000]"
-                    style={{ borderColor: errors.province ? "#e74c3c" : "#D8D8D8", color: "#000000" }}>
-                    <option value="">Pilih provinsi</option>
-                    {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="block text-xs md:text-sm font-bold text-[#777777] mb-1.5">Kota / Kabupaten</span>
-                  <input value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="Sleman"
-                    className="w-full rounded-2xl border bg-white px-4 py-3.5 text-sm font-semibold outline-none focus:border-[#000000]"
-                    style={{ borderColor: errors.city ? "#e74c3c" : "#D8D8D8", color: "#000000" }} />
-                </label>
-                <label className="block">
-                  <span className="block text-xs md:text-sm font-bold text-[#777777] mb-1.5">Kecamatan</span>
-                  <input value={form.kecamatan} onChange={(e) => set("kecamatan", e.target.value)} placeholder="Ngaglik"
-                    className="w-full rounded-2xl border border-[#D8D8D8] bg-white px-4 py-3.5 text-sm font-semibold outline-none focus:border-[#000000]" style={{ color: "#000000" }} />
-                </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-3">
+                <WilayahSelect label="Provinsi" variant="akun" required={false} value={namaProvinsi} options={provinsi} error={errors.province}
+                  placeholder="Pilih provinsi" onChange={(v) => pilih({ province: v, city: "", kecamatan: "", postal_code: "" })} />
+                {manual ? (
+                  <>
+                    <label className="block">
+                      <span className="block text-xs md:text-sm font-bold text-[#777777] mb-1.5">Kota / Kabupaten</span>
+                      <input value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="Sleman"
+                        className="w-full rounded-2xl border bg-white px-4 py-3.5 text-sm font-semibold outline-none focus:border-[#000000]"
+                        style={{ borderColor: errors.city ? "#e74c3c" : "#D8D8D8", color: "#000000" }} />
+                      {errors.city && <span className="block text-[11px] text-red-600 mt-1.5">{errors.city}</span>}
+                    </label>
+                    <label className="block">
+                      <span className="block text-xs md:text-sm font-bold text-[#777777] mb-1.5">Kecamatan</span>
+                      <input value={form.kecamatan} onChange={(e) => set("kecamatan", e.target.value)} placeholder="Ngaglik"
+                        className="w-full rounded-2xl border bg-white px-4 py-3.5 text-sm font-semibold outline-none focus:border-[#000000]"
+                        style={{ borderColor: errors.kecamatan ? "#e74c3c" : "#D8D8D8", color: "#000000" }} />
+                      {errors.kecamatan && <span className="block text-[11px] text-red-600 mt-1.5">{errors.kecamatan}</span>}
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <WilayahSelect label="Kota / Kabupaten" variant="akun" required={false} value={form.city} options={kota} error={errors.city}
+                      disabled={!form.province} placeholder={form.province ? "Pilih kota / kabupaten" : "Pilih provinsi dulu"}
+                      onChange={(v) => pilih({ city: v, kecamatan: "", postal_code: "" })} />
+                    <WilayahSelect label="Kecamatan" variant="akun" required={false} value={form.kecamatan} options={kecamatan} error={errors.kecamatan}
+                      disabled={!form.city} placeholder={form.city ? "Pilih kecamatan" : "Pilih kota dulu"}
+                      onChange={(v) => pilih({ kecamatan: v, postal_code: "" })} />
+                  </>
+                )}
                 <label className="block">
                   <span className="block text-xs md:text-sm font-bold text-[#777777] mb-1.5">Kode Pos</span>
                   <input inputMode="numeric" value={form.postal_code} onChange={(e) => set("postal_code", e.target.value)} placeholder="55581"
                     className="w-full rounded-2xl border bg-white px-4 py-3.5 text-sm font-semibold outline-none focus:border-[#000000]"
                     style={{ borderColor: errors.postal_code ? "#e74c3c" : "#D8D8D8", color: "#000000" }} />
+                  {errors.postal_code && <span className="block text-[11px] text-red-600 mt-1.5">{errors.postal_code}</span>}
                 </label>
+                <button type="button" onClick={() => setManual((m) => !m)} className="sm:col-span-2 justify-self-start py-1 text-xs font-bold text-[#777777] underline underline-offset-4">
+                  {manual ? "Kembali pilih dari daftar" : "Tidak ada di daftar? Ketik sendiri"}
+                </button>
               </div>
 
               <label className="block">
