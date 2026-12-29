@@ -25,7 +25,8 @@ import {
   sumWeightGramsBySize,
   variantWeightMapFromRows,
 } from "./shipping-weight";
-import { normalUkuran } from "./chat-kartu";
+import { normalUkuran, ringkasUkuran, type UkuranProduk } from "./chat-kartu";
+import { canWebPreorder } from "./preorder-web";
 
 export interface ChatProductCard {
   id: string;
@@ -37,6 +38,8 @@ export interface ChatProductCard {
   image: string | null;
   /** Ukuran yang dijual → harganya (dipakai `kartuUntukJawaban`). */
   sizePrices?: Record<string, number>;
+  /** Punya ukuran yang bisa Pre-Order di website sekarang. */
+  po?: boolean;
 }
 
 export interface ChatToolResult {
@@ -427,12 +430,27 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
   }
 
   const cards: ChatProductCard[] = [];
+  const statusUkuran: UkuranProduk[] = [];
   const lines = products.map((p) => {
     const jenis = p.jenis_kain as { name?: string; material?: string } | null;
     const kain = jenis?.name || (p.kain as string) || "-";
     const colors = Array.isArray(p.colors) ? (p.colors as string[]).join(", ") : "-";
     const cyp = !!p.create_your_price_enabled;
     const price = cyp ? Number(p.minimum_price) || 0 : Number(p.price) || 0;
+    // Aturan yang sama dengan halaman produk dan checkout, jadi chat tidak menjanjikan PO yang ditolak website.
+    const ukuranPo = (byProduct.get(p.id as string) || []).filter((v) => canWebPreorder({ category: p.category, name: p.name, kain }, v.effective_stock)).map((v) => v.size);
+    if (["thobe", "kandora", "koko", "vest"].includes(String(p.category || "").trim().toLowerCase())) {
+      statusUkuran.push({
+        nama: String(p.name),
+        kain,
+        series: String(p.series || ""),
+        ukuran: (byProduct.get(p.id as string) || []).map((v) => ({
+          size: normalUkuran(v.size),
+          stok: Number(v.effective_stock ?? v.stock) || 0,
+          po: ukuranPo.includes(v.size),
+        })),
+      });
+    }
     const khusus = [...new Set((byProduct.get(p.id as string) || []).filter((v) => Number(v.price_override) > 0).map((v) => `${v.size} ${rupiah(Number(v.price_override))}`))];
     const priceLabel = cyp ? `Create Your Price, minimum ${rupiah(price)}` : `${rupiah(price)}${khusus.length ? ` (KECUALI ${khusus.join(", ")})` : ""}`;
     cards.push({
@@ -445,8 +463,9 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
       image:
         imageByProduct.get(String(p.id)) || toThumbnail((p.image as string) || null),
       sizePrices: Object.fromEntries((byProduct.get(p.id as string) || []).map((v) => [normalUkuran(v.size), Number(v.price_override) || price])),
+      po: ukuranPo.length > 0,
     });
-    return `- ${p.name} [${p.category}] (id: ${p.id}) | kain ${kain}${jenis?.material ? ` (${jenis.material})` : ""}${p.series ? ` | series ${p.series}` : ""} | ${priceLabel} | warna: ${colors} | stok (warna → ukuran:jumlah): ${summarizeStock(byProduct.get(p.id as string) || [])}`;
+    return `- ${p.name} [${p.category}] (id: ${p.id}) | kain ${kain}${jenis?.material ? ` (${jenis.material})` : ""}${p.series ? ` | series ${p.series}` : ""} | ${priceLabel} | warna: ${colors} | stok (warna → ukuran:jumlah): ${summarizeStock(byProduct.get(p.id as string) || [])}${ukuranPo.length ? ` | PRE-ORDER BISA: ${ukuranPo.join(", ")}` : " | pre-order tidak bisa"}`;
   });
 
   const focusedCards = preferredSeries
@@ -462,7 +481,7 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
     : [];
 
   return {
-    text: `Ditemukan ${Math.min(lines.length, 8)} produk:\n${lines.slice(0, 8).join("\n")}`,
+    text: `Ditemukan ${Math.min(lines.length, 8)} produk:\n${lines.slice(0, 8).join("\n")}${statusUkuran.length ? `\n\nSTATUS UKURAN dari semua hasil (pakai ini untuk menjawab ada, habis, atau pre-order; jangan bilang kosong kalau tertulis ADA di series lain):\n${ringkasUkuran(statusUkuran)}` : ""}`,
     products: cards,
     ...(productImages.length ? { images: productImages } : {}),
   };
