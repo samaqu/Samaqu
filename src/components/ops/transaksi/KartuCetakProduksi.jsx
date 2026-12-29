@@ -75,7 +75,7 @@ export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesa
         <h3>{n > 0 ? `${n} PO dipilih` : `${sudah} dari ${daftar.length} PO sudah dicetak untuk produksi`}</h3>
         <p>
           {n > 0
-            ? "Ringkas = semua PO dirapatkan, hemat kertas. Tanda sudah dicetak tersimpan otomatis setelah PDF terunduh."
+            ? "Versi baru: semua PO digabung, hemat kertas. Versi lama: 1 PO 1 lembar. Setelah PDF terunduh, PO otomatis ditandai sudah dicetak."
             : "Centang PO di daftar, atau pilih semua yang belum dicetak."}
         </p>
       </div>
@@ -88,11 +88,11 @@ export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesa
             <button type="button" className="btn-sec" disabled={Boolean(sibuk)} onClick={() => void tandai(!semuaSudah)}>
               {sibuk === "tandai" ? "Menyimpan…" : semuaSudah ? "Batalkan tanda cetak" : "Tandai sudah dicetak"}
             </button>
-            <button type="button" className="btn-sec" disabled={Boolean(sibuk)} onClick={() => void cetak(false)}>
-              {sibuk === "cetak" ? "Menyiapkan PDF…" : `Cetak 1 lembar per PO (${n})`}
+            <button type="button" className="btn cp-cetak cp-lama" disabled={Boolean(sibuk)} onClick={() => void cetak(false)}>
+              <Printer size={16} aria-hidden="true" /> {sibuk === "cetak" ? "Menyiapkan PDF…" : "Cetak versi lama"}
             </button>
             <button type="button" className="btn cp-cetak" disabled={Boolean(sibuk)} onClick={() => void cetak(true)}>
-              <Printer size={16} aria-hidden="true" /> {sibuk === "ringkas" ? "Menyiapkan PDF…" : `Cetak ringkas (${n})`}
+              <Printer size={16} aria-hidden="true" /> {sibuk === "ringkas" ? "Menyiapkan PDF…" : "Cetak versi baru"}
             </button>
           </>
         ) : (
