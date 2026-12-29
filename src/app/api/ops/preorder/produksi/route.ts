@@ -7,7 +7,7 @@ import { produksiKey } from "@/lib/produksi-key";
 
 /**
  * PDF produksi pre-order (cetak satuan dari detail pesanan & cetak massal di menu Pre-Order).
- *  - POST  { order_numbers }          → satu PDF, tiap PO mulai di halaman baru, urut sesuai permintaan. Hanya membaca data.
+ *  - POST  { order_numbers, ringkas? } → satu PDF: tiap PO mulai di halaman baru, atau versi ringkas (urut deadline). Hanya membaca data.
  *  - PATCH { orders: [{order_number, key}], printed } → simpan/cabut tanda "Dicetak". Tidak menyentuh stok, status, atau pembayaran.
  */
 export const dynamic = "force-dynamic";
@@ -20,7 +20,8 @@ const nomorUnik = (daftar: unknown): string[] =>
 
 export async function POST(req: NextRequest) {
   if (!(await isOpsAdmin(req))) return unauthorized();
-  const nomor = nomorUnik((await req.json().catch(() => null))?.order_numbers);
+  const body = await req.json().catch(() => null);
+  const nomor = nomorUnik(body?.order_numbers);
   if (nomor.length === 0) return salah("Pilih pre-order yang mau dicetak dulu.");
   if (nomor.length > MAKS) return salah(`Maksimal ${MAKS} pre-order sekali cetak.`);
 
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
     const orders = nomor.map((n) => ketemu.get(n));
     const report = await buildPreorderProductionPdf(
       orders.map((order) => ({ ...order, notes: order.shipping_notes, items: order.order_items || [] })),
-      { fonts: loadReportFonts() },
+      { fonts: loadReportFonts(), ringkas: body?.ringkas === true },
     );
 
     return new NextResponse(Buffer.from(report.bytes), {

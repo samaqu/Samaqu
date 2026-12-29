@@ -25,11 +25,11 @@ export async function tandaiProduksi(orders: TandaProduksi[], printed: boolean):
 }
 
 /**
- * Unduh satu PDF produksi berisi semua PO yang diminta, lalu tandai "Dicetak". Tanda baru disimpan SETELAH berkasnya
+ * Unduh satu PDF produksi berisi semua PO yang diminta (satu lembar per PO, atau `ringkas` = dirapatkan), lalu tandai "Dicetak". Tanda baru disimpan SETELAH berkasnya
  * diterima, supaya unduhan yang putus tidak membuat PO dikira sudah dicetak.
  */
-export async function cetakProduksi(orderNumbers: string[]): Promise<void> {
-  const res = await kirim("POST", { order_numbers: orderNumbers }, "Gagal membuat PDF produksi.");
+export async function cetakProduksi(orderNumbers: string[], ringkas = false): Promise<void> {
+  const res = await kirim("POST", { order_numbers: orderNumbers, ringkas }, "Gagal membuat PDF produksi.");
   const tanda: TandaProduksi[] = JSON.parse(res.headers.get("X-Produksi-Keys") || "[]");
   const url = URL.createObjectURL(await res.blob());
   const link = document.createElement("a");

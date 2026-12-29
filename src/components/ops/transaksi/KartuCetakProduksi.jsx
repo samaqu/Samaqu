@@ -60,6 +60,8 @@ export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesa
       onSelesai();
     }
   };
+  const cetak = (ringkas) =>
+    jalankan(ringkas ? "ringkas" : "cetak", () => cetakProduksi(terpilih.map((order) => order.order_number), ringkas), `PDF ${n} PO sudah diunduh`);
   const tandai = (printed) =>
     jalankan(
       "tandai",
@@ -73,11 +75,11 @@ export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesa
         <h3>{n > 0 ? `${n} PO dipilih` : `${sudah} dari ${daftar.length} PO sudah dicetak untuk produksi`}</h3>
         <p>
           {n > 0
-            ? "Semua jadi satu PDF, satu halaman per PO. Tandanya tersimpan otomatis setelah PDF terunduh."
+            ? "Ringkas = semua PO dirapatkan, hemat kertas. Tanda sudah dicetak tersimpan otomatis setelah PDF terunduh."
             : "Centang PO di daftar, atau pilih semua yang belum dicetak."}
         </p>
       </div>
-      <div className="cm-aksi">
+      <div className="cm-aksi cp-aksi">
         {n > 0 ? (
           <>
             <button type="button" className="btn-sec" disabled={Boolean(sibuk)} onClick={() => onPilih([])}>
@@ -86,13 +88,11 @@ export default function KartuCetakProduksi({ daftar, terpilih, onPilih, onSelesa
             <button type="button" className="btn-sec" disabled={Boolean(sibuk)} onClick={() => void tandai(!semuaSudah)}>
               {sibuk === "tandai" ? "Menyimpan…" : semuaSudah ? "Batalkan tanda cetak" : "Tandai sudah dicetak"}
             </button>
-            <button
-              type="button"
-              className="btn cp-cetak"
-              disabled={Boolean(sibuk)}
-              onClick={() => void jalankan("cetak", () => cetakProduksi(terpilih.map((order) => order.order_number)), `PDF ${n} PO sudah diunduh`)}
-            >
-              <Printer size={16} aria-hidden="true" /> {sibuk === "cetak" ? "Menyiapkan PDF…" : `Cetak PDF (${n})`}
+            <button type="button" className="btn-sec" disabled={Boolean(sibuk)} onClick={() => void cetak(false)}>
+              {sibuk === "cetak" ? "Menyiapkan PDF…" : `Cetak 1 lembar per PO (${n})`}
+            </button>
+            <button type="button" className="btn cp-cetak" disabled={Boolean(sibuk)} onClick={() => void cetak(true)}>
+              <Printer size={16} aria-hidden="true" /> {sibuk === "ringkas" ? "Menyiapkan PDF…" : `Cetak ringkas (${n})`}
             </button>
           </>
         ) : (

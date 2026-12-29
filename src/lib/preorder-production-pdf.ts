@@ -1,5 +1,8 @@
 /**
- * PDF produksi pre-order (A4 portrait, vektor, font Inter ter-embed): satu atau banyak PO, tiap PO mulai di halaman baru.
+ * PDF produksi pre-order (A4 portrait, vektor, font Inter ter-embed).
+ *  - Biasa  : tiap PO mulai di halaman baru.
+ *  - Ringkas (`ringkas: true`): hemat kertas, semua PO dirapatkan. Lembar jumlah per barang x ukuran, lalu daftar pesanan per batas selesai
+ *    dengan kotak centang. Dibaca bapak-bapak di produksi: huruf besar (nomor PO saja yang kecil), kata sehari-hari, tanpa "H-9" atau tahun.
  *
  * Dipakai tombol di detail pesanan dan cetak massal di menu Pre-Order, endpoint
  * `POST /api/ops/preorder/produksi`. Diberikan ke bagian produksi: apa yang harus
@@ -49,6 +52,7 @@ import {
   type Ctx,
   type ReportFonts,
   loadReportFonts,
+  hex,
 } from "@/lib/leads-report-pdf";
 
 export interface ProductionPdfItem {
@@ -280,14 +284,15 @@ export interface BuiltProductionPdf {
 
 export async function buildPreorderProductionPdf(
   orders: ProductionPdfOrder[],
-  { now = new Date(), fonts = loadReportFonts() }: { now?: Date; fonts?: ReportFonts } = {},
+  { now = new Date(), fonts = loadReportFonts(), ringkas = false }: { now?: Date; fonts?: ReportFonts; ringkas?: boolean } = {},
 ): Promise<BuiltProductionPdf> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const regular = await doc.embedFont(fonts.regular, { subset: false, features: { calt: false, ccmp: false } });
   const bold = await doc.embedFont(fonts.bold, { subset: false, features: { calt: false, ccmp: false } });
   let totalQty = 0;
-  for (const order of orders) totalQty += drawOrder({ doc, regular, bold }, order, now);
+  if (ringkas) totalQty = drawRingkas({ doc, regular, bold }, orders, now);
+  else for (const order of orders) totalQty += drawOrder({ doc, regular, bold }, order, now);
   drawFooters(doc, regular, bold);
   return { bytes: await doc.save(), totalQty, pageCount: doc.getPageCount() };
 }
@@ -346,4 +351,245 @@ function drawOrder({ doc, regular, bold }: Pick<Ctx, "doc" | "regular" | "bold">
   }
 
   return totalQty;
+}
+
+/* ────────────────────────────── versi ringkas ────────────────────────────── */
+
+const URUTAN_UKURAN = ["XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "4XL", "5XL"];
+const urutUkuran = (u: string) => URUTAN_UKURAN.indexOf(u) + 1 || 99;
+/** Bukan baju yang dipotong dan dijahit: tetap ada di daftar PO, tapi tidak masuk rekap. */
+const BUKAN_BAJU = /cover|hanger|jasa|kabak/i;
+
+const namaLengkap = (row: ProductionRow) => (row.series === "-" ? row.produk : `${row.produk} ${row.series}`);
+
+export interface RekapProduksi {
+  kain: string;
+  nama: string;
+  perUkuran: Map<string, number>;
+  total: number;
+  adaCatatan: boolean;
+}
+
+/** Barang yang sama di beberapa PO dijumlahkan per ukuran. */
+export function buildRekapProduksi(orders: ProductionPdfOrder[]): RekapProduksi[] {
+  const peta = new Map<string, RekapProduksi>();
+  for (const order of orders)
+    for (const row of buildProductionRows(order.items)) {
+      if (BUKAN_BAJU.test(row.produk)) continue;
+      const nama = namaLengkap(row);
+      const kunci = `${row.kain}|${nama}`.toLowerCase();
+      const r = peta.get(kunci) || { kain: row.kain, nama, perUkuran: new Map<string, number>(), total: 0, adaCatatan: false };
+      r.perUkuran.set(row.ukuran, (r.perUkuran.get(row.ukuran) || 0) + row.qty);
+      r.total += row.qty;
+      r.adaCatatan ||= Boolean(clean(order.notes));
+      peta.set(kunci, r);
+    }
+  return [...peta.values()].sort((a, b) => a.kain.localeCompare(b.kain) || a.nama.localeCompare(b.nama));
+}
+
+const GARIS = "#475569";
+const ABU = "#e2e8f0";
+const KANAN = MARGIN + CW;
+const KOL = { cek: MARGIN + 136, kain: MARGIN + 158, nama: MARGIN + 198, ukuran: MARGIN + 448, qty: KANAN - 6 };
+/** Batas kolom daftar pesanan: pemesan | centang + kain | barang | ukuran | pcs. */
+const BATAS = [MARGIN, KOL.cek - 6, KOL.nama - 6, KOL.ukuran - 28, KOL.ukuran + 28, KANAN];
+const NAMA_W = BATAS[3] - KOL.nama - 4;
+const BARIS_H = 25;
+const PO_MIN_H = 31;
+/** Jarak kosong antar kelompok tanggal, supaya tiap tanggal terbaca sebagai tabel sendiri. */
+const JARAK_TANGGAL = 16;
+
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const hariTanggal = (iso: string) => `${HARI[new Date(`${iso}T00:00:00Z`).getUTCDay()]}, ${tanggalID(iso).replace(/ \d{4}$/, "")}`;
+
+function sisaHari(deadline: string, now: Date): string {
+  const { label, tone } = deadlineBadge(deadline, now);
+  return tone === "ok" ? `${label.slice(2)} hari lagi` : label.replace("TERLAMBAT", "TELAT");
+}
+
+function halamanRingkas(ctx: Ctx, judul: string, info: string) {
+  ctx.page = ctx.doc.addPage([PAGE_W, PAGE_H]);
+  text(ctx.page, ctx.bold, judul, { x: MARGIN, y: PAGE_H - 50, size: 22, color: INK });
+  textRight(ctx.page, ctx.regular, info, { right: KANAN, y: PAGE_H - 48, size: 11, color: INK });
+  hline(ctx.page, PAGE_H - 60, MARGIN, KANAN, INK, 1.8);
+  ctx.y = PAGE_H - 68;
+}
+
+/** Garis tegak pembatas kolom setinggi `h` ke bawah dari `atas`. */
+function garisTegak(ctx: Ctx, atas: number, h: number, xs: number[]) {
+  for (const x of xs) ctx.page.drawLine({ start: { x, y: atas }, end: { x, y: atas - h }, thickness: 0.8, color: hex(GARIS) });
+}
+
+/** Jumlah tiap barang per ukuran, dikelompokkan per kain. */
+function gambarRekap(ctx: Ctx, rekap: RekapProduksi[], halamanBaru: () => void) {
+  const ukuran = [...new Set(rekap.flatMap((r) => [...r.perUkuran.keys()]))].sort((a, b) => urutUkuran(a) - urutUkuran(b) || a.localeCompare(b));
+  const xUkuran = MARGIN + 212;
+  const lebar = (KANAN - 52 - xUkuran) / ukuran.length;
+  const tengah = (i: number) => xUkuran + lebar * (i + 0.5);
+  const tengahTotal = KANAN - 26;
+  const H = 23;
+  const kolom = [MARGIN, ...ukuran.map((_, i) => xUkuran + lebar * i), KANAN - 52, KANAN];
+  const kepala = (kain: string) => {
+    const y = ctx.y - 24;
+    rrect(ctx.page, { x: MARGIN, y, w: CW, h: 24, fill: ABU });
+    text(ctx.page, ctx.bold, kain === "-" ? "Tanpa kode kain" : `Kain ${kain}`, { x: MARGIN + 6, y: y + 7, size: 14, color: INK });
+    ukuran.forEach((u, i) => textCenter(ctx.page, ctx.bold, u, { center: tengah(i), y: y + 7.5, size: fitSize(ctx.bold, u, lebar - 2, 12, 7), color: INK }));
+    textCenter(ctx.page, ctx.bold, "Jumlah", { center: tengahTotal, y: y + 7.5, size: 12, color: INK });
+    hline(ctx.page, ctx.y, MARGIN, KANAN, GARIS, 0.8);
+    garisTegak(ctx, ctx.y, 24, kolom);
+    ctx.y = y;
+    hline(ctx.page, ctx.y, MARGIN, KANAN, GARIS, 0.8);
+  };
+  let kain = "";
+  for (const r of rekap) {
+    if (r.kain !== kain) {
+      if (kain) ctx.y -= 9;
+      if (ctx.y - 24 - H < FOOTER_TOP) halamanBaru();
+      kain = r.kain;
+      kepala(kain);
+    } else if (ctx.y - H < FOOTER_TOP) {
+      halamanBaru();
+      kepala(kain);
+    }
+    const y = ctx.y - H + 7;
+    rrect(ctx.page, { x: KANAN - 52, y: ctx.y - H, w: 52, h: H - 0.5, fill: "#f1f5f9" });
+    const nama = `${r.nama}${r.adaCatatan ? " *" : ""}`;
+    text(ctx.page, ctx.bold, nama, { x: MARGIN + 6, y, size: fitSize(ctx.bold, nama, 200, 13, 9), color: INK });
+    ukuran.forEach((u, i) => {
+      const n = r.perUkuran.get(u);
+      if (n) textCenter(ctx.page, ctx.bold, nfmt(n), { center: tengah(i), y, size: 14, color: INK });
+    });
+    textCenter(ctx.page, ctx.bold, nfmt(r.total), { center: tengahTotal, y, size: 15, color: INK });
+    garisTegak(ctx, ctx.y, H, kolom);
+    ctx.y -= H;
+    hline(ctx.page, ctx.y, MARGIN, KANAN, GARIS, 0.8);
+  }
+  if (ctx.y - 52 < FOOTER_TOP) halamanBaru();
+  text(ctx.page, ctx.bold, "Jumlah semua", { x: MARGIN + 6, y: ctx.y - 24, size: 15, color: INK });
+  textRight(ctx.page, ctx.bold, `${nfmt(rekap.reduce((n, r) => n + r.total, 0))} baju`, { right: KOL.qty, y: ctx.y - 24, size: 17, color: INK });
+  if (rekap.some((r) => r.adaCatatan))
+    text(ctx.page, ctx.regular, "* Ada permintaan khusus. Lihat catatannya di daftar pesanan sebelum potong kain.", { x: MARGIN + 6, y: ctx.y - 44, size: 11, color: INK });
+}
+
+/** Barang, kain, dan ukuran yang sama dalam satu PO dijadikan satu baris. */
+function gabungBaris(rows: ProductionRow[]): ProductionRow[] {
+  const peta = new Map<string, ProductionRow>();
+  for (const row of rows) {
+    const kunci = [row.kain, namaLengkap(row), row.ukuran].join("|");
+    const ada = peta.get(kunci);
+    if (ada) ada.qty += row.qty;
+    else peta.set(kunci, { ...row });
+  }
+  return [...peta.values()];
+}
+
+function kepalaBatas(ctx: Ctx, deadline: string, now: Date, sambungan = false) {
+  const telat = deadlineBadge(deadline, now).tone === "late";
+  const y = ctx.y - 25;
+  // Hanya yang telat dibuat hitam, supaya langsung kelihatan juga di printer hitam putih.
+  rrect(ctx.page, { x: MARGIN, y, w: CW, h: 25, fill: telat ? INK : ABU });
+  const color = telat ? "#ffffff" : INK;
+  text(ctx.page, ctx.bold, `Selesai sebelum ${hariTanggal(deadline)}${sambungan ? " (lanjutan)" : ""}`, { x: MARGIN + 6, y: y + 7.5, size: 14, color });
+  textRight(ctx.page, ctx.bold, sisaHari(deadline, now), { right: KOL.qty, y: y + 7.5, size: 14, color });
+  for (const garis of [ctx.y, y]) hline(ctx.page, garis, MARGIN, KANAN, INK, 1.4);
+  garisTegak(ctx, ctx.y, 25, [MARGIN, KANAN]);
+  ctx.y = y;
+}
+
+function ukurPo(ctx: Ctx, order: ProductionPdfOrder) {
+  const rows = gabungBaris(buildProductionRows(order.items));
+  const catatan = clean(order.notes) ? wrap(`Catatan: ${clean(order.notes)}`, ctx.bold, 13, KANAN - KOL.cek - 8) : [];
+  // Nama panjang turun ke baris kedua, bukan dipotong.
+  const lebarNama = KOL.cek - MARGIN - 8;
+  const semua = wrap(clean(order.customer_name) || "-", ctx.bold, 11.5, lebarNama);
+  const nama = (semua.length > 2 ? [semua[0], semua.slice(1).join(" ")] : semua).map((b) => ellipsize(ctx.bold, b, 11.5, lebarNama));
+  const tinggiLabel = PO_MIN_H + (nama.length - 1) * 13;
+  return { rows, catatan, nama, tinggiLabel, tinggi: Math.max(tinggiLabel, rows.length * BARIS_H) + (catatan.length ? catatan.length * 17 + 8 : 0) };
+}
+
+function gambarPoRingkas(ctx: Ctx, order: ProductionPdfOrder, halamanBaru: () => void) {
+  const { rows, catatan, nama: pemesan, tinggiLabel, tinggi } = ukurPo(ctx, order);
+  // Satu PO tidak dibelah halaman, kecuali memang lebih panjang dari satu halaman.
+  if (ctx.y - tinggi < FOOTER_TOP && tinggi < PAGE_H - 100 - FOOTER_TOP) halamanBaru();
+
+  const label = () => {
+    pemesan.forEach((baris, i) => text(ctx.page, ctx.bold, baris, { x: MARGIN + 6, y: ctx.y - 14 - i * 13, size: 11.5, color: INK }));
+    text(ctx.page, ctx.regular, order.order_number, { x: MARGIN + 6, y: ctx.y - 13 - pemesan.length * 13, size: 9, color: INK });
+  };
+  const siapkan = (h: number) => {
+    if (ctx.y - h >= FOOTER_TOP) return;
+    halamanBaru();
+    label();
+  };
+
+  label();
+  // Pesanan satu barang ikut setinggi kolom pemesan, supaya kotaknya penuh.
+  const h = Math.max(BARIS_H, tinggiLabel / Math.max(1, rows.length));
+  rows.forEach((row, i) => {
+    siapkan(h);
+    if (i > 0) hline(ctx.page, ctx.y, BATAS[1], KANAN, GARIS, 0.8);
+    const y = ctx.y - h / 2 - 5.5;
+    rrect(ctx.page, { x: KOL.cek, y: y - 1.5, w: 14, h: 14, border: INK, borderWidth: 1.2 });
+    if (row.kain !== "-") text(ctx.page, ctx.regular, row.kain, { x: KOL.kain, y, size: fitSize(ctx.regular, row.kain, 32, 13, 8), color: INK });
+    const nama = namaLengkap(row);
+    text(ctx.page, ctx.bold, nama, { x: KOL.nama, y, size: fitSize(ctx.bold, nama, NAMA_W, 14, 10), color: INK });
+    if (row.ukuran !== "ALL SIZE") textCenter(ctx.page, ctx.bold, row.ukuran, { center: KOL.ukuran, y: y - 1, size: fitSize(ctx.bold, row.ukuran, 50, 17, 9), color: INK });
+    textCenter(ctx.page, ctx.bold, nfmt(row.qty), { center: (BATAS[4] + KANAN) / 2, y: y - 1, size: 17, color: INK });
+    garisTegak(ctx, ctx.y, h, BATAS);
+    ctx.y -= h;
+  });
+  if (catatan.length) {
+    const tinggiCatatan = catatan.length * 17 + 8;
+    siapkan(tinggiCatatan);
+    rrect(ctx.page, { x: BATAS[1], y: ctx.y - tinggiCatatan, w: KANAN - BATAS[1], h: tinggiCatatan - 0.5, fill: "#f1f5f9" });
+    hline(ctx.page, ctx.y, BATAS[1], KANAN, GARIS, 0.8);
+    catatan.forEach((baris, i) => text(ctx.page, ctx.bold, baris, { x: KOL.cek, y: ctx.y - 16 - i * 17, size: 13, color: INK }));
+    garisTegak(ctx, ctx.y, tinggiCatatan, [BATAS[0], BATAS[1], KANAN]);
+    ctx.y -= tinggiCatatan;
+  }
+  // Garis antar pesanan lebih tebal daripada garis antar barang.
+  hline(ctx.page, ctx.y, MARGIN, KANAN, INK, 1.4);
+}
+
+function drawRingkas({ doc, regular, bold }: Pick<Ctx, "doc" | "regular" | "bold">, orders: ProductionPdfOrder[], now: Date): number {
+  const urut = [...orders].sort(
+    (a, b) => a.preorder_deadline.localeCompare(b.preorder_deadline) || a.created_at.localeCompare(b.created_at) || a.order_number.localeCompare(b.order_number),
+  );
+  const rekap = buildRekapProduksi(urut);
+  const ctx = { doc, regular, bold } as Ctx;
+  const info = `${nfmt(urut.length)} pesanan, dicetak ${tanggalID(todayWib(now))}`;
+
+  if (rekap.length) {
+    const halaman = () => halamanRingkas(ctx, "Yang harus dibuat", info);
+    halaman();
+    gambarRekap(ctx, rekap, halaman);
+  }
+
+  const halamanDaftar = () => {
+    halamanRingkas(ctx, "Daftar pesanan", info);
+    const o = { y: ctx.y - 13, size: 11, color: INK };
+    text(ctx.page, bold, "Pemesan", { x: MARGIN + 6, ...o });
+    text(ctx.page, bold, "Kain", { x: KOL.kain, ...o });
+    text(ctx.page, bold, "Barang", { x: KOL.nama, ...o });
+    textCenter(ctx.page, bold, "Ukuran", { center: KOL.ukuran, ...o });
+    textCenter(ctx.page, bold, "Pcs", { center: (BATAS[4] + KANAN) / 2, ...o });
+    ctx.y -= 20;
+  };
+  halamanDaftar();
+  let batas = "";
+  for (const order of urut) {
+    if (order.preorder_deadline !== batas) {
+      if (batas) ctx.y -= JARAK_TANGGAL;
+      batas = order.preorder_deadline;
+      // Judul tanggal tidak boleh tertinggal sendirian di bawah halaman.
+      const { tinggi } = ukurPo(ctx, order);
+      if (ctx.y - 25 - Math.min(tinggi, 300) < FOOTER_TOP) halamanDaftar();
+      kepalaBatas(ctx, batas, now);
+    }
+    gambarPoRingkas(ctx, order, () => {
+      halamanDaftar();
+      kepalaBatas(ctx, order.preorder_deadline, now, true);
+    });
+  }
+  return urut.reduce((n, o) => n + buildProductionRows(o.items).reduce((m, r) => m + r.qty, 0), 0);
 }
