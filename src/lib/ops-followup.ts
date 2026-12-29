@@ -74,6 +74,17 @@ export function normalizeKontak(raw?: string | null): string {
   return n || digits;
 }
 
+/**
+ * Kata kunci cari kontak. Nomor lengkap atau berawalan "+" disamakan (08xx = 628xx = +62 8xx);
+ * potongan pendek (mis. 4 angka terakhir) dicari apa adanya supaya angka 0/62 di dalamnya tidak hilang.
+ */
+export function kunciCariKontak(raw: string): string {
+  const s = raw.trim();
+  if (/[a-z]/i.test(s)) return normalizeKontak(s);
+  const digits = s.replace(/\D/g, "");
+  return s.startsWith("+") || digits.length >= 8 ? normalizeKontak(digits) : digits;
+}
+
 /** Batas hari bisnis (WIB) dalam ISO UTC. */
 export function jakartaDayBounds(now: Date = new Date()): { startIso: string; endIso: string } {
   const wib = new Date(now.getTime() + BIZ_OFFSET_MS);

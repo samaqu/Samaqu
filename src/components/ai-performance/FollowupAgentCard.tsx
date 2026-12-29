@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock, Copy, Loader2, MessageCircle, Save, Send, Sparkles, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Clock, Copy, Loader2, MessageCircle, Save, Search, Send, Sparkles, Users } from "lucide-react";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
 import CopyNomor from "@/components/ops/followup/CopyNomor";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
@@ -283,6 +283,36 @@ export default function FollowupAgentCard() {
   const [data, setData] = useState<Resp | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("semua");
+  const [search, setSearch] = useState("");
+  const [cari, setCari] = useState(""); // kata kunci setelah jeda mengetik
+  const [hasil, setHasil] = useState<{ kata: string; items: Item[] } | null>(null);
+  const kataAktif = useRef("");
+
+  const muatHasil = useCallback(async (kata: string) => {
+    kataAktif.current = kata;
+    if (!kata) {
+      setHasil(null);
+      setError("");
+      return;
+    }
+    try {
+      const res = await opsGet<{ items: Item[] }>(`/api/ops/ai-performance/followup?search=${encodeURIComponent(kata)}`);
+      if (kataAktif.current !== kata) return; // sudah mengetik nomor lain
+      setHasil({ kata, items: res.items });
+      setError("");
+    } catch (e) {
+      if (kataAktif.current === kata) setError(e instanceof Error ? e.message : "Gagal mencari nomor.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setCari(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    void muatHasil(cari);
+  }, [cari, muatHasil]);
 
   const load = useCallback(async () => {
     try {
@@ -298,9 +328,14 @@ export default function FollowupAgentCard() {
   }, [load]);
 
   const shown = useMemo(
-    () => (data?.items || []).filter((i) => filter === "semua" || i.state === filter),
-    [data, filter],
+    () => ((cari ? hasil?.items : data?.items) || []).filter((i) => filter === "semua" || i.state === filter),
+    [data, hasil, cari, filter],
   );
+  const mencari = !!cari && hasil?.kata !== cari && !error;
+  const muatUlang = () => {
+    void load();
+    if (cari) void muatHasil(cari);
+  };
 
   return (
     <div className="overflow-hidden rounded-3xl border shadow-sm" style={{ borderColor: "var(--rl)", background: "#fff" }}>
@@ -325,6 +360,24 @@ export default function FollowupAgentCard() {
       </div>
 
       <div className="p-4 sm:p-5">
+        <div className="relative mb-3">
+          {mencari ? (
+            <Loader2 size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 animate-spin text-[#9aacb8]" />
+          ) : (
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9aacb8]" />
+          )}
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setFilter("semua"); // hasil jangan tersembunyi oleh saringan yang sedang aktif
+            }}
+            placeholder="Cari nomor pelanggan"
+            aria-label="Cari nomor pelanggan"
+            className="h-11 w-full rounded-xl border border-[#d5e3ee] bg-[#f8fafc] pl-9 pr-3 text-sm font-semibold text-[#2a1a22] outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
+          />
+        </div>
         <div className="mb-4 flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <button
@@ -352,10 +405,10 @@ export default function FollowupAgentCard() {
 
         {error ? <p className="text-sm font-semibold" style={{ color: "#a52a1f" }}>{error}</p> : null}
         {!data && !error ? <p className="flex items-center gap-2 text-sm" style={{ color: "var(--rm)" }}><Loader2 size={15} className="animate-spin" /> Memuat…</p> : null}
-        {data && shown.length === 0 ? <p className="text-sm" style={{ color: "var(--rm)" }}>Tidak ada lead di kategori ini.</p> : null}
+        {data && !mencari && !error && shown.length === 0 ? <p className="text-sm" style={{ color: "var(--rm)" }}>{cari ? "Nomor ini tidak ada di lead Agent yang masih aktif." : "Tidak ada lead di kategori ini."}</p> : null}
 
         <div className="flex flex-col gap-3">
-          {shown.slice(0, 50).map((it) => <Row key={it.id} item={it} onChanged={load} />)}
+          {shown.slice(0, 50).map((it) => <Row key={it.id} item={it} onChanged={muatUlang} />)}
         </div>
         {shown.length > 50 ? <p className="mt-3 text-xs" style={{ color: "var(--rm)" }}>Menampilkan 50 teratas dari {shown.length} lead.</p> : null}
       </div>
