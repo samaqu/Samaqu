@@ -4365,7 +4365,8 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       })}
                       {/* HBO tidak ada di Tariff Check: pesanannya dibuat admin di J&T VIP. */}
                       {(() => {
-                        const active = selectedService === "J&T HBO|";
+                        // Dibaca dari form (bukan `selectedService`): pilihan tetap menyala saat ongkir manual diketik.
+                        const active = form.shipping_method === "J&T HBO";
                         return (
                           <button
                             type="button"
