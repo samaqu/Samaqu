@@ -4,6 +4,7 @@ import { consumeOpenAIStream, streamChatCompletion, type ToolCall } from "@/lib/
 import { getKnowledgeContext } from "@/lib/chat-knowledge";
 import { CHAT_PERSONA } from "@/lib/chat-persona";
 import { getOfferRules } from "@/lib/chat-offer-rules";
+import { kartuUntukJawaban } from "@/lib/chat-kartu";
 import { WA_MARKER, hasWaMarker, stripWaMarker, wantsAdmin } from "@/lib/chat-handoff";
 import { maybeAlertErrorSpike, ERROR_ALERT_THRESHOLD } from "@/lib/chat-alerts";
 import { CHAT_TOOLS, detectSeriesName, executeChatTool, type ChatProductCard } from "@/lib/chat-tools";
@@ -378,12 +379,13 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        const kartu = kartuUntukJawaban(productCards, answer);
         if (
-          productCards.length > 0 &&
+          kartu.length > 0 &&
           PRODUCT_INTENT_RE.test(question) &&
           !SHIPPING_INTENT_RE.test(question)
         ) {
-          send({ products: productCards.slice(0, 4) });
+          send({ products: kartu.slice(0, 4) });
         }
         // Foto hanya dikirim kalau memang relevan:
         // - pelanggan minta lihat (foto/poto/gambar), ATAU

@@ -25,6 +25,7 @@ import {
   sumWeightGramsBySize,
   variantWeightMapFromRows,
 } from "./shipping-weight";
+import { normalUkuran } from "./chat-kartu";
 
 export interface ChatProductCard {
   id: string;
@@ -34,6 +35,8 @@ export interface ChatProductCard {
   price: number;
   cyp: boolean;
   image: string | null;
+  /** Ukuran yang dijual → harganya (dipakai `kartuUntukJawaban`). */
+  sizePrices?: Record<string, number>;
 }
 
 export interface ChatToolResult {
@@ -66,6 +69,10 @@ export const CHAT_TOOLS = [
           },
           max_harga: { type: "number", description: "Batas harga maksimum dalam Rupiah (opsional)." },
           warna: { type: "string", description: "Filter warna (opsional), mis. 'hitam'." },
+          ukuran: {
+            type: "string",
+            description: "Hanya produk yang menjual ukuran ini, mis. '3XL'. WAJIB diisi kalau ukuran pelanggan sudah diketahui 3XL.",
+          },
           minta_foto: {
             type: "boolean",
             description:
@@ -314,6 +321,7 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
   const series = sanitize(args.series);
   const productId = sanitize(args.product_id, 120);
   const warna = sanitize(args.warna).toLowerCase();
+  const ukuran = normalUkuran(sanitize(args.ukuran));
   const maxHarga = typeof args.max_harga === "number" ? args.max_harga : Number(args.max_harga) || 0;
 
   // Stok ikut di-embed dalam SATU query (dulu products lalu product_variants terpisah =
@@ -354,6 +362,11 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
       const price = p.create_your_price_enabled ? Number(p.minimum_price) || 0 : Number(p.price) || 0;
       return price <= maxHarga;
     });
+  }
+
+  if (ukuran) {
+    products = products.filter((p) => ((p.product_variants as VariantRow[] | null) || []).some((v) => normalUkuran(v.size) === ukuran));
+    if (!products.length) return { text: `Tidak ada produk dengan kriteria itu yang menjual ukuran ${ukuran}.` };
   }
 
   if (!products.length) {
@@ -430,6 +443,7 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
       cyp,
       image:
         imageByProduct.get(String(p.id)) || toThumbnail((p.image as string) || null),
+      sizePrices: Object.fromEntries((byProduct.get(p.id as string) || []).map((v) => [normalUkuran(v.size), Number(v.price_override) || price])),
     });
     return `- ${p.name} [${p.category}] (id: ${p.id}) | kain ${kain}${jenis?.material ? ` (${jenis.material})` : ""}${p.series ? ` | series ${p.series}` : ""} | ${priceLabel} | warna: ${colors} | stok (warna → ukuran:jumlah): ${summarizeStock(byProduct.get(p.id as string) || [])}`;
   });
