@@ -7,7 +7,8 @@
  *   3. `resetCustomerPassword`   — set password baru lewat Supabase Admin API.
  *
  * Prinsip keamanan:
- * - Email adalah identitas; nomor WhatsApp hanya kanal kirim (nomornya tidak unik di DB).
+ * - Isian boleh email atau nomor WhatsApp. Nomor dicari sebagai identitas masuk dulu, lalu sebagai nomor di profil
+ *   (akun email, atau pelanggan yang mengganti nomor profilnya). Kode dikirim ke nomor yang diketik.
  * - OTP disimpan sebagai HMAC, bukan teks polos; TTL 5 menit; maksimal 5 percobaan.
  * - Token reset berlaku 10 menit, sekali pakai, disimpan sebagai hash.
  * - Respons ke pemanggil tetap generik saat email tidak ditemukan (anti-enumerasi).
@@ -16,7 +17,8 @@
 
 import { randomBytes } from "node:crypto";
 import { getSupabaseAdmin } from "./supabase-admin";
-import { loginEmail } from "./customer-id";
+import { findCustomerByWhatsapp } from "./customer-activation";
+import { loginEmail, phoneDigits, realEmail } from "./customer-id";
 import { normalizeWhatsappTarget, notifyCustomerPasswordResetOtp } from "./fonnte";
 import {
   OTP_MAX_ATTEMPTS,
@@ -50,15 +52,11 @@ export type VerifyOtpResult =
   | { ok: true; resetToken: string }
   | { ok: false; error: string; expired?: boolean; attemptsLeft?: number };
 
-export type ResetPasswordResult = { ok: true } | { ok: false; error: string };
+/** `login` = isian yang dipakai untuk masuk (email, atau nomor 08…), bisa berbeda dari yang diketik saat lupa password. */
+export type ResetPasswordResult = { ok: true; login: string } | { ok: false; error: string };
 
 function hashValue(value: string): string {
   return otpHmac(value);
-}
-
-/** Menerima email ATAU nomor WhatsApp (akun yang dibuat dari nomor). */
-function normalizeEmail(email: string): string {
-  return loginEmail(email);
 }
 
 /** Token sekali pakai untuk akun baru: dipakai langsung di langkah 3 (set password). Hash-nya saja yang disimpan. */
@@ -116,6 +114,14 @@ async function userIdByEmail(email: string): Promise<string | null> {
   return typeof data === "string" && data ? data : null;
 }
 
+/** Akun dari isian "email atau nomor WhatsApp"; `phone` = nomor yang diketik ("" kalau yang diketik email). */
+async function findAccount(raw: string): Promise<{ userId: string; phone: string } | null> {
+  const email = loginEmail(raw);
+  const phone = raw.includes("@") ? "" : phoneDigits(raw);
+  const userId = (await userIdByEmail(email)) || (phone ? (await findCustomerByWhatsapp(phone))?.id : null);
+  return userId ? { userId, phone } : null;
+}
+
 async function countRequests(sinceIso: string, userId?: string, ipHash?: string): Promise<number> {
   const admin = getSupabaseAdmin();
   let query = admin
@@ -134,10 +140,10 @@ export async function requestPasswordResetOtp(
   rawEmail: string,
   ip: string
 ): Promise<RequestOtpResult> {
-  const email = normalizeEmail(rawEmail);
-  const userId = await userIdByEmail(email);
-  // Email tidak terdaftar (atau bukan akun customer): respons tetap sama.
-  if (!userId) return { ok: true };
+  const akun = await findAccount(rawEmail);
+  // Tidak terdaftar (atau bukan akun customer): respons tetap sama.
+  if (!akun) return { ok: true };
+  const { userId, phone } = akun;
 
   const admin = getSupabaseAdmin();
 
@@ -153,7 +159,7 @@ export async function requestPasswordResetOtp(
     return { ok: true };
   }
 
-  const target = normalizeWhatsappTarget(String(customer?.whatsapp ?? ""));
+  const target = customer ? normalizeWhatsappTarget(phone || String(customer.whatsapp ?? "")) : "";
   // Tidak ada nomor WhatsApp: jangan kirim apa pun, respons tetap generik.
   if (!target) {
     console.warn("[RESET-OTP] Customer tanpa nomor WhatsApp:", userId);
@@ -215,13 +221,12 @@ export async function verifyPasswordResetOtp(
   rawEmail: string,
   rawCode: string
 ): Promise<VerifyOtpResult> {
-  const email = normalizeEmail(rawEmail);
   const code = otpNormalizeCode(rawCode);
   if (code.length !== 6) {
     return { ok: false, error: "Kode harus 6 digit." };
   }
 
-  const userId = await userIdByEmail(email);
+  const userId = (await findAccount(rawEmail))?.userId;
   if (!userId) return { ok: false, error: "Kode salah atau sudah kedaluwarsa." };
 
   const admin = getSupabaseAdmin();
@@ -334,7 +339,7 @@ export async function resetCustomerPassword(
     return { ok: false, error: "Sesi reset sudah kedaluwarsa. Ulangi dari awal." };
   }
 
-  const { error: authError } = await admin.auth.admin.updateUserById(String(row.user_id), {
+  const { data: auth, error: authError } = await admin.auth.admin.updateUserById(String(row.user_id), {
     password,
   });
 
@@ -348,5 +353,6 @@ export async function resetCustomerPassword(
     .update({ used_at: new Date().toISOString() })
     .eq("id", row.id);
 
-  return { ok: true };
+  const email = auth.user?.email || "";
+  return { ok: true, login: realEmail(email) || `0${phoneDigits(email.split("@")[0])}` };
 }

@@ -62,6 +62,8 @@ export default function ForgotPasswordFlow({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  /** Terisi kalau sudah masuk otomatis tapi login berikutnya memakai isian yang berbeda dari yang diketik. */
+  const [masukPakai, setMasukPakai] = useState("");
   const [now, setNow] = useState(Date.now());
   const [otpDeadline, setOtpDeadline] = useState(0);
   const [resendAt, setResendAt] = useState(0);
@@ -181,12 +183,16 @@ export default function ForgotPasswordFlow({
 
       // Password sudah diganti — coba langsung masuk supaya alurnya tidak berhenti.
       const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: loginEmail(email),
+        email: loginEmail(json.login || email),
         password,
       });
 
       if (!signInError) {
         if (onAuthenticated) await onAuthenticated();
+        else if (json.login && loginEmail(json.login) !== loginEmail(email)) {
+          setMasukPakai(json.login);
+          setStep("sukses");
+        }
         else router.replace(`/${locale}/akun`);
         return;
       }
@@ -218,7 +224,7 @@ export default function ForgotPasswordFlow({
             Lupa Password
           </h2>
           <p className="text-sm mb-6" style={{ color: "var(--text-muted)" }}>
-            {step === "email" && "Masukkan email atau nomor WhatsApp akun. Kode dikirim ke WhatsApp yang terdaftar."}
+            {step === "email" && "Masukkan email atau nomor WhatsApp akun. Kode dikirim ke WhatsApp."}
             {step === "kode" && "Masukkan 6 digit kode yang dikirim ke WhatsApp kamu."}
             {step === "password" && "Buat password baru untuk akun SAMAQU kamu."}
             {step === "sukses" && "Password berhasil diganti."}
@@ -230,7 +236,7 @@ export default function ForgotPasswordFlow({
         <form onSubmit={handleEmail} className="space-y-4">
           <div>
             <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--espresso)" }}>
-              Email
+              Email atau nomor WhatsApp
             </label>
             <div className="relative">
               <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }} />
@@ -290,6 +296,9 @@ export default function ForgotPasswordFlow({
                 {resendLeft > 0 ? `Kirim ulang (${resendLeft})` : "Kirim ulang kode"}
               </button>
             </div>
+            <p className="mt-2 text-[12px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+              Kode tidak masuk dalam 1 menit? Cek lagi nomornya lewat &quot;Ganti akun&quot;, atau coba pakai email.
+            </p>
           </div>
 
           {error && <ErrorBox>{error}</ErrorBox>}
@@ -364,14 +373,20 @@ export default function ForgotPasswordFlow({
             Password berhasil diganti
           </p>
           <p className="text-[12.5px] mb-5" style={{ color: "var(--text-muted)" }}>
-            Silakan masuk memakai password baru kamu.
+            {masukPakai ? (
+              <>
+                Kamu sudah masuk. Lain kali, masuk pakai <b className="break-all">{masukPakai}</b>
+              </>
+            ) : (
+              "Silakan masuk memakai password baru kamu."
+            )}
           </p>
           <Link
-            href={`/${locale}/akun/login`}
+            href={masukPakai ? `/${locale}/akun` : `/${locale}/akun/login`}
             className="inline-block w-full py-3.5 rounded-xl text-sm font-semibold text-white"
             style={{ background: "var(--espresso)" }}
           >
-            Masuk sekarang
+            {masukPakai ? "Lanjut ke akun" : "Masuk sekarang"}
           </Link>
         </div>
       )}
