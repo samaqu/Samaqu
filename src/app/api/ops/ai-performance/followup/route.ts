@@ -5,13 +5,13 @@ import { canManageAllLeads } from "@/lib/lead-guard";
 import { progresTimHariIni } from "@/lib/followup-tim";
 import { buildFollowupDraft } from "@/lib/followup-draft";
 import { getFonnteConfigs, normalizeWhatsappTarget, sendFonnteMessage } from "@/lib/fonnte";
-import { defaultFirstFollowup, isActiveTask, jakartaDayBounds, kunciCariKontak, normalizeKontak, taskState } from "@/lib/ops-followup";
+import { defaultFirstFollowup, isActiveTask, jakartaDayBounds, kunciCariKontak, normalizeKontak, ringkasLeadDitemukan, taskState } from "@/lib/ops-followup";
 
 /**
  * Follow-up jalur Agent (lead ber-PIC "Agent") — tampil di AI Performance, TIDAK di Follow-up admin.
  *
  * GET  → daftar lead Agent yang masih aktif + draf terakhir dari Agent.
- * GET ?search= → cari nomor di SEMUA lead Agent aktif (daftar biasa dipotong per kelompok), tanpa ringkasan.
+ * GET ?search= → cari di SEMUA lead. `items` = tugas Agent yang aktif, `lain` = sudah ditutup atau di jalur admin.
  * POST { leadId, action: "send", message } → kirim dari nomor toko dan catat siapa pengirimnya.
  * POST { leadId } → Agent menyusun DRAF pesan follow-up (tidak dikirim). Draf disimpan sebagai
  *                   baris `lead_activities` dengan action "agent_draft". Hasil follow-up dicatat
@@ -144,10 +144,10 @@ export async function GET(req: NextRequest) {
       .order("next_followup_at", { ascending: true, nullsFirst: false });
   const search = (new URL(req.url).searchParams.get("search") || "").trim();
   const kunci = kunciCariKontak(search);
-  if (search && !kunci) return NextResponse.json({ items: [] });
+  if (search && !kunci) return NextResponse.json({ items: [], lain: [] });
   const hasil = await Promise.all(
     search
-      ? [kelompok().ilike("kontak", `%${kunci}%`).limit(100)]
+      ? [admin.from("leads").select("*").ilike("kontak", `%${kunci}%`).order("created_at", { ascending: false }).limit(100)]
       : [
           kelompok().lt("next_followup_at", startIso).limit(200),
           kelompok().gte("next_followup_at", startIso).lt("next_followup_at", endIso).limit(100),
@@ -158,7 +158,7 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const data = hasil.flatMap((h) => h.data || []);
 
-  const leads = data.filter((l) => isActiveTask(l));
+  const leads = data.filter((l) => l.pic === AGENT_PIC && isActiveTask(l));
   await syncAutoResults(admin, leads).catch((e) => console.error("[AGENT-FOLLOWUP] sync:", e));
   const ids = leads.map((l) => l.id);
   const drafts = new Map<string, { text: string; at: string }>();
@@ -198,7 +198,10 @@ export async function GET(req: NextRequest) {
     state: taskState(l),
     draft: drafts.get(l.id) || null,
   }));
-  if (search) return NextResponse.json({ items });
+  if (search) {
+    const tampil = new Set(ids);
+    return NextResponse.json({ items, lain: data.filter((l) => !tampil.has(l.id)).map((l) => ringkasLeadDitemukan(l)) });
+  }
 
   // Daftar di atas dipotong 300 baris, jadi angka ringkasan dihitung terpisah dari SEMUA lead Agent yang aktif
   // (aturan sama dengan `isActiveTask`/`taskState`). Kalau hitungan gagal, jatuh ke angka dari daftar.

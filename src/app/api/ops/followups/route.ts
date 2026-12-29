@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isOpsAdmin, unauthorized, opsActorEmail, opsIdentity } from "@/lib/ops-auth";
 import { canManageAllLeads, canModifyLead } from "@/lib/lead-guard";
 import { progresTimHariIni } from "@/lib/followup-tim";
-import { OUTCOMES, jakartaDayBounds, isActiveTask } from "@/lib/ops-followup";
+import { OUTCOMES, jakartaDayBounds, isActiveTask, kunciCariKontak, ringkasLeadDitemukan } from "@/lib/ops-followup";
 import { buildFollowupDraft } from "@/lib/followup-draft";
 import { linkLeadToOrderNumber } from "@/lib/ops-lead-sync";
 import { NOTE_DRAF_APA_ADANYA, NOTE_DRAF_DIEDIT, bandingkanDraf, buildCoaching } from "@/lib/draft-coaching";
@@ -12,6 +12,7 @@ import { NOTE_DRAF_APA_ADANYA, NOTE_DRAF_DIEDIT, bandingkanDraf, buildCoaching }
  * Follow-up Center — API.
  *
  * GET  ?view=today|overdue|history  → daftar tugas + ringkasan + opsi filter
+ * GET  ?view=cari&search=  → cari di SEMUA lead: `items` = tugas aktif, `lain` = sudah ditutup atau jalur Agent
  * POST { action, leadId, ... }      → catat aktivitas follow-up
  *
  * Semua validasi & aturan status dikerjakan di server (bukan hanya di UI).
@@ -50,6 +51,26 @@ async function muatDraf(admin: ReturnType<typeof getSupabaseAdmin>, leads: any[]
   return out;
 }
 
+function keTugas(l: any, draf: Awaited<ReturnType<typeof muatDraf>>) {
+  return {
+    draft: draf.get(l.id) || null,
+    id: l.id,
+    kontak: l.kontak,
+    produk: l.produk,
+    sumber: l.sumber,
+    pic: l.pic,
+    status: l.status,
+    followupStatus: l.followup_status,
+    outcome: l.outcome,
+    note: l.note_followup,
+    nominal: l.nominal,
+    lastContactAt: l.last_contact_at,
+    nextFollowupAt: l.next_followup_at,
+    catatan: l.catatan,
+    tanggal: l.tanggal,
+  };
+}
+
 function validDateOrNull(v: unknown): string | null {
   if (!v || typeof v !== "string") return null;
   const d = new Date(v);
@@ -61,7 +82,7 @@ export async function GET(req: NextRequest) {
 
   const sp = new URL(req.url).searchParams;
   const view = (sp.get("view") || "today").toLowerCase();
-  const search = (sp.get("search") || "").trim();
+  const search = kunciCariKontak(sp.get("search") || "");
   const pic = sp.get("pic") || "";
   const sumber = sp.get("sumber") || "";
   const limit = Math.min(Math.max(parseInt(sp.get("limit") || "200", 10) || 200, 1), 500);
@@ -223,10 +244,11 @@ export async function GET(req: NextRequest) {
     let histQuery = admin
       .from("lead_activities")
       .select(
-        "id, lead_id, actor, action, outcome, note, prev_schedule, next_schedule, created_at, leads(id, kontak, produk, sumber, pic, nominal)",
+        `id, lead_id, actor, action, outcome, note, prev_schedule, next_schedule, created_at, leads${search ? "!inner" : ""}(id, kontak, produk, sumber, pic, nominal)`,
       )
       .order("created_at", { ascending: false });
     if (actions.length) histQuery = histQuery.in("action", actions);
+    if (search) histQuery = histQuery.ilike("leads.kontak", `%${search}%`);
     const { data, error } = await histQuery.limit(limit);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -247,16 +269,31 @@ export async function GET(req: NextRequest) {
       pic: a.leads?.pic || null,
     }));
 
-    if (search) {
-      const q = search.toLowerCase();
-      items = items.filter((i) => (i.kontak || "").toLowerCase().includes(q));
-    }
     // Laporan kerja admin meminta ?agent=1 supaya hasil follow-up di lead jalur Agent ikut terhitung.
     if (sp.get("agent") !== "1") items = items.filter((i) => i.pic !== "Agent");
     if (pic) items = items.filter((i) => i.pic === pic);
     if (sumber) items = items.filter((i) => i.sumber === sumber);
 
     return NextResponse.json({ view, items, stats, options: { pics, sumbers } });
+  }
+
+  // ── Pencarian: semua lead, tanpa saringan status atau jalur ──
+  if (view === "cari") {
+    if (!search) return NextResponse.json({ view, items: [], lain: [], stats, options: { pics, sumbers } });
+    let q = admin.from("leads").select("*").ilike("kontak", `%${search}%`).order("created_at", { ascending: false }).limit(100);
+    if (pic) q = q.eq("pic", pic);
+    if (sumber) q = q.eq("sumber", sumber);
+    const { data, error } = await q;
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const tugas = (data || []).filter((l) => l.pic !== "Agent" && isActiveTask(l));
+    const draf = await muatDraf(admin, tugas);
+    return NextResponse.json({
+      view,
+      items: tugas.map((l) => keTugas(l, draf)),
+      lain: (data || []).filter((l) => !tugas.includes(l)).map((l) => ringkasLeadDitemukan(l)),
+      stats,
+      options: { pics, sumbers },
+    });
   }
 
   // ── Belum punya jadwal (antrean utama supaya lead tidak "menggantung") ──
@@ -280,23 +317,7 @@ export async function GET(req: NextRequest) {
     const drafBelum = await muatDraf(admin, data || []);
     return NextResponse.json({
       view,
-      items: (data || []).map((l) => ({
-        draft: drafBelum.get(l.id) || null,
-        id: l.id,
-        kontak: l.kontak,
-        produk: l.produk,
-        sumber: l.sumber,
-        pic: l.pic,
-        status: l.status,
-        followupStatus: l.followup_status,
-        outcome: l.outcome,
-        note: l.note_followup,
-        nominal: l.nominal,
-        lastContactAt: l.last_contact_at,
-        nextFollowupAt: l.next_followup_at,
-        catatan: l.catatan,
-        tanggal: l.tanggal,
-      })),
+      items: (data || []).map((l) => keTugas(l, drafBelum)),
       stats,
       options: { pics, sumbers },
     });
@@ -326,23 +347,7 @@ export async function GET(req: NextRequest) {
 
   const barisAktif = (data || []).filter((l) => isActiveTask(l));
   const drafAktif = await muatDraf(admin, barisAktif);
-  const items = barisAktif.map((l) => ({
-    draft: drafAktif.get(l.id) || null,
-    id: l.id,
-    kontak: l.kontak,
-    produk: l.produk,
-    sumber: l.sumber,
-    pic: l.pic,
-    status: l.status,
-    followupStatus: l.followup_status,
-    outcome: l.outcome,
-    note: l.note_followup,
-    nominal: l.nominal,
-    lastContactAt: l.last_contact_at,
-    nextFollowupAt: l.next_followup_at,
-    catatan: l.catatan,
-    tanggal: l.tanggal,
-  }));
+  const items = barisAktif.map((l) => keTugas(l, drafAktif));
 
   return NextResponse.json({ view, items, stats, options: { pics, sumbers } });
 }

@@ -22,6 +22,7 @@ import {
 import { IconCalendarClock, IconCheckCircle } from "@/components/ops/icons";
 import CopyNomor from "@/components/ops/followup/CopyNomor";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
+import LeadLainDitemukan from "@/components/ops/followup/LeadLainDitemukan";
 import TimHariIni from "@/components/ops/followup/TimHariIni";
 import { useToast } from "@/components/ops/ui/use-toast";
 import {
@@ -31,6 +32,7 @@ import {
   fmtWibDateTime,
   waLink,
   wibInputToIso,
+  type LeadDitemukan,
 } from "@/lib/ops-followup";
 
 /**
@@ -646,10 +648,14 @@ export default function FollowUpPanelView() {
     setShown(PAGE);
   }, [view, debounced, pic, sumber]);
 
+  // Mencari = semua lead, bukan hanya daftar yang sedang dibuka. Riwayat tetap mencari di riwayat.
+  const mencari = !!debounced && view !== "history";
+  const tampilan = mencari ? "cari" : view;
+
   const query = useQuery({
-    queryKey: ["followups", "panel", view, debounced, pic, sumber],
+    queryKey: ["followups", "panel", tampilan, debounced, pic, sumber],
     queryFn: async () => {
-      const params = new URLSearchParams({ view, limit: "500" });
+      const params = new URLSearchParams({ view: tampilan, limit: "500" });
       if (debounced) params.set("search", debounced);
       if (pic) params.set("pic", pic);
       if (sumber) params.set("sumber", sumber);
@@ -660,6 +666,7 @@ export default function FollowUpPanelView() {
   const stats = query.data?.stats || { today: 0, overdue: 0, unscheduled: 0, noReply: 0, selesaiSaya: 0 };
   const options = query.data?.options || { pics: [], sumbers: [] };
   const rawItems: TaskLead[] = view === "history" ? [] : query.data?.items || [];
+  const lain: LeadDitemukan[] = mencari ? query.data?.lain || [] : [];
   const rawActivities: ActivityItem[] = view === "history" ? query.data?.items || [] : [];
 
   // Kalau hari ini kosong tapi ada yang perlu dikejar, langsung buka daftar itu supaya halaman tidak terlihat kosong.
@@ -676,9 +683,9 @@ export default function FollowUpPanelView() {
   // Yang terlambat: paling baru dulu (masih hangat). Yang lain mengikuti urutan jadwal dari server.
   const items = useMemo(() => {
     const list = [...rawItems];
-    if (view === "overdue") list.sort((a, b) => String(b.nextFollowupAt || "").localeCompare(String(a.nextFollowupAt || "")));
+    if (view === "overdue" && !mencari) list.sort((a, b) => String(b.nextFollowupAt || "").localeCompare(String(a.nextFollowupAt || "")));
     return list;
-  }, [rawItems, view]);
+  }, [rawItems, view, mencari]);
 
   // Pembersihan otomatis dirinci di database, tapi tidak berguna bagi admin di Riwayat.
   const activities = useMemo(() => rawActivities.filter((a) => a.action !== "bulk_cleanup"), [rawActivities]);
@@ -742,12 +749,16 @@ export default function FollowUpPanelView() {
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {cards.map((card) => {
           const Icon = card.icon;
-          const active = view === card.key;
+          const active = view === card.key && !mencari;
           return (
             <button
               key={card.key}
               type="button"
-              onClick={() => setView(card.key)}
+              onClick={() => {
+                setView(card.key);
+                setSearch("");
+                setDebounced("");
+              }}
               aria-pressed={active}
               className={`rounded-2xl border bg-white p-3 text-left shadow-sm transition-all sm:p-4 ${
                 active ? "border-[#2a1a22] ring-2 ring-[#2a1a22]/10" : "border-[#e3ebf1] hover:border-[#c9d6df]"
@@ -771,8 +782,13 @@ export default function FollowUpPanelView() {
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9aacb8]" />
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari nomor pelanggan"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                // Hasil jangan tersembunyi oleh saringan yang masih terpasang.
+                setPic("");
+                setSumber("");
+              }}
+              placeholder="Cari nomor atau username IG"
               aria-label="Cari nomor pelanggan"
               className="h-11 w-full rounded-xl border border-[#d5e3ee] bg-[#f8fafc] pl-9 pr-3 text-sm font-semibold text-[#2a1a22] outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
             />
@@ -858,6 +874,14 @@ export default function FollowUpPanelView() {
           </div>
         )}
         </>
+      ) : mencari && items.length === 0 ? (
+        lain.length > 0 ? (
+          <LeadLainDitemukan items={lain} halaman="biasa" />
+        ) : (
+          <p className="rounded-2xl border border-[#e3ebf1] bg-white p-10 text-center font-black text-[#2a1a22] shadow-sm">
+            {pic || sumber ? "Tidak ketemu dengan saringan PIC atau asal ini." : "Nomor ini belum tercatat sebagai lead."}
+          </p>
+        )
       ) : items.length === 0 ? (
         <EmptyState
           title={view === "unscheduled" ? "Semua pelanggan sudah punya jadwal." : view === "overdue" ? "Tidak ada yang perlu dikejar." : "Tidak ada jadwal hari ini."}
@@ -866,7 +890,7 @@ export default function FollowUpPanelView() {
         />
       ) : (
         <>
-          {view === "overdue" && stats.overdue > items.length ? (
+          {view === "overdue" && !mencari && stats.overdue > items.length ? (
             <p className="text-xs font-semibold text-[#7c93a6]">Menampilkan {nfmt(items.length)} dari {nfmt(stats.overdue)} tugas.</p>
           ) : null}
           <div className="flex flex-col gap-3">
@@ -889,6 +913,7 @@ export default function FollowUpPanelView() {
               Tampilkan lebih banyak ({nfmt(items.length - shown)} lagi)
             </button>
           ) : null}
+          <LeadLainDitemukan items={lain} halaman="biasa" />
         </>
       )}
 

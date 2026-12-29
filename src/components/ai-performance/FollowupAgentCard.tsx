@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Clock, Copy, Loader2, MessageCircle, Save, Search, Send, Sparkles, Users } from "lucide-react";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
 import CopyNomor from "@/components/ops/followup/CopyNomor";
+import LeadLainDitemukan from "@/components/ops/followup/LeadLainDitemukan";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
 import TimHariIni from "@/components/ops/followup/TimHariIni";
 import { useToast } from "@/components/ops/ui/use-toast";
 import { authToken, opsGet } from "@/app/(internal)/panel-admin/panel-api";
-import { LOST_REASONS, OUTCOMES, defaultFirstFollowup, fmtWibDateTime, waLink } from "@/lib/ops-followup";
+import { LOST_REASONS, OUTCOMES, defaultFirstFollowup, fmtWibDateTime, waLink, type LeadDitemukan } from "@/lib/ops-followup";
 
 type Item = {
   id: string;
@@ -285,7 +286,7 @@ export default function FollowupAgentCard() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("semua");
   const [search, setSearch] = useState("");
   const [cari, setCari] = useState(""); // kata kunci setelah jeda mengetik
-  const [hasil, setHasil] = useState<{ kata: string; items: Item[] } | null>(null);
+  const [hasil, setHasil] = useState<{ kata: string; items: Item[]; lain: LeadDitemukan[] } | null>(null);
   const kataAktif = useRef("");
 
   const muatHasil = useCallback(async (kata: string) => {
@@ -296,9 +297,9 @@ export default function FollowupAgentCard() {
       return;
     }
     try {
-      const res = await opsGet<{ items: Item[] }>(`/api/ops/ai-performance/followup?search=${encodeURIComponent(kata)}`);
+      const res = await opsGet<{ items: Item[]; lain: LeadDitemukan[] }>(`/api/ops/ai-performance/followup?search=${encodeURIComponent(kata)}`);
       if (kataAktif.current !== kata) return; // sudah mengetik nomor lain
-      setHasil({ kata, items: res.items });
+      setHasil({ kata, items: res.items, lain: res.lain });
       setError("");
     } catch (e) {
       if (kataAktif.current === kata) setError(e instanceof Error ? e.message : "Gagal mencari nomor.");
@@ -331,6 +332,7 @@ export default function FollowupAgentCard() {
     () => ((cari ? hasil?.items : data?.items) || []).filter((i) => filter === "semua" || i.state === filter),
     [data, hasil, cari, filter],
   );
+  const lain = cari && filter === "semua" ? hasil?.lain || [] : [];
   const mencari = !!cari && hasil?.kata !== cari && !error;
   const muatUlang = () => {
     void load();
@@ -373,7 +375,7 @@ export default function FollowupAgentCard() {
               setSearch(e.target.value);
               setFilter("semua"); // hasil jangan tersembunyi oleh saringan yang sedang aktif
             }}
-            placeholder="Cari nomor pelanggan"
+            placeholder="Cari nomor atau username IG"
             aria-label="Cari nomor pelanggan"
             className="h-11 w-full rounded-xl border border-[#d5e3ee] bg-[#f8fafc] pl-9 pr-3 text-sm font-semibold text-[#2a1a22] outline-none focus-visible:ring-2 focus-visible:ring-[#4a90c2]/40"
           />
@@ -405,11 +407,12 @@ export default function FollowupAgentCard() {
 
         {error ? <p className="text-sm font-semibold" style={{ color: "#a52a1f" }}>{error}</p> : null}
         {!data && !error ? <p className="flex items-center gap-2 text-sm" style={{ color: "var(--rm)" }}><Loader2 size={15} className="animate-spin" /> Memuat…</p> : null}
-        {data && !mencari && !error && shown.length === 0 ? <p className="text-sm" style={{ color: "var(--rm)" }}>{cari ? "Nomor ini tidak ada di lead Agent yang masih aktif." : "Tidak ada lead di kategori ini."}</p> : null}
+        {data && !mencari && !error && shown.length === 0 && lain.length === 0 ? <p className="text-sm" style={{ color: "var(--rm)" }}>{cari && filter === "semua" ? "Nomor ini belum tercatat sebagai lead." : "Tidak ada lead di kategori ini."}</p> : null}
 
         <div className="flex flex-col gap-3">
           {shown.slice(0, 50).map((it) => <Row key={it.id} item={it} onChanged={muatUlang} />)}
         </div>
+        {lain.length ? <div className={shown.length ? "mt-4" : ""}><LeadLainDitemukan items={lain} halaman="Agent" /></div> : null}
         {shown.length > 50 ? <p className="mt-3 text-xs" style={{ color: "var(--rm)" }}>Menampilkan 50 teratas dari {shown.length} lead.</p> : null}
       </div>
     </div>

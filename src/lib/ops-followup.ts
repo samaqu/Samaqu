@@ -187,6 +187,58 @@ export function isUnscheduled(lead: {
   return isActiveTask(lead) && !lead.next_followup_at;
 }
 
+/** Lead yang ketemu saat dicari tapi bukan tugas di halaman itu (sudah ditutup, atau ada di jalur lain). */
+export type LeadDitemukan = {
+  id: string;
+  kontak: string;
+  jalur: "Agent" | "biasa";
+  pic: string | null;
+  produk: string | null;
+  sumber: string | null;
+  status: string;
+  alasan: string | null;
+  aktif: boolean;
+  tanggal: string | null;
+  lastContactAt: string | null;
+};
+
+const LABEL_JADWAL: Record<TaskState, string> = {
+  terlambat: "lewat jadwal",
+  hari_ini: "jadwal hari ini",
+  mendatang: "jadwal mendatang",
+  nonaktif: "belum dijadwalkan",
+};
+
+export function ringkasLeadDitemukan(l: any, now: Date = new Date()): LeadDitemukan {
+  const aktif = isActiveTask(l) && l.status !== "closing" && l.status !== "batal";
+  // Permintaan stop didahulukan: itu yang paling penting diketahui admin sebelum menghubungi.
+  const status =
+    l.do_not_contact || l.followup_status === "dnd" || l.outcome === "stop"
+      ? "Minta tidak dihubungi lagi"
+      : l.status === "batal"
+        ? "Pesanan batal"
+        : l.status === "closing" || l.outcome === "buy"
+          ? "Sudah membeli"
+          : l.outcome === "not_interested"
+            ? "Tidak berminat"
+            : aktif
+              ? `Masih aktif, ${LABEL_JADWAL[taskState(l, now)]}`
+              : "Follow-up sudah ditutup";
+  return {
+    id: l.id,
+    kontak: l.kontak,
+    jalur: l.pic === "Agent" ? "Agent" : "biasa",
+    pic: l.pic || null,
+    produk: l.produk || null,
+    sumber: l.sumber || null,
+    status,
+    alasan: l.followup_status === "lost" && l.status !== "batal" ? l.lost_reason || null : null,
+    aktif,
+    tanggal: l.tanggal || null,
+    lastContactAt: l.last_contact_at || null,
+  };
+}
+
 const WIB_FMT = new Intl.DateTimeFormat("id-ID", {
   timeZone: BIZ_TIMEZONE,
   day: "numeric",
