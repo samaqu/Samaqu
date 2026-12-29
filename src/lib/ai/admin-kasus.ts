@@ -12,7 +12,7 @@ import { findMatchableLead } from "@/lib/ops-lead-sync";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { fmtWibDateTime } from "@/lib/ops-followup";
 import { kelompokkanKasus, type Pesanan } from "@/lib/ai/kasus-kelompok";
-import { susunClosing, type Produk, type Varian } from "@/lib/ai/kartu-closing";
+import { lengkapiKodePos, susunClosing, type Produk, type Varian } from "@/lib/ai/kartu-closing";
 import { susunPreorder } from "@/lib/ai/kartu-preorder";
 import { effectiveStockMap } from "@/lib/preorder-server";
 import { kodePosDariWilayah } from "@/lib/kodepos";
@@ -65,13 +65,13 @@ export const KASUS_TOOLS = [
       "Ambil data dari chat_kasus; nominal = angka yang benar-benar ditransfer.",
     {
       ...SIAPA,
-      nama: { type: "string" },
+      nama: { type: "string", description: "Nama yang ditulis customer sendiri. Jangan dari alamat email atau nama profil WA." },
       alamat: { type: "string", description: "Jalan/RT-RW/patokan" },
       kelurahan: { type: "string" },
       kecamatan: { type: "string" },
       kota: { type: "string" },
       provinsi: { type: "string" },
-      kode_pos: { type: "string" },
+      kode_pos: { type: "string", description: "Hanya kalau tertulis di chat atau invoice. Tidak ada: KOSONGKAN, server mencarinya dari kelurahan." },
       barang: {
         type: "array",
         items: {
@@ -84,7 +84,7 @@ export const KASUS_TOOLS = [
       ongkir: { type: "integer" },
       kurir: { type: "string" },
     },
-    ["nama", "alamat", "kecamatan", "kota", "provinsi", "kode_pos", "barang", "nominal", "ongkir"],
+    ["nama", "alamat", "kecamatan", "kota", "provinsi", "barang", "nominal", "ongkir"],
   ),
   fungsi(
     "usul_preorder",
@@ -93,13 +93,13 @@ export const KASUS_TOOLS = [
     {
       kode: SIAPA.kode,
       nomor: { type: "string", description: "Nomor WA customer (dari invoice atau chat). Wajib." },
-      nama: { type: "string" },
+      nama: { type: "string", description: "Nama yang ditulis customer sendiri. Jangan dari alamat email atau nama profil WA." },
       alamat: { type: "string", description: "Jalan/RT-RW/patokan" },
       kelurahan: { type: "string" },
       kecamatan: { type: "string" },
       kota: { type: "string" },
       provinsi: { type: "string" },
-      kode_pos: { type: "string" },
+      kode_pos: { type: "string", description: "Hanya kalau tertulis di chat atau invoice. Tidak ada: KOSONGKAN, server mencarinya dari kelurahan." },
       barang: {
         type: "array",
         description: "SEMUA barang di invoice, termasuk yang ready, cover, dan kabak.",
@@ -114,11 +114,17 @@ export const KASUS_TOOLS = [
       diskon: { type: "integer", description: "Hanya kalau admin atau invoice menyebutnya. Free cover: masukkan cover ke barang, lalu diskon sebesar harganya." },
       deadline: { type: "string", description: "Deadline produksi YYYY-MM-DD. Kosongkan kecuali admin menyebut tanggal." },
     },
-    ["nomor", "nama", "alamat", "kecamatan", "kota", "provinsi", "kode_pos", "barang", "nominal", "ongkir"],
+    ["nomor", "nama", "alamat", "kecamatan", "kota", "provinsi", "barang", "nominal", "ongkir"],
   ),
 ];
 
 export const isKasusTool = (name: string) => KASUS_TOOLS.some((t) => t.function.name === name);
+
+async function denganKodePos(args: Record<string, unknown>) {
+  const { kodePosDariKelurahan } = await import("@/lib/kodepos-kelurahan"); // dinamis: file datanya besar
+  return lengkapiKodePos(args, (kota, kecamatan, kelurahan) =>
+    kelurahan ? kodePosDariKelurahan(kota, kecamatan, kelurahan) : kodePosDariWilayah(kota, kecamatan));
+}
 
 async function kasusMenunggu() {
   const { data, error } = await getSupabaseAdmin()
@@ -346,7 +352,9 @@ export async function executeKasusTool(
       if (produk.error) throw new Error(produk.error.message);
       if (varian.error) throw new Error(varian.error.message);
       const daftar = ((produk.data || []) as any[]).map((p) => ({ ...p, kain: p.jenis_kain?.name ?? null })) as Produk[];
-      const hasil = susunPreorder({ ...args, nomor: args.nomor || kasus.sender }, daftar, (varian.data || []) as Varian[], stok, new Date().toISOString());
+      const pos = await denganKodePos(args);
+      if ("error" in pos) return { text: pos.error };
+      const hasil = susunPreorder({ ...pos.input, nomor: args.nomor || kasus.sender }, daftar, (varian.data || []) as Varian[], stok, new Date().toISOString());
       if ("error" in hasil) return { text: hasil.error };
       // Satu bukti hanya boleh punya satu draft (indeks unik). Draft lama dari bukti ini diberitahukan, bukan ditimpa.
       const { data: lama, error: lamaError } = bukti
@@ -363,6 +371,7 @@ export async function executeKasusTool(
           nama: String(args.nama || nama),
           pesan: [
             hasil.ringkas,
+            pos.catatan,
             await keteranganPic(kasus.sender),
             wilayahCocok ? "" : "**Cek ejaan kota dan kecamatan:** belum cocok dengan data wilayah, resi bisa gagal.",
             bukti ? `Bukti: gambar ${fmtWibDateTime(bukti.created_at)} (cocokkan nominalnya)` : "**Belum ada gambar bukti transfer di chat.** Pastikan uangnya sudah masuk.",
@@ -392,7 +401,9 @@ export async function executeKasusTool(
       ]);
       if (produk.error) throw new Error(produk.error.message);
       if (varian.error) throw new Error(varian.error.message);
-      const hasil = susunClosing(args, (produk.data || []) as Produk[], (varian.data || []) as Varian[]);
+      const pos = await denganKodePos(args);
+      if ("error" in pos) return { text: pos.error };
+      const hasil = susunClosing(pos.input, (produk.data || []) as Produk[], (varian.data || []) as Varian[]);
       if ("error" in hasil) return { text: hasil.error };
       return {
         text: `Kartu closing untuk ${nama} sudah tampil ke admin. BELUM dicatat; minta admin memeriksa dan menyetujui.`,
@@ -400,7 +411,7 @@ export async function executeKasusTool(
           jenis: "closing",
           sender: kasus.sender,
           nama,
-          pesan: `${hasil.ringkas}\n${await keteranganPic(kasus.sender)}\nBukti: gambar ${fmtWibDateTime(bukti.created_at)} (cocokkan nominalnya)`,
+          pesan: `${hasil.ringkas}\n${pos.catatan ? `${pos.catatan}\n` : ""}${await keteranganPic(kasus.sender)}\nBukti: gambar ${fmtWibDateTime(bukti.created_at)} (cocokkan nominalnya)`,
           args: { ...hasil.args, nomor: kasus.sender, inbox_id: bukti.id },
           bukti: bukti.url || undefined,
         },

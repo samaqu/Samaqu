@@ -11,6 +11,31 @@ export const sama = (a: unknown, b: unknown) => teks(a).toLowerCase() === teks(b
 
 export const WAJIB_ALAMAT = ["nama", "alamat", "kecamatan", "kota", "provinsi", "kode_pos"] as const;
 
+/**
+ * Kode pos kosong dicari dari data wilayah. Hanya hasil tunggal yang dipakai; kosong atau ganda tetap ditanyakan ke admin.
+ * `cari` mengembalikan kode pos untuk (kota, kecamatan, kelurahan); kelurahan kosong = tingkat kecamatan.
+ */
+export function lengkapiKodePos(
+  input: Record<string, unknown>,
+  cari: (kota: string, kecamatan: string, kelurahan: string) => string[],
+): { error: string } | { input: Record<string, unknown>; catatan: string } {
+  if (teks(input.kode_pos)) return { input, catatan: "" };
+  const kota = teks(input.kota);
+  const kecamatan = teks(input.kecamatan);
+  const kelurahan = teks(input.kelurahan);
+  const hasil = [...new Set((kelurahan && cari(kota, kecamatan, kelurahan)) || [])];
+  const daftar = hasil.length ? hasil : [...new Set(cari(kota, kecamatan, ""))];
+  if (daftar.length === 1) {
+    return { input: { ...input, kode_pos: daftar[0] }, catatan: `Kode pos ${daftar[0]} dicari dari ${hasil.length ? `kelurahan ${kelurahan}` : `kecamatan ${kecamatan}`}, bukan dari customer` };
+  }
+  if (!daftar.length) return { input, catatan: "" };
+  return {
+    error: kelurahan
+      ? `Kode pos ${kelurahan}, ${kecamatan} tidak pasti. Pilihannya: ${daftar.join(", ")}. Tanyakan ke admin, jangan dikarang.`
+      : `Kelurahan belum diisi, padahal ${kecamatan} punya beberapa kode pos (${daftar.join(", ")}). Ambil kelurahan dari alamat lalu ulangi; kalau tidak ada, tanyakan ke admin.`,
+  };
+}
+
 /** Cocokkan satu barang usulan ke katalog: produk, ukuran, dan warna yang benar-benar ada. */
 export function pilihBarang(
   b: Record<string, unknown>,
