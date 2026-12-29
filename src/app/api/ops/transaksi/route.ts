@@ -5,7 +5,8 @@ import { cancelOrderCompletely, type CancelableOrder } from "@/lib/cancel-order"
 import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, RESELLER_SOURCE_KEY, usesWebsiteStyle, hasManualPrice, itemSummary, manualPrice, orderSourceKey, orderSourceLabel, sourceKey, statusLabel } from "@/lib/transaksi";
 import { saveCustomerAddress } from "@/lib/customer-address";
 import { notifyCustomerAccountVideo, notifyCustomerInvoice, notifyCustomerOrderProcessing, notifyCustomerPreorderCreated } from "@/lib/fonnte";
-import { accountNote, tautanAktivasiDi } from "@/lib/customer-activation";
+import { accountNote, findCustomerByWhatsapp, tautanAktivasiDi } from "@/lib/customer-activation";
+import { akunSaatNomorDiganti } from "@/lib/customer-id";
 import { recordCreatedNotifyStatus, sendOnce } from "@/lib/order-notify";
 import {
   PREORDER_MUST_BE_PAID_MESSAGE,
@@ -1685,6 +1686,7 @@ export async function PATCH(req: NextRequest) {
         );
         if (changed.length > 0) return bad(resiLockedMessage(order.awb_no, changed));
       }
+      customerId = await akunSaatNomorDiganti(customerId, String(order.customer_whatsapp || ""), customerWhatsapp, findCustomerByWhatsapp);
     }
 
     const snapshot = await buildEditSnapshot(admin, inputItems, oldItems, group);

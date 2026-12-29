@@ -11,6 +11,25 @@ export function phoneDigits(value: string | null | undefined): string {
   return /^8\d{7,12}$/.test(d) ? d : "";
 }
 
+/**
+ * Nomor pesanan diganti admin: halaman akun mencari pesanan tanpa `customer_id` lewat nomor, jadi pesanan dikunci dulu
+ * ke akun nomor LAMA supaya tidak hilang dari dashboard customer. Gagal mencari akun tidak menggagalkan edit.
+ */
+export async function akunSaatNomorDiganti(
+  customerId: string | null,
+  lama: string,
+  baru: string,
+  cari: (whatsapp: string) => Promise<{ id: string } | null>,
+): Promise<string | null> {
+  if (customerId || !phoneDigits(lama) || phoneDigits(lama) === phoneDigits(baru)) return customerId;
+  try {
+    return (await cari(lama))?.id ?? null;
+  } catch (error) {
+    console.error("[AKUN] gagal mencari akun nomor lama:", error);
+    return null;
+  }
+}
+
 /** Isian "email atau nomor WhatsApp" → email login Supabase. */
 export function loginEmail(identifier: string): string {
   const v = String(identifier || "").trim().toLowerCase();

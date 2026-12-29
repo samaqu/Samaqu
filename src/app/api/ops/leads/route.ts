@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { batalFollowupPatch, closingFollowupPatch, defaultFirstFollowup, normalizeKontak, formatTanggalId } from "@/lib/ops-followup";
 import { isOpsAdmin, opsIdentity } from "@/lib/ops-auth";
 import { canManageAllLeads, canModifyLead, describeLeadChanges, picValueFor, type LeadActor } from "@/lib/lead-guard";
-import { syncLeadOnLeadSaved } from "@/lib/ops-lead-sync";
+import { findLeadByOrderPhone, syncLeadOnLeadSaved } from "@/lib/ops-lead-sync";
 
 /**
  * API dashboard internal (/ops) — modul Leads.
@@ -166,6 +166,15 @@ export async function POST(req: NextRequest) {
           },
           { status: 409 },
         );
+      }
+      for (const r of prepared as Array<{ kontak?: string }>) {
+        const pemilik = await findLeadByOrderPhone(admin, r.kontak);
+        if (pemilik) {
+          return NextResponse.json(
+            { error: `Nomor ${r.kontak} sudah ada di pesanan ${pemilik.order_number || ""} milik lead ${pemilik.kontak}, jadi tidak dicatat lagi.`, existing: pemilik },
+            { status: 409 },
+          );
+        }
       }
     }
 

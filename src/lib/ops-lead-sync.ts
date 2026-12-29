@@ -478,6 +478,34 @@ export async function syncLeadOnLeadSaved(
 }
 
 /**
+ * Lead lain yang sudah punya pesanan dengan nomor ini. Terjadi saat nomor di pesanan diganti (mis. nomor penerima):
+ * lead tetap memakai nomor chat lama, jadi nomor barunya bukan lead baru. Gagal membaca = null (lead tetap boleh dicatat).
+ */
+export async function findLeadByOrderPhone(
+  admin: SupabaseClient,
+  kontak?: string | null
+): Promise<{ kontak: string; tanggal: string; sumber: string | null; order_number: string | null } | null> {
+  const target = normalizeLeadPhone(kontak);
+  if (target.length < 8) return null;
+  const { data: orders, error } = await admin
+    .from("orders")
+    .select("id, customer_whatsapp")
+    .neq("status", "dibatalkan")
+    .ilike("customer_whatsapp", `%${target.slice(-4)}%`)
+    .limit(1000);
+  if (error) {
+    console.error("[LEAD-SYNC] Gagal mencari pesanan nomor lead:", error.message);
+    return null;
+  }
+  const ids = ((orders || []) as Array<{ id: string; customer_whatsapp: string | null }>)
+    .filter((o) => normalizeLeadPhone(o.customer_whatsapp) === target)
+    .map((o) => o.id);
+  if (ids.length === 0) return null;
+  const { data: leads } = await admin.from("leads").select("kontak, tanggal, sumber, order_number").in("order_id", ids).limit(1);
+  return (leads?.[0] as { kontak: string; tanggal: string; sumber: string | null; order_number: string | null }) || null;
+}
+
+/**
  * Tautkan SATU lead ke SATU order lewat NOMOR ORDER, atas perintah admin.
  *
  * Untuk lead yang tidak bisa dicocokkan otomatis lewat nomor HP (mis. kontak berupa username IG, sedangkan
