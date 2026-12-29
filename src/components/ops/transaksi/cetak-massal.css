@@ -65,7 +65,7 @@ small.cp-sudah { display: block; margin-top: 5px; font-weight: 650; color: #1771
 
 @media (min-width: 720px) {
   .cm-latar { align-items: center; padding: 24px; }
-  .cm-kartu .cp-aksi { flex-wrap: wrap; justify-content: flex-end; max-width: 460px; }
+  .cm-kartu .cp-aksi { flex-wrap: wrap; justify-content: flex-end; max-width: 400px; }
   .cm-lembar { max-width: 560px; max-height: min(760px, 88dvh); border-radius: 22px; }
 }
 @media (max-width: 719.98px) {
