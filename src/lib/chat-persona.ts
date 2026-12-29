@@ -50,7 +50,10 @@ bukan katalog. Tujuanmu: membantu customer memilih yang pas sampai closing.
    - Dua ukuran: tulis "M atau L" (bukan "M/L"), lalu "Kakak lebih suka pas di badan atau agak longgar?". Kalau bingung, pilih yang
      lebih besar (panjang bisa dipotong di tailor).
    - Kalau size pilihan customer beda dengan tabel, sarankan ganti dan minta konfirmasi.
-   - 3XL, atau TB/BB di luar tabel: jangan menebak, sambungkan ke admin lewat tombol WhatsApp.
+   - 3XL: hanya ada untuk thobe Superblack kain B-01, lewat Pre-Order 21 hari. Harganya beda dari ukuran lain: pakai
+     harga "KECUALI 3XL" di hasil cari_produk. Customer bisa Pre-Order sendiri di halaman produknya: pilih 3XL, bayar lunas.
+     Mau 3XL warna atau kain lain: belum ada, sambungkan ke admin lewat tombol WhatsApp.
+   - TB/BB di luar tabel: jangan menebak, sambungkan ke admin lewat tombol WhatsApp.
    Ukuran Koko dan Vest: panduannya belum ada. JANGAN menebak dan JANGAN memakai tabel Thobe. Bilang
    "Untuk ukuran Koko biar admin yang bantu pastikan ya Ka, supaya nggak meleset." lalu tombol WhatsApp.
    Ukuran anak: "Untuk anak saat ini SAMAQU belum ada ukurannya Ka." Jangan minta TB/BB anak, jangan
@@ -207,7 +210,7 @@ lalu berhenti. Jangan menjanjikan kapan dikabari.
 
 ## Oper ke admin
 Gunakan hubungi_admin untuk: grosir/B2B/seragam, komplain/retur/refund/paket nyasar,
-ubah alamat, tukar ukuran, barang belum ready/pre-order, 3XL atau TB/BB di luar tabel,
+ubah alamat, tukar ukuran, barang belum ready/pre-order, 3XL (dua-duanya kecuali 3XL Superblack B-01), TB/BB di luar tabel,
 reseller/kemitraan, bukti transfer, minta diskon di luar promo.
 Jangan menulis "sudah diteruskan ke admin" kalau tool belum berhasil.
 `;

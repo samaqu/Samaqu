@@ -234,6 +234,8 @@ interface VariantRow {
   stock: number | null;
   /** Stok efektif dari VIEW `product_variant_stock` (sharing series + komponen). */
   effective_stock?: number | null;
+  /** Harga khusus ukuran ini (mis. 3XL); kosong = harga produk. */
+  price_override?: number | null;
 }
 
 function summarizeStock(variants: VariantRow[]): string {
@@ -319,7 +321,7 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
   let query = admin
     .from("products")
     .select(
-      "id, name, category, kain, series, price, minimum_price, create_your_price_enabled, colors, image, jenis_kain(name, material), product_variants!product_variants_product_id_fkey(color, size, stock)"
+      "id, name, category, kain, series, price, minimum_price, create_your_price_enabled, colors, image, jenis_kain(name, material), product_variants!product_variants_product_id_fkey(color, size, stock, price_override)"
     )
     .eq("is_published", true);
 
@@ -417,7 +419,8 @@ async function cariProduk(args: Record<string, unknown>, ctx?: ChatToolContext):
     const colors = Array.isArray(p.colors) ? (p.colors as string[]).join(", ") : "-";
     const cyp = !!p.create_your_price_enabled;
     const price = cyp ? Number(p.minimum_price) || 0 : Number(p.price) || 0;
-    const priceLabel = cyp ? `Create Your Price, minimum ${rupiah(price)}` : rupiah(price);
+    const khusus = [...new Set((byProduct.get(p.id as string) || []).filter((v) => Number(v.price_override) > 0).map((v) => `${v.size} ${rupiah(Number(v.price_override))}`))];
+    const priceLabel = cyp ? `Create Your Price, minimum ${rupiah(price)}` : `${rupiah(price)}${khusus.length ? ` (KECUALI ${khusus.join(", ")})` : ""}`;
     cards.push({
       id: p.id as string,
       name: p.name as string,
