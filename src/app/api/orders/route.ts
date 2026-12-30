@@ -247,7 +247,7 @@ export async function POST(request: NextRequest) {
 
     // ── Pre-Order (PO) dari checkout website ──
     // Browser hanya menandai baris (`preorder: true`) dan mengirim persetujuan; semua syaratnya dicek ULANG di
-    // sini dari database: produk thobe 4 warna PO, stok EFEKTIF ukuran itu tepat 0 (stok induk + stok khusus
+    // sini dari database: produk thobe warna PO, stok EFEKTIF ukuran itu tepat 0 (stok induk + stok khusus
     // series), bukan COD, dan persetujuan dicentang. Baris PO tidak memotong stok; baris ready tetap lewat
     // jalur potong stok biasa di bawah. Pesanan tanpa baris PO tidak melewati blok ini sama sekali.
     const poLines = validatedItems.filter((item) => item.preorder === true);

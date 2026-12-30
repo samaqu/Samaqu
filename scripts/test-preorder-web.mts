@@ -14,6 +14,8 @@ assert.equal(webPreorderColor("Thobe Maroon C-01"), null); // bukan Deep Maroon
 // Eligibility produk
 assert.ok(isWebPreorderProduct({ category: "Thobe", name: "Thobe Superblack", kain: "B-01" }));
 assert.ok(isWebPreorderProduct({ category: "Thobe", name: "Thobe Deep Maroon", kain: "B-02" }));
+assert.ok(isWebPreorderProduct({ category: "Thobe", name: "Thobe Grey Indigo", kain: "B-01" }));
+assert.ok(!isWebPreorderProduct({ category: "Kandora", name: "Kandora Grey Indigo", kain: "B-01" }));
 // Kain C-01 (dan kain yang tidak diketahui) tidak bisa PO walau warnanya sama
 assert.ok(!isWebPreorderProduct({ category: "Thobe", name: "Thobe Superblack C-01", kain: "C-01" }));
 assert.ok(!isWebPreorderProduct({ category: "Thobe", name: "Thobe Superblack" }));

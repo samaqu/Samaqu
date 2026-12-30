@@ -3,11 +3,12 @@
  * yang dipanggil saat draft disetujui).
  * Harga dan stok dari database, bukan karangan model. Murni, diuji di scripts/test-asisten-preorder.mts.
  */
+import { WEB_PO_COLORS } from "@/lib/preorder-web";
 import { pilihBarang, rp, sama, teks, WAJIB_ALAMAT, type Produk, type Varian } from "@/lib/ai/kartu-closing";
 import { PREORDER_CUSTOMER_DAYS, PREORDER_PRODUCTION_DAYS, addDaysToDate, isValidPreorderDeadline, preorderDpFor, variantKey } from "@/lib/preorder";
 
-/** Warna thobe yang boleh Pre-Order (keputusan Surya 27 Des 2026; sama dengan PO_WARNA di bot). Kain C-01 tidak termasuk. */
-const WARNA_PO = ["superblack", "broken white", "latte", "deep maroon"];
+/** Warna thobe yang boleh Pre-Order, sama dengan website (dan PO_WARNA di bot). Kain C-01 tidak termasuk. */
+const WARNA_PO = WEB_PO_COLORS.map((w) => w.toLowerCase());
 
 const bolehPo = (p: Produk) =>
   sama(p.category, "thobe") &&
@@ -50,7 +51,7 @@ export function susunPreorder(
     const sisa = stok.get(variantKey({ product_id: p.id, color, size })) ?? 0;
     const kosong = !jasa && sisa < quantity;
     if (kosong && !bolehPo(p)) {
-      return { error: `${nama} size ${size} kosong dan tidak bisa Pre-Order. Yang bisa: thobe Superblack, Broken White, Latte, Deep Maroon (bukan kain C-01).` };
+      return { error: `${nama} size ${size} kosong dan tidak bisa Pre-Order. Yang bisa: thobe ${WEB_PO_COLORS.join(", ")} (bukan kain C-01).` };
     }
     if (kosong) adaPo = true;
     subtotal += harga * quantity;

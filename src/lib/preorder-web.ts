@@ -2,7 +2,7 @@
  * Pre-Order di checkout WEBSITE — aturan bersama (MURNI, tanpa I/O) untuk server dan layar.
  *
  * Aturan bisnis (Surya):
- *  - Hanya thobe warna Superblack, Broken White, Latte, Deep Maroon, pada ukuran yang stok EFEKTIFNYA 0
+ *  - Hanya thobe warna di `WEB_PO_COLORS` (Grey Indigo sejak 30 Des 2026), pada ukuran yang stok EFEKTIFNYA 0
  *    (stok efektif = stok induk + stok khusus series; lihat `samaqu_public_variant_stock`).
  *  - Hanya kain B-01 dan B-02. Kain C-01 tidak bisa PO walau warnanya sama (Surya, 28 Des 2026).
  *  - Estimasi customer 21 hari sejak pembayaran; target produksi internal 14 hari (tidak ditampilkan).
@@ -14,7 +14,7 @@
  */
 import { PREORDER_CUSTOMER_DAYS, PREORDER_PRODUCTION_DAYS, addDaysToDate, variantKey } from "@/lib/preorder";
 
-export const WEB_PO_COLORS = ["Superblack", "Broken White", "Latte", "Deep Maroon"] as const;
+export const WEB_PO_COLORS = ["Superblack", "Broken White", "Latte", "Deep Maroon", "Grey Indigo"] as const;
 export const WEB_PO_KAIN = ["B-01", "B-02"] as const;
 export const WEB_PO_CATEGORY = "Thobe";
 export const WEB_PO_ESTIMATE = `${PREORDER_CUSTOMER_DAYS} hari`;
@@ -35,7 +35,7 @@ export function webPreorderColor(productName: unknown): string | null {
   return WEB_PO_COLORS.find((color) => name.includes(norm(color))) ?? null;
 }
 
-/** Produk yang boleh PO web: kategori Thobe + salah satu dari empat warna + kain B-01/B-02. Kain tidak diketahui = tidak boleh. */
+/** Produk yang boleh PO web: kategori Thobe + salah satu warna PO + kain B-01/B-02. Kain tidak diketahui = tidak boleh. */
 export function isWebPreorderProduct(product: { category?: unknown; name?: unknown; kain?: unknown } | null | undefined): boolean {
   if (!product) return false;
   const kain = norm(String(product.kain ?? "")).replace(/^kain /, "");

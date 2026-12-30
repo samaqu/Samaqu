@@ -562,7 +562,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const stock = stockLoading ? null : stockMuat;
   // Stok varian yang sedang dipilih (color + size). null = varian tidak dikelola stoknya
   // Varian pensiun (is_sellable = false) diperlakukan tidak tersedia.
-  // Pre-Order web: thobe 4 warna kain B-01/B-02, ukuran yang stok efektifnya 0. Syarat yang sama dicek ULANG di server (/api/orders).
+  // Pre-Order web: thobe warna PO kain B-01/B-02, ukuran yang stok efektifnya 0. Syarat yang sama dicek ULANG di server (/api/orders).
   const isPreorder = !variantRetired && stock === 0 && isWebPreorderProduct({ category: product?.category, name: product?.name, kain: product?.jenis_kain?.name || product?.kain });
   const isOutOfStock = (stock === 0 && !isPreorder) || variantRetired;
   const stockExceeded = isPreorder ? qty > WEB_PO_MAX_QTY : stock !== null && qty > stock;
