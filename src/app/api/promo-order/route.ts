@@ -25,7 +25,9 @@ import {
 } from "@/lib/shipping-weight";
 import { verifyJntShipping } from "@/lib/shipping-verify";
 import { syncLeadOnOrderSaved } from "@/lib/ops-lead-sync";
-import { notifyAdminNewOrder, notifyCustomerOrderCreated } from "@/lib/fonnte";
+import { notifyAdminNewOrder, notifyCustomerOrderCreated, paymentInstructionFrom } from "@/lib/fonnte";
+import { createOrderPaymentLink } from "@/lib/mayar";
+import { formatProductLabel } from "@/lib/item-label";
 import { sendOnce } from "@/lib/order-notify";
 import { orderItemPhoto } from "@/lib/order-photo";
 import { loadOrderPhotoLookup } from "@/lib/order-photo-data";
@@ -604,6 +606,26 @@ export async function POST(request: NextRequest) {
       price: item.price,
     }));
 
+    // Rekening / link bayar untuk pesan WA, sama dengan Open Order. Gagal dibaca = null: pesanan tetap jadi.
+    const { data: paymentRow, error: paymentError } = await supabaseAdmin
+      .from("payment_methods")
+      .select("*")
+      .eq("id", String(body.paymentMethod ?? "").trim())
+      .maybeSingle();
+    if (paymentError) console.error("[PROMO-ORDER] Metode bayar tidak terbaca:", orderNumber, paymentError.message);
+    const paymentUrl =
+      paymentRow?.method_type === "mayar"
+        ? await createOrderPaymentLink({
+            orderId: order.id,
+            orderNumber,
+            customerName: name,
+            customerEmail: linkedEmail,
+            customerWhatsapp: whatsapp,
+            total,
+            items: notificationItems.map((item) => ({ label: formatProductLabel(item), quantity: item.quantity })),
+          })
+        : null;
+
     await Promise.allSettled([
       sendOnce(order.id, "created", "WA pesanan dibuat (Promo FCH)", () =>
         notifyCustomerOrderCreated({
@@ -612,9 +634,9 @@ export async function POST(request: NextRequest) {
           customerWhatsapp: whatsapp,
           items: notificationItems,
           total,
-          paymentMethod: null,
+          paymentMethod: paymentRow ? paymentInstructionFrom(paymentRow) : null,
           isOpenOrder: false,
-          paymentUrl: null,
+          paymentUrl,
         }),
       ),
       notifyAdminNewOrder({
@@ -673,6 +695,7 @@ export async function POST(request: NextRequest) {
       success: true,
       orderNumber,
       total,
+      paymentUrl,
       productTotal: subtotal,
       weight: totalWeight,
       // Status bonus yang BENAR-BENAR diberikan (bukan niat awal) — lihat `samaqu_consume_promo_quota`.
