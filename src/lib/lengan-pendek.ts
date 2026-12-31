@@ -1,4 +1,4 @@
-import { PUBLIC_PRODUCT_COLUMNS } from "@/lib/product-columns";
+import { PUBLIC_PRODUCT_COLUMNS, upsertProduct } from "@/lib/product-columns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { skuErrorFromDatabase } from "./sku-unique";
 
@@ -237,7 +237,7 @@ export async function syncLenganPendek(
   if ("product_type" in parent) row.product_type = parent.product_type;
   if ("promo_fch_enabled" in parent) row.promo_fch_enabled = false;
 
-  const { error: productError } = await client.from("products").upsert(row, { onConflict: "id" });
+  const { error: productError } = await upsertProduct(client, row);
   if (productError) throw new Error(skuErrorFromDatabase(productError) ?? productError.message);
 
   const variantRows = sellable.map(

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { base44 } from "@/lib/ops-api";
-import { PUBLIC_PRODUCT_COLUMNS } from "@/lib/product-columns";
+import { PUBLIC_PRODUCT_COLUMNS, upsertProduct } from "@/lib/product-columns";
 import AdminShell from "@/components/AdminShell";
 import JenisKainForm from "@/components/JenisKainForm";
 import PresetColorPicker from "@/components/PresetColorPicker";
@@ -1942,7 +1942,7 @@ export default function TambahProdukPage({
           // 400 (23502) karena mode ini sengaja tidak menulis kolom harga katalog.
           const { error: productError } = isOpenOrderPrice
             ? await supabase.from("products").update(productRow).eq("id", seriesSlug)
-            : await supabase.from("products").upsert(productRow, { onConflict: "id" });
+            : await upsertProduct(supabase, productRow);
           if (productError) throw new Error(skuErrorFromDatabase(productError) ?? productError.message);
 
           // Varian baris series ini.
@@ -2080,7 +2080,7 @@ export default function TambahProdukPage({
         // di cabang Thobe: `products.price` NOT NULL menolak baris INSERT dari upsert).
         const { error: productError } = isOpenOrderPrice
           ? await supabase.from("products").update(productRow).eq("id", slug)
-          : await supabase.from("products").upsert(productRow, { onConflict: "id" });
+          : await upsertProduct(supabase, productRow);
         if (productError) throw new Error(skuErrorFromDatabase(productError) ?? productError.message);
 
         // Insert variants
