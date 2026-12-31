@@ -83,7 +83,9 @@ export function susunClosing(
   }
 
   const ongkir = Math.max(0, Math.round(Number(input.ongkir) || 0));
-  const tagihan = total + ongkir;
+  const diskon = Math.max(0, Math.round(Number(input.diskon) || 0));
+  if (diskon > total) return { error: "Diskon lebih besar dari harga barang. Cek lagi ke admin." };
+  const tagihan = total - diskon + ongkir;
   const selisih = nominal - tagihan;
   const catatan = selisih
     ? `Catatan: ${selisih < 0 ? "kurang" : "lebih"} bayar ${rp(Math.abs(selisih))} (transfer ${rp(nominal)}, tagihan ${rp(tagihan)}), disetujui admin`
@@ -94,16 +96,17 @@ export function susunClosing(
     kelurahan: teks(input.kelurahan),
     nominal,
     ongkir,
+    diskon,
     kurir,
     items,
-    pesanan: [...baris, catatan].filter(Boolean).join("\n"),
+    pesanan: [...baris, diskon ? `Diskon - ${rp(diskon)}` : "", catatan].filter(Boolean).join("\n"),
     catatan_lebih_bayar: catatan,
   };
   const ringkas = [
     `${teks(input.nama)}`,
     [input.alamat, input.kelurahan, input.kecamatan, input.kota, input.provinsi, input.kode_pos].map(teks).filter(Boolean).join(", "),
     ...baris,
-    `Ongkir ${kurir || "-"}: ${rp(ongkir)}`,
+    `Ongkir ${kurir || "-"}: ${rp(ongkir)}${diskon ? ` · Diskon ${rp(diskon)}` : ""}`,
     `Tagihan ${rp(tagihan)} · Transfer ${rp(nominal)}${selisih ? ` · **${selisih < 0 ? "KURANG" : "LEBIH"} ${rp(Math.abs(selisih))}**` : ""}`,
   ].join("\n");
   return { args, ringkas };

@@ -82,6 +82,7 @@ export const KASUS_TOOLS = [
       },
       nominal: { type: "integer" },
       ongkir: { type: "integer" },
+      diskon: { type: "integer", description: "Hanya kalau admin atau invoice menyebutnya. Free cover: masukkan cover ke barang, lalu diskon sebesar harganya." },
       kurir: { type: "string" },
     },
     ["nama", "alamat", "kecamatan", "kota", "provinsi", "barang", "nominal", "ongkir"],
