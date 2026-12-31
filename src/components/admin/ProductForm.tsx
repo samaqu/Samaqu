@@ -8,6 +8,8 @@ import {
   ChevronDown, Check, Loader2, Trash2, Lock,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { base44 } from "@/lib/ops-api";
+import { PUBLIC_PRODUCT_COLUMNS } from "@/lib/product-columns";
 import AdminShell from "@/components/AdminShell";
 import JenisKainForm from "@/components/JenisKainForm";
 import PresetColorPicker from "@/components/PresetColorPicker";
@@ -901,9 +903,18 @@ export default function TambahProdukPage({
     let alive = true;
     async function loadProduct() {
       try {
-        const { data: product } = await supabase.from("products").select("*").eq("id", editProductId).single();
+        const { data: product } = await supabase.from("products").select(PUBLIC_PRODUCT_COLUMNS).eq("id", editProductId).single();
         if (!product) { router.push(backHref); return; }
+        // HPP tidak bisa dibaca browser, jadi diambil lewat server.
+        const hppRows: { id: string; hpp: number | null }[] | null = await base44.entities.Product.list().catch(() => null);
         if (!alive) return;
+        // Mode ops ikut menulis HPP: tanpa nilai aslinya, simpan akan menimpanya jadi 0.
+        if (isOps && !hppRows?.some((row) => row.id === product.id)) {
+          alert("Harga modal gagal dimuat. Coba buka lagi produknya.");
+          router.push(backHref);
+          return;
+        }
+        const hppOf = (id: string) => String(hppRows?.find((row) => row.id === id)?.hpp || "");
         setName(product.name);
         setOriginalName(product.name);
         setSlug(product.id);
@@ -937,14 +948,14 @@ export default function TambahProdukPage({
             ? loadedSku.slice(0, -(loadedSeriesSuffix.length + 1))
             : loadedSku,
         );
-        setHpp(product.hpp ? String(product.hpp) : "");
+        setHpp(hppOf(product.id));
         setProductType(product.product_type === "free_gift" ? "free_gift" : "normal");
 
         // Thobe multi-series: muat semua baris senama (satu block per series).
         if (product.category === "Thobe" && product.name) {
           const { data: siblings } = await supabase
             .from("products")
-            .select("id, name, series, hpp, price, minimum_price, recommended_price, create_your_price_enabled, cyp_microcopy_override, open_order_price, open_order_minimum_price, open_order_recommended_price, open_order_cyp_enabled, open_order_cyp_microcopy, image, images")
+            .select("id, name, series, price, minimum_price, recommended_price, create_your_price_enabled, cyp_microcopy_override, open_order_price, open_order_minimum_price, open_order_recommended_price, open_order_cyp_enabled, open_order_cyp_microcopy, image, images")
             .eq("category", "Thobe")
             .eq("name", product.name)
             .order("created_at", { ascending: true });
@@ -986,8 +997,8 @@ export default function TambahProdukPage({
               activeColor: varList[0]?.color || "default",
               baseProductId,
               baseSize,
-              hpp: sib.hpp ? String(sib.hpp) : "",
-              hppInitial: sib.hpp ? String(sib.hpp) : "",
+              hpp: hppOf(sib.id),
+              hppInitial: hppOf(sib.id),
             };
           }
           if (seriesNames.length > 0) {
@@ -2188,7 +2199,7 @@ export default function TambahProdukPage({
         // jadi produk lain dan simpan biasa tidak tersentuh.
         if (category === "Koko" && !isOpenOrderPrice && !isLenganPendekRow && (lenganPendekOn || lenganPendekHad)) {
           try {
-            await syncLenganPendek(supabase, { parentId: slug, enabled: lenganPendekOn, priceInput: lenganPendekPrice, sizePrices: lenganPendekSizePrices });
+            await syncLenganPendek(supabase, { parentId: slug, enabled: lenganPendekOn, priceInput: lenganPendekPrice, sizePrices: lenganPendekSizePrices, hpp: parseInt(hpp) || undefined });
           } catch (syncErr) {
             throw new VariantWriteError(
               `Produk sudah tersimpan, tapi model ${LENGAN_PENDEK} gagal disimpan: ${syncErr instanceof Error ? syncErr.message : "kesalahan tidak diketahui"}`

@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import type { Product, JenisKain } from "./katalog-data";
 import { ambilKatalog, bacaKatalog, type KatalogData, type KatalogImage } from "./toko-cache";
 import { pickRelatedProducts } from "./related-products";
+import { PUBLIC_PRODUCT_COLUMNS } from "./product-columns";
 
 export interface DbProduct {
   id: string;
@@ -108,7 +109,7 @@ export async function getProducts(category?: string): Promise<Product[]> {
   try {
     let query = supabase
       .from("products")
-      .select("*, jenis_kain(*)")
+      .select(`${PUBLIC_PRODUCT_COLUMNS}, jenis_kain(*)`)
       .order("created_at", { ascending: true });
 
     if (category && category !== "Semua") {
@@ -128,7 +129,7 @@ export async function getProducts(category?: string): Promise<Product[]> {
     }
 
     console.log(`[getProducts] Fetched ${data.length} products`);
-    return (data as DbProduct[]).map(dbProductToProduct);
+    return (data as unknown as DbProduct[]).map(dbProductToProduct);
   } catch (err) {
     console.error("[getProducts] Unexpected error:", err);
     return [];
@@ -138,7 +139,7 @@ export async function getProducts(category?: string): Promise<Product[]> {
 export async function getProductById(id: string): Promise<Product | null> {
   const { data, error } = await supabase
     .from("products")
-    .select("*, jenis_kain(*)")
+    .select(`${PUBLIC_PRODUCT_COLUMNS}, jenis_kain(*)`)
     .eq("id", id)
     .single();
 
@@ -153,7 +154,7 @@ export async function getProductById(id: string): Promise<Product | null> {
     .eq("product_id", id)
     .order("display_order");
 
-  const product = dbProductToProduct(data as DbProduct);
+  const product = dbProductToProduct(data as unknown as DbProduct);
 
   // If product_images has data, use it for media (more accurate video detection)
   if (images && images.length > 0) {

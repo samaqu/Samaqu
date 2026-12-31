@@ -1,3 +1,4 @@
+import { PUBLIC_PRODUCT_COLUMNS } from "@/lib/product-columns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { skuErrorFromDatabase } from "./sku-unique";
 
@@ -161,13 +162,13 @@ export async function loadLenganPendekState(
  */
 export async function syncLenganPendek(
   client: SupabaseClient,
-  opts: { parentId: string; enabled: boolean; priceInput: string; sizePrices?: Record<string, string> },
+  opts: { parentId: string; enabled: boolean; priceInput: string; sizePrices?: Record<string, string>; hpp?: number },
 ): Promise<void> {
-  const { parentId, enabled, priceInput, sizePrices = {} } = opts;
+  const { parentId, enabled, priceInput, sizePrices = {}, hpp } = opts;
 
   const { data: parent, error: parentError } = await client
     .from("products")
-    .select("*")
+    .select(PUBLIC_PRODUCT_COLUMNS)
     .eq("id", parentId)
     .maybeSingle();
   if (parentError || !parent) throw new Error("produk utama tidak ditemukan");
@@ -232,7 +233,7 @@ export async function syncLenganPendek(
   // Kolom opsional: hanya disalin kalau kolomnya memang ada di tabel.
   if (parent.weight) row.weight = parent.weight;
   if ("kain" in parent) row.kain = parent.kain ?? null;
-  if ("hpp" in parent) row.hpp = parent.hpp;
+  if (hpp !== undefined) row.hpp = hpp;
   if ("product_type" in parent) row.product_type = parent.product_type;
   if ("promo_fch_enabled" in parent) row.promo_fch_enabled = false;
 

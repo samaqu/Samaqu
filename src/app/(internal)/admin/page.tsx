@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PRODUCT_COLUMNS } from "@/lib/product-columns";
 import type { User } from "@supabase/supabase-js";
 import ConfirmModal from "@/components/ConfirmModal";
 import { useToast } from "@/components/AdminToast";
@@ -373,7 +374,7 @@ function AdminPageInner() {
             .then((r) => r.json())
             .then((json) => ({ data: json?.orders || [] }))
             .catch(() => ({ data: [] })),
-          supabase.from("products").select("*").order("created_at", { ascending: true }),
+          supabase.from("products").select(PUBLIC_PRODUCT_COLUMNS).order("created_at", { ascending: true }),
           supabase.from("product_variants").select("product_id, stock, base_product_id"),
         ]);
         if (mounted) {

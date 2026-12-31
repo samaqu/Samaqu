@@ -23,6 +23,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Box, DollarSign, Edit, Image as ImageIcon, Layers, Package, Shirt, ShoppingCart, Tag, TrendingUp, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PRODUCT_COLUMNS } from "@/lib/product-columns";
 import { requestRevalidate } from "@/lib/admin-revalidate";
 import { useToast } from "@/components/AdminToast";
 import { colorMap } from "@/lib/katalog-data";
@@ -130,7 +131,7 @@ export function ProductDetailPanel({
     async function fetchData() {
       try {
         const [prodRes, varRes, imgRes, ordersRes] = await Promise.all([
-          supabase.from("products").select("*").eq("id", productId).single(),
+          supabase.from("products").select(PUBLIC_PRODUCT_COLUMNS).eq("id", productId).single(),
           supabase.from("product_variants").select("*").eq("product_id", productId).order("display_order"),
           supabase.from("product_images").select("*").eq("product_id", productId).order("display_order"),
           supabase
