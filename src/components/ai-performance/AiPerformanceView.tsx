@@ -12,6 +12,7 @@ import CountUp from "@/components/admin/CountUp";
 import PromoFchSection, { type PromoFchData } from "@/components/ops/laporan/PromoFchSection";
 import "@/components/ops/tema-panel.css";
 import "./ai-performance.css";
+import { hitungBonus } from "@/lib/nilai-kerja";
 
 type Stats = {
   conversations: number;
@@ -268,6 +269,7 @@ export default function AiPerformanceView() {
                 <Delta value={stats.growth.nominal} lalu={data?.previousPeriod.label} polos />
                 {data?.previousFull ? <span> ({data.previousFull.label} sebulan penuh {money(data.previousFull.nominal)})</span> : null}
               </p>
+              {stats.nominal > 0 ? <p>Perkiraan bonus 1%: <b>{money(hitungBonus(stats.nominal, null))}</b></p> : null}
             </div>
           </div>
         ) : null}
