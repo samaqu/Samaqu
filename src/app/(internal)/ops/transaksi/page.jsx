@@ -790,7 +790,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
                 <i>Stok ready, tinggal cetak resi dan kirim</i>
               </div>
               <div className="card k">
-                <small>Total pre-order bulan ini</small>
+                <small>Total pre-order {MONTHS[month]} {year}</small>
                 <b><AnimatedNumber value={isLoading ? 0 : poStats.total} /></b>
                 <i>Termasuk yang dibatalkan</i>
               </div>
@@ -815,7 +815,7 @@ export default function Transaksi({ variant = "ops", mode = "reguler" }) {
           </div>
           <div className="card k">
             <div className="k-atas">
-              <small>{selectedDate ? "Omset tanggal ini" : "Omset bulan ini"}</small>
+              <small>Omset {selectedDate ? formatTanggalSingkatID(selectedDate) : `${MONTHS[month]} ${year}`}</small>
               {!isLoading && pembanding ? (
                 <span className={`k-persen ${pembanding.persen >= 0 ? "naik" : "turun"}`}>
                   {pembanding.persen >= 0 ? "Naik" : "Turun"} {Math.abs(pembanding.persen).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
