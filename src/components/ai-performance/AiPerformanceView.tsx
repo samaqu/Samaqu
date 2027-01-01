@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle, Loader2, MessageSquare, RefreshCw, Sparkles, Users } from "lucide-react";
+import { CheckCircle, Loader2, MessageSquare, RefreshCw, Sparkles, Users, Wallet } from "lucide-react";
 import { opsGet } from "@/app/(internal)/panel-admin/panel-api";
 import { isAdminHours } from "@/lib/admin-hours";
 import FollowupAgentCard from "@/components/ai-performance/FollowupAgentCard";
@@ -269,7 +269,15 @@ export default function AiPerformanceView() {
                 <Delta value={stats.growth.nominal} lalu={data?.previousPeriod.label} polos />
                 {data?.previousFull ? <span> ({data.previousFull.label} sebulan penuh {money(data.previousFull.nominal)})</span> : null}
               </p>
-              {stats.nominal > 0 ? <p>Perkiraan bonus 1%: <b>{money(hitungBonus(stats.nominal, null))}</b></p> : null}
+              {stats.nominal > 0 ? (
+                <div className="aip-bonus">
+                  <span><Wallet size={20} aria-hidden="true" /></span>
+                  <div>
+                    <small>Bonus 1% dari closing Agent</small>
+                    <b>{money(hitungBonus(stats.nominal, null))}</b>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}
