@@ -220,3 +220,9 @@ export function manualPrice(value: unknown): number | null {
   if (!Number.isFinite(n) || n < MANUAL_PRICE_MIN || n > MANUAL_PRICE_MAX) return null;
   return n;
 }
+
+/** Diskon persen ("5", "7,5") dari `dasar` jadi rupiah bulat, dibatasi 0-100%. */
+export function diskonPersen(dasar: number, teks: unknown): number {
+  const persen = Math.min(100, Number(String(teks ?? "").replace(",", ".")) || 0);
+  return Math.round(((Number(dasar) || 0) * Math.max(0, persen)) / 100);
+}

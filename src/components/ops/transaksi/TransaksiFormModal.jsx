@@ -39,7 +39,7 @@ import { AlertCircle, Check, Clock, Info, Lightbulb, Loader2, Pencil, Plus, Rota
 import { base44 } from "@/lib/ops-api";
 import { GOSEND_CUSTOMER, GOSEND_SAMAQU, isGosend } from "@/lib/gosend";
 import { buildCustomCourierMethod, CUSTOM_COURIER_NAME_MAX, CUSTOM_COURIER_SERVICE_MAX, isCustomCourier, parseCustomCourier } from "@/lib/custom-courier";
-import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, SOURCE_LABEL, manualPrice } from "@/lib/transaksi";
+import { MANUAL_PRICE_MAX, MANUAL_PRICE_MIN, MANUAL_SOURCE_KEYS, SOURCE_LABEL, diskonPersen, manualPrice } from "@/lib/transaksi";
 import { PAKET_SIZE, isPaketKategori, variantName } from "@/lib/item-label";
 import {
   isOpenOrderAddonLine,
@@ -93,6 +93,8 @@ const ongkirKey = (destination, items) =>
     .join(",")}`;
 
 const digits = (value) => String(value ?? "").replace(/\D/g, "");
+/** Isi kolom uang dengan titik ribuan; state form tetap angka polos. */
+const ribuan = (value) => (digits(value) ? formatRupiah(Number(digits(value))) : "");
 
 /** Nomor HP tanpa peduli 08… / 628… / 8… — untuk mendeteksi pelanggan yang sudah terdaftar. */
 const phoneKey = (value) => digits(value).replace(/^0+/, "").replace(/^62/, "");
@@ -1120,7 +1122,12 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
     },
     { grams: 0, missingQty: 0 },
   );
-  const discountValue = Number(digits(form?.discount)) || 0;
+  // Diskon % dihitung dari produk saja: tanpa ongkir, cover/hanger, dan jasa (keputusan Surya 1 Jan 2027). Yang disimpan rupiahnya.
+  const dasarDiskon = rowInfo.reduce(
+    (sum, info) => (info.service || info.isAddon || info.product?.category === "Cover & Hanger" ? sum : sum + info.subtotal),
+    0,
+  );
+  const discountValue = form?.discount_percent ? diskonPersen(dasarDiskon, form.discount) : Number(digits(form?.discount)) || 0;
   // GoSend: ongkir tidak dicatat (diurus di luar sistem) → selalu 0, juga di total yang tampil.
   const gosendOn = isGosend(form?.shipping_method);
   // Ekspedisi lain (pilihan customer): "Kurir Lain - <nama> (<layanan>)". Ongkirnya tetap diisi admin (tidak dikunci 0).
@@ -3255,9 +3262,9 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                               <input
                                 type="text"
                                 inputMode="numeric"
-                                value={row.price}
+                                value={ribuan(row.price)}
                                 onChange={(event) => updateRow(index, { price: digits(event.target.value), priceManual: true })}
-                                placeholder={String(info.unitPrice)}
+                                placeholder={formatRupiah(info.unitPrice)}
                                 aria-label="Harga satuan"
                                 className="w-full rounded-full px-3.5 py-1.5 text-[13px] font-bold tabular-nums outline-none"
                                 style={{
@@ -3440,9 +3447,9 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                                     <input
                                       type="text"
                                       inputMode="numeric"
-                                      value={row.price}
+                                      value={ribuan(row.price)}
                                       onChange={(event) => updateRow(index, { price: digits(event.target.value), priceManual: true })}
-                                      placeholder={String(info.unitPrice)}
+                                      placeholder={formatRupiah(info.unitPrice)}
                                       aria-label="Harga satuan"
                                       className="w-28 pl-7 pr-2 py-1.5 bg-gray-50 dark:bg-slate-900 border-2 border-gray-200 dark:border-slate-700 rounded-lg text-sm font-bold text-slate-900 dark:text-white"
                                     />
@@ -3895,9 +3902,9 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                                 <input
                                   type="text"
                                   inputMode="numeric"
-                                  value={row.price}
+                                  value={ribuan(row.price)}
                                   onChange={(event) => updateRow(index, { price: digits(event.target.value), priceManual: true })}
-                                  placeholder={String(info.unitPrice)}
+                                  placeholder={formatRupiah(info.unitPrice)}
                                   aria-label="Harga satuan"
                                   data-invalid={row.priceManual && manualPrice(row.price) === null ? "true" : undefined}
                                   className={`${inputClass} pl-10`}
@@ -4042,7 +4049,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                       <input
                         type="text"
                         inputMode="numeric"
-                        value={gosendOn ? "0" : form.shipping_cost}
+                        value={gosendOn ? "0" : ribuan(form.shipping_cost)}
                         disabled={gosendOn}
                         onChange={(event) => {
                           // Edit manual = pilihan layanan dilepas (tarif bisa sama antar layanan).
@@ -4055,18 +4062,57 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                     </div>
                   </div>
                   <div>
-                    <label className={labelClass}>Diskon (opsional)</label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 font-semibold text-sm">Rp</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={form.discount}
-                        onChange={(event) => updateForm({ discount: digits(event.target.value) })}
-                        placeholder="0"
-                        className={`${inputClass} pl-10`}
-                      />
+                    <label htmlFor="diskon-input" className={labelClass}>Diskon (opsional)</label>
+                    <div className="flex items-center gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 font-semibold text-sm">
+                          {form.discount_percent ? "%" : "Rp"}
+                        </span>
+                        <input
+                          id="diskon-input"
+                          type="text"
+                          inputMode={form.discount_percent ? "decimal" : "numeric"}
+                          value={form.discount_percent ? form.discount : ribuan(form.discount)}
+                          onChange={(event) =>
+                            updateForm({
+                              discount: form.discount_percent
+                                ? event.target.value.replace(".", ",").replace(/[^\d,]/g, "").slice(0, 5)
+                                : digits(event.target.value),
+                            })
+                          }
+                          placeholder="0"
+                          className={`${inputClass} pl-10`}
+                        />
+                      </div>
+                      <div role="group" aria-label="Satuan diskon" className="flex shrink-0 gap-1">
+                        {[false, true].map((persen) => {
+                          const aktif = Boolean(form.discount_percent) === persen;
+                          return (
+                            <button
+                              key={persen ? "persen" : "rp"}
+                              type="button"
+                              aria-pressed={aktif}
+                              aria-label={persen ? "Diskon persen" : "Diskon rupiah"}
+                              // Ganti satuan = kolom dikosongkan, supaya "5" persen tidak terbaca Rp 5.
+                              onClick={() => (aktif ? null : updateForm({ discount_percent: persen, discount: "" }))}
+                              className="h-10 w-10 rounded-full text-sm font-bold"
+                              style={{
+                                background: aktif ? PANEL_BLUE_DEEP : "#fff",
+                                border: `1px solid ${aktif ? PANEL_BLUE_DEEP : PANEL_PINK_LINE}`,
+                                color: aktif ? "#fff" : PANEL_INK,
+                              }}
+                            >
+                              {persen ? "%" : "Rp"}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
+                    {form.discount_percent ? (
+                      <p className="mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Potongan Rp {formatRupiah(discountValue)} dari harga produk Rp {formatRupiah(dasarDiskon)}. Ongkir, cover, dan jasa tidak ikut.
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 
@@ -4709,7 +4755,7 @@ export default function TransaksiFormModal({ isOpen, onClose, initialData = null
                     </div>
                   ) : null}
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">Diskon</span>
+                    <span className="text-slate-500 dark:text-slate-400">Diskon{form.discount_percent && discountValue > 0 ? ` ${form.discount}%` : ""}</span>
                     <span className="font-semibold text-slate-900 dark:text-white">
                       - Rp {formatRupiah(Math.min(discountValue, subtotal))}
                     </span>
