@@ -439,7 +439,7 @@ export default function PanelAdminHome() {
       value: String(perluDikirim),
       // Ada Pre-Order yang belum ready: keterangan memisahkan "siap kirim" dari chip Pre-Order.
       caption: poMenunggu > 0 ? `${siapKirim} siap kirim` : "Menunggu resi",
-      poChip: poMenunggu > 0 ? `${poMenunggu} Pre-Order` : undefined,
+      poChip: poMenunggu > 0 ? `${poMenunggu} PO belum ready` : undefined,
       icon: "truck",
       iconColor: "var(--panel-metric-shipping, currentColor)",
       hint:
