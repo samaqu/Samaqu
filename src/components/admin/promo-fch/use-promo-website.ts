@@ -1,0 +1,390 @@
+"use client";
+
+/**
+ * Data dan cara simpan promo Free Cover Hanger website. Dipakai bersama form lama (/admin/promo) dan
+ * tampilan panel (`PromoPanelView`), supaya aturan simpannya cuma satu.
+ */
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getCatalogProducts } from "@/lib/db";
+import type { Product } from "@/lib/katalog-data";
+import { OPEN_ORDER_ADDON_TARGET_ID, OPEN_ORDER_ADDON_VARIANT, ADDON_COVER_OPTIONS } from "@/lib/open-order-config";
+import { supabase } from "@/lib/supabase";
+import { requestRevalidate } from "@/lib/admin-revalidate";
+import { kolomBerubah, simpanPengaturanToko } from "./simpan-pengaturan";
+import type { PromoProduct, PromoVariant } from "./ProdukCard";
+
+const COLUMNS =
+  "promo_fch_active, promo_fch_title, promo_fch_eyebrow, promo_fch_description, promo_fch_quota_total, promo_fch_quota_left, promo_fch_quota_note, promo_fch_start_date, promo_fch_end_date";
+
+type Settings = {
+  active: boolean;
+  title: string;
+  eyebrow: string;
+  description: string;
+  quotaTotal: number;
+  quotaLeft: number;
+  quotaNote: string;
+  startDate: string;
+  endDate: string;
+};
+
+/** Isi form sebagai kolom `store_settings` (sisa kuota ditulis hanya saat total diubah, lihat `saveSettings`). */
+const rowOf = (s: Settings): Record<string, unknown> => ({
+  promo_fch_active: s.active,
+  promo_fch_title: s.title.trim() || null,
+  promo_fch_eyebrow: s.eyebrow.trim() || null,
+  promo_fch_description: s.description.trim() || null,
+  promo_fch_quota_total: Math.max(1, Math.round(s.quotaTotal)),
+  promo_fch_quota_note: s.quotaNote.trim() || null,
+  promo_fch_start_date: s.startDate || null,
+  promo_fch_end_date: s.endDate || null,
+});
+
+const EMPTY_SETTINGS: Settings = {
+  active: true,
+  title: "",
+  eyebrow: "",
+  description: "",
+  quotaTotal: 100,
+  quotaLeft: 100,
+  quotaNote: "",
+  startDate: "",
+  endDate: "",
+};
+
+/** Kelompokkan baris `products` per produk utama (kategori + nama) — aturan yang sama dengan
+ *  menu Produk & Open Order, jadi satu Thobe dengan beberapa series = satu baris. */
+function groupCatalog(products: Product[]): PromoProduct[] {
+  const groups = new Map<string, Product[]>();
+  for (const product of products) {
+    const key = `${product.category}::${product.name}`;
+    groups.set(key, [...(groups.get(key) ?? []), product]);
+  }
+
+  const items: PromoProduct[] = [];
+  for (const group of groups.values()) {
+    const rep = group[0] as Product & { promo_fch_enabled?: boolean };
+    const cheapest = group.reduce((best, member) =>
+      effectivePrice(member) < effectivePrice(best) ? member : best,
+    );
+    items.push({
+      ...rep,
+      // Harga termurah dari grup supaya sama dengan yang tampil di halaman pesan.
+      price: effectivePrice(cheapest),
+      memberIds: group.map((member) => member.id),
+      // Tampil di promo kalau minimal satu barisnya masih diikutkan (default true).
+      promoFchEnabled: group.some(
+        (member) => (member as unknown as { promo_fch_enabled?: boolean }).promo_fch_enabled !== false,
+      ),
+    });
+  }
+  return items.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function effectivePrice(product: Product): number {
+  return product.create_your_price_enabled && product.minimum_price ? product.minimum_price : product.price;
+}
+
+export function usePromoWebsite() {
+  const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [productNotice, setProductNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [settings, setSettings] = useState<Settings>(EMPTY_SETTINGS);
+  /** Salinan terakhir yang tersimpan — dipakai tombol Batal & indikator perubahan. */
+  const [saved, setSaved] = useState<Settings>(EMPTY_SETTINGS);
+  const [missingColumn, setMissingColumn] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [bonusStock, setBonusStock] = useState<number | null>(null);
+  /** Stok per produk (id baris → total stok semua varian) — sumber `product_variants`. */
+  const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
+  /** Varian per produk (id baris → daftar ukuran) — sumber sakelar promo per ukuran. */
+  const [variantsByProduct, setVariantsByProduct] = useState<Record<string, PromoVariant[]>>({});
+  /** id varian (`product_id|color|size`) yang sedang disimpan. */
+  const [savingVariantId, setSavingVariantId] = useState<string | null>(null);
+  const savedRef = useRef<Settings>(EMPTY_SETTINGS);
+
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from("store_settings")
+      .select(COLUMNS)
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          // Kolom belum dibuat → tampilkan peringatan, halaman tetap terbuka.
+          setMissingColumn(true);
+          setLoading(false);
+          return;
+        }
+        if (data) {
+          const row = data as Record<string, unknown>;
+          const total = Number(row.promo_fch_quota_total) || 100;
+          const next: Settings = {
+            active: row.promo_fch_active !== false,
+            title: String(row.promo_fch_title ?? ""),
+            eyebrow: String(row.promo_fch_eyebrow ?? ""),
+            description: String(row.promo_fch_description ?? ""),
+            quotaTotal: total,
+            quotaLeft: Math.min(total, Number(row.promo_fch_quota_left) ?? 0),
+            quotaNote: String(row.promo_fch_quota_note ?? ""),
+            startDate: String(row.promo_fch_start_date ?? ""),
+            endDate: String(row.promo_fch_end_date ?? ""),
+          };
+          savedRef.current = next;
+          setSettings(next);
+          setSaved(next);
+        }
+        setLoading(false);
+      });
+
+    // Produk yang bisa diatur di promo = produk yang AKTIF di katalog (`is_published = true`).
+    // Halaman pesan promo juga hanya menarik produk aktif, jadi daftar di sini mencerminkan
+    // isi promo yang sebenarnya. Produk nonaktif (mis. Kabak, Cover & Hanger) tidak ditampilkan.
+    getCatalogProducts({ langsung: true })
+      .then((rows) => {
+        if (active) setProducts(rows);
+      })
+      .catch(() => {
+        if (active) setProducts([]);
+      });
+
+    // Stok Cover & Hanger (produk bonus) — dipakai peringatan di Ringkasan.
+    // Varian bonus sekarang berkomponen, jadi stok yang ditampilkan adalah STOK EFEKTIF
+    // (min stok cover & hanger) untuk pilihan cover TERENDAH — angka yang sama dengan yang
+    // dipakai server saat memutuskan bonus. Diambil per pilihan agar tidak menyesatkan.
+    Promise.all(
+      ADDON_COVER_OPTIONS.map((option) =>
+        supabase
+          .from("product_variant_stock")
+          .select("effective_stock")
+          .eq("product_id", OPEN_ORDER_ADDON_TARGET_ID)
+          .eq("color", option.color)
+          .eq("size", OPEN_ORDER_ADDON_VARIANT.size)
+          .maybeSingle()
+          .then(({ data }) => (typeof data?.effective_stock === "number" ? data.effective_stock : 0))
+      )
+    ).then((stocks) => {
+      if (!active) return;
+      // Bonus masih bisa diberikan selama SALAH SATU jenis cover tersedia.
+      setBonusStock(Math.max(0, ...stocks));
+    });
+
+    // Varian per produk: total stok untuk badge + daftar ukuran untuk sakelar promo per ukuran.
+    supabase
+      .from("product_variants")
+      .select("product_id, color, size, stock, promo_fch_enabled")
+      .then(({ data }) => {
+        if (!active || !data) return;
+        const totals: Record<string, number> = {};
+        const sizes: Record<string, PromoVariant[]> = {};
+        for (const row of data as PromoVariant[]) {
+          if (!row.product_id) continue;
+          totals[row.product_id] = (totals[row.product_id] ?? 0) + (row.stock ?? 0);
+          (sizes[row.product_id] ??= []).push(row);
+        }
+        setStockByProduct(totals);
+        setVariantsByProduct(sizes);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const cards = useMemo(() => {
+    const grouped = groupCatalog(products);
+    // Total stok = jumlah stok semua baris (series) dalam grup.
+    return grouped.map((card) => ({
+      ...card,
+      totalStock: card.memberIds.reduce((sum, id) => sum + (stockByProduct[id] ?? 0), 0),
+    }));
+  }, [products, stockByProduct]);
+  const productsOn = cards.filter((card) => card.promoFchEnabled).length;
+
+  const dirty = useMemo(
+    () =>
+      settings.active !== saved.active ||
+      settings.title !== saved.title ||
+      settings.eyebrow !== saved.eyebrow ||
+      settings.description !== saved.description ||
+      settings.quotaTotal !== saved.quotaTotal ||
+      settings.quotaNote !== saved.quotaNote ||
+      settings.startDate !== saved.startDate ||
+      settings.endDate !== saved.endDate,
+    [settings, saved],
+  );
+
+  function patch(next: Partial<Settings>) {
+    setSettings((prev) => ({ ...prev, ...next }));
+  }
+
+  /**
+   * Ubah Total kuota: sisa TIDAK di-reset ke total baru.
+   * Sisa baru = total baru − terpakai, minimal 0.
+   */
+  function patchQuotaTotal(value: number) {
+    const total = Math.max(0, Math.round(Number(value) || 0));
+    setSettings((prev) => {
+      const used = Math.max(0, prev.quotaTotal - prev.quotaLeft);
+      return { ...prev, quotaTotal: total, quotaLeft: Math.max(0, total - used) };
+    });
+  }
+
+  /** Simpan `next` (bawaan: isi form). Mengembalikan true kalau tersimpan. */
+  async function saveSettings(next: Settings = settings): Promise<boolean> {
+    setNotice(null);
+    if (next.startDate && next.endDate && next.startDate > next.endDate) {
+      setNotice({ kind: "err", text: "Tanggal selesai tidak boleh sebelum tanggal mulai." });
+      return false;
+    }
+    setSaving(true);
+    const kolom = kolomBerubah(rowOf(next), rowOf(savedRef.current));
+    let hasil = next;
+    if ("promo_fch_quota_total" in kolom) {
+      // Kuota terpakai dibaca ulang: bisa bertambah oleh pesanan yang masuk sejak halaman ini dibuka.
+      const { data, error } = await supabase.from("store_settings").select("promo_fch_quota_total, promo_fch_quota_left").eq("id", 1).single();
+      if (error) {
+        setSaving(false);
+        setNotice({ kind: "err", text: `Gagal menyimpan: ${error.message}` });
+        return false;
+      }
+      const used = Math.max(0, Number(data.promo_fch_quota_total) - Number(data.promo_fch_quota_left));
+      const total = Math.max(1, Math.round(next.quotaTotal));
+      hasil = { ...next, quotaTotal: total, quotaLeft: Math.max(0, total - used) };
+      kolom.promo_fch_quota_left = hasil.quotaLeft;
+    }
+    const gagal = await simpanPengaturanToko(kolom);
+    setSaving(false);
+
+    if (gagal) {
+      setNotice({ kind: "err", text: `Gagal menyimpan: ${gagal}` });
+      return false;
+    }
+    savedRef.current = hasil;
+    setSettings(hasil);
+    setSaved(hasil);
+    setNotice({ kind: "ok", text: "Pengaturan promo tersimpan" });
+    // Halaman promo langsung memakai pengaturan baru.
+    void requestRevalidate();
+    return true;
+  }
+
+  function resetSettings() {
+    setSettings(savedRef.current);
+    setNotice(null);
+  }
+
+  /**
+   * Sakelar produk promo — menulis `products.promo_fch_enabled` untuk SEMUA baris dalam satu
+   * grup (kategori + nama). Bukan field Open Order.
+   */
+  async function toggleProduct(card: PromoProduct) {
+    const next = !card.promoFchEnabled;
+    setSavingId(card.id);
+    setProductNotice(null);
+    const { error } = await supabase
+      .from("products")
+      .update({ promo_fch_enabled: next })
+      .eq("category", card.category)
+      .eq("name", card.name);
+    setSavingId(null);
+
+    if (error) {
+      setProductNotice({ kind: "err", text: `Gagal mengubah produk: ${error.message}` });
+      return;
+    }
+    setProductNotice({
+      kind: "ok",
+      text: next ? `${card.name} ikut promo` : `${card.name} tidak ikut promo`,
+    });
+    // Perbarui state lokal hanya setelah server mengonfirmasi.
+    setProducts((prev) =>
+      prev.map((product) =>
+        product.category === card.category && product.name === card.name
+          ? ({ ...product, promo_fch_enabled: next } as Product)
+          : product,
+      ),
+    );
+    void requestRevalidate();
+  }
+
+  /**
+   * Sakelar promo PER UKURAN — menulis `product_variants.promo_fch_enabled` pada satu baris
+   * (produk + warna + ukuran). Ukuran yang dimatikan otomatis hilang dari pilihan ukuran di
+   * halaman pesan promo, tapi produknya tetap tampil selama masih ada ukuran yang ikut.
+   */
+  async function toggleVariant(variant: PromoVariant) {
+    const next = variant.promo_fch_enabled === false;
+    setSavingVariantId(`${variant.product_id}|${variant.color}|${variant.size}`);
+    setProductNotice(null);
+    const { error } = await supabase
+      .from("product_variants")
+      .update({ promo_fch_enabled: next })
+      .eq("product_id", variant.product_id)
+      .eq("color", variant.color)
+      .eq("size", variant.size);
+    setSavingVariantId(null);
+
+    if (error) {
+      setProductNotice({ kind: "err", text: `Gagal mengubah ukuran: ${error.message}` });
+      return;
+    }
+    setProductNotice({
+      kind: "ok",
+      text: `${variant.color} ${variant.size} ${next ? "ikut" : "tidak ikut"} promo`,
+    });
+    setVariantsByProduct((prev) => {
+      const list = prev[variant.product_id] ?? [];
+      return {
+        ...prev,
+        [variant.product_id]: list.map((row) =>
+          row.color === variant.color && row.size === variant.size
+            ? { ...row, promo_fch_enabled: next }
+            : row,
+        ),
+      };
+    });
+    void requestRevalidate();
+  }
+
+  /**
+   * Aktifkan/matikan SEMUA produk promo (dipanggil setelah konfirmasi modal).
+   *
+   * Dibatasi ke produk yang AKTIF di katalog (`is_published = true`) — sama dengan daftar
+   * yang tampil. Tanpa batas ini, aksi massal diam-diam menyalakan promo untuk produk yang
+   * tidak dijual di katalog (mis. Kabak).
+   */
+  async function bulkToggle(enabled: boolean) {
+    setProductNotice(null);
+    const ids = [...new Set(products.map((product) => product.id))];
+    if (ids.length === 0) {
+      setProductNotice({ kind: "err", text: "Belum ada produk aktif di katalog." });
+      return;
+    }
+    const { error } = await supabase
+      .from("products")
+      .update({ promo_fch_enabled: enabled })
+      .in("id", ids)
+      .select("id");
+    if (error) {
+      setProductNotice({ kind: "err", text: `Gagal mengubah produk: ${error.message}` });
+      return;
+    }
+    setProductNotice({
+      kind: "ok",
+      text: enabled ? "Semua produk aktif sekarang ikut promo" : "Semua produk dimatikan dari promo",
+    });
+    setProducts((prev) => prev.map((product) => ({ ...product, promo_fch_enabled: enabled }) as Product));
+    void requestRevalidate();
+  }
+
+  return {
+    loading, missingColumn, saving, dirty, notice, settings, saved, patch, patchQuotaTotal, saveSettings, resetSettings,
+    cards, productsOn, bonusStock, productNotice, savingId, toggleProduct, bulkToggle, variantsByProduct, savingVariantId, toggleVariant,
+  };
+}

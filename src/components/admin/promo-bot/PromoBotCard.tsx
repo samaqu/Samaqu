@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Kartu "Promo yang disebut bot" di menu Promo (/admin/promo dan /panel-admin/promo).
+ * Kartu "Promo yang disebut bot" di /admin/promo. Panel admin memakai `PromoPanelView`; data dan cara simpannya sama (`use-promo-bot.ts`).
  *
  * KARTU TERPISAH dari pengaturan Promo Free Cover Hanger website di atasnya: kolom, simpan, dan statusnya
  * sendiri (`promo_ongkir_*` dan `promo_bot_*` di `store_settings`). Pengaturan promo FCH website
@@ -13,73 +13,13 @@
  *  - Free Cover Hanger khusus bot (saklar + tanggal; bawaan NYALA = perilaku bot sebelum fitur ini)
  */
 
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Loader2, Megaphone } from "lucide-react";
-import { supabase } from "@/lib/supabase";
-import {
-  DEFAULT_JABO_CITIES,
-  DEFAULT_PROMO_SETTINGS,
-  PROMO_ONGKIR_COLUMNS,
-  parsePromoSettings,
-  tanggalWib,
-  type PromoOngkirSettings,
-} from "@/lib/promo/ongkir-promo";
+import { useState } from "react";
+import { AlertTriangle, Check, Megaphone } from "lucide-react";
+import { DEFAULT_JABO_CITIES, tanggalWib } from "@/lib/promo/ongkir-promo";
 import { Card, FieldLabel, HelperText, PROMO_COLORS, PROMO_FORM_CSS, TEXT, TEXT_MUTED } from "../promo-fch/primitives";
 import { ToggleSwitch } from "../promo-fch/ToggleSwitch";
 import { SaveBar } from "../promo-fch/SaveBar";
-
-/** Bentuk yang diedit di form (teks supaya isian bisa kosong sementara diketik). */
-type Form = {
-  jaboActive: boolean;
-  jaboStart: string;
-  jaboEnd: string;
-  luarActive: boolean;
-  luarStart: string;
-  luarEnd: string;
-  luarPercent: string;
-  jaboMax: string;
-  luarMax: string;
-  citiesText: string;
-  jntDiscountPercent: string;
-  fchBotActive: boolean;
-  fchBotStart: string;
-  fchBotEnd: string;
-};
-
-function toForm(s: PromoOngkirSettings): Form {
-  return {
-    jaboActive: s.jaboActive,
-    jaboStart: s.jaboStart ?? "",
-    jaboEnd: s.jaboEnd ?? "",
-    luarActive: s.luarActive,
-    luarStart: s.luarStart ?? "",
-    luarEnd: s.luarEnd ?? "",
-    luarPercent: String(s.luarPercent),
-    jaboMax: String(s.jaboMax),
-    luarMax: String(s.luarMax),
-    citiesText: s.jaboCities.join("\n"),
-    jntDiscountPercent: String(s.jntDiscountPercent),
-    fchBotActive: s.fchBotActive,
-    fchBotStart: s.fchBotStart ?? "",
-    fchBotEnd: s.fchBotEnd ?? "",
-  };
-}
-
-const citiesFrom = (text: string) =>
-  text
-    .split(/\r?\n/)
-    .map((line) => line.trim().toUpperCase().replace(/\s+/g, " "))
-    .filter(Boolean);
-
-type Fase = { text: string; bg: string; bd: string; fg: string };
-
-/** Status satu promo pada hari ini, dalam bahasa sederhana. */
-function faseTeks(active: boolean, start: string, end: string, today: string): Fase {
-  if (!active) return { text: "Mati", bg: "#F1F1F1", bd: "#DDDDDD", fg: "#6b6b6b" };
-  if (start && today < start) return { text: "Belum mulai", bg: "#FEF6E7", bd: "#F5DDA8", fg: "#8a4b08" };
-  if (end && today > end) return { text: "Sudah berakhir", bg: "#F1F1F1", bd: "#DDDDDD", fg: "#6b6b6b" };
-  return { text: "Sedang berjalan", bg: "#EAF7F0", bd: "#BFE6D2", fg: "#1F6F45" };
-}
+import { faseTeks, usePromoBot, type Fase } from "./use-promo-bot";
 
 function PeriodeFields({
   idPrefix,
@@ -170,110 +110,10 @@ function PromoRow({
 }
 
 export default function PromoBotCard() {
-  const [loading, setLoading] = useState(true);
-  const [missingColumn, setMissingColumn] = useState(false);
-  const [form, setForm] = useState<Form>(toForm(DEFAULT_PROMO_SETTINGS));
-  const [saved, setSaved] = useState<Form>(toForm(DEFAULT_PROMO_SETTINGS));
-  const [saving, setSaving] = useState(false);
+  const { loading, missingColumn, saving, dirty, notice, form, patch, save, reset } = usePromoBot();
   /** false = baca saja (setelah disimpan / saat dibuka); "Edit pengaturan" membukanya, Simpan/Batal menguncinya lagi. */
   const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    supabase
-      .from("store_settings")
-      .select(PROMO_ONGKIR_COLUMNS)
-      .eq("id", 1)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!alive) return;
-        if (error) {
-          // Kolom belum dibuat (migrasi belum dijalankan): kartu menampilkan peringatan, halaman tetap terbuka.
-          setMissingColumn(true);
-          setLoading(false);
-          return;
-        }
-        const next = toForm(parsePromoSettings(data as Record<string, unknown> | null));
-        setForm(next);
-        setSaved(next);
-        setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   const today = tanggalWib();
-  const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(saved), [form, saved]);
-  const patch = (next: Partial<Form>) => setForm((prev) => ({ ...prev, ...next }));
-
-  async function save() {
-    setNotice(null);
-    const luarPercent = Math.round(Number(form.luarPercent));
-    const jntPercent = Math.round(Number(form.jntDiscountPercent));
-    if (!Number.isFinite(luarPercent) || luarPercent < 0 || luarPercent > 100) {
-      setNotice({ kind: "err", text: "Persen potongan harus angka 0 sampai 100." });
-      return;
-    }
-    const jaboMax = Math.round(Number(form.jaboMax));
-    const luarMax = Math.round(Number(form.luarMax));
-    if (!Number.isFinite(jaboMax) || jaboMax < 0 || !Number.isFinite(luarMax) || luarMax < 0) {
-      setNotice({ kind: "err", text: "Potongan maksimal harus angka rupiah 0 atau lebih." });
-      return;
-    }
-    if (!Number.isFinite(jntPercent) || jntPercent < 0 || jntPercent > 100) {
-      setNotice({ kind: "err", text: "Diskon akun J&T harus angka 0 sampai 100." });
-      return;
-    }
-    for (const [nama, start, end] of [
-      ["Free ongkir Jabodetabek", form.jaboStart, form.jaboEnd],
-      ["Potongan ongkir luar Jabodetabek", form.luarStart, form.luarEnd],
-      ["Free Cover Hanger bot", form.fchBotStart, form.fchBotEnd],
-    ] as const) {
-      if (start && end && start > end) {
-        setNotice({ kind: "err", text: `${nama}: tanggal selesai tidak boleh sebelum tanggal mulai.` });
-        return;
-      }
-    }
-    const cities = citiesFrom(form.citiesText);
-    if (cities.length === 0) {
-      setNotice({ kind: "err", text: "Daftar wilayah Jabodetabek tidak boleh kosong." });
-      return;
-    }
-
-    setSaving(true);
-    const { error } = await supabase
-      .from("store_settings")
-      .update({
-        promo_ongkir_jabo_active: form.jaboActive,
-        promo_ongkir_jabo_start: form.jaboStart || null,
-        promo_ongkir_jabo_end: form.jaboEnd || null,
-        promo_ongkir_luar_active: form.luarActive,
-        promo_ongkir_luar_start: form.luarStart || null,
-        promo_ongkir_luar_end: form.luarEnd || null,
-        promo_ongkir_luar_percent: luarPercent,
-        promo_ongkir_jabo_max: jaboMax,
-        promo_ongkir_luar_max: luarMax,
-        promo_ongkir_jabo_cities: cities,
-        promo_ongkir_jnt_discount_percent: jntPercent,
-        promo_bot_fch_active: form.fchBotActive,
-        promo_bot_fch_start: form.fchBotStart || null,
-        promo_bot_fch_end: form.fchBotEnd || null,
-      })
-      .eq("id", 1);
-    setSaving(false);
-
-    if (error) {
-      setNotice({ kind: "err", text: `Gagal menyimpan: ${error.message}` });
-      return;
-    }
-    const next = { ...form, luarPercent: String(luarPercent), jaboMax: String(jaboMax), luarMax: String(luarMax), jntDiscountPercent: String(jntPercent), citiesText: cities.join("\n") };
-    setForm(next);
-    setSaved(next);
-    setEditing(false);
-    setNotice({ kind: "ok", text: "Promo yang disebut bot tersimpan. Langsung berlaku di checkout, draft pesanan, dan bot." });
-  }
 
   if (loading) return null;
 
@@ -456,11 +296,12 @@ export default function PromoBotCard() {
               locked={!editing}
               onEdit={() => setEditing(true)}
               onReset={() => {
-                setForm(saved);
-                setNotice(null);
+                reset();
                 setEditing(false);
               }}
-              onSave={save}
+              onSave={async () => {
+                if (await save()) setEditing(false);
+              }}
             />
           </div>
         )}

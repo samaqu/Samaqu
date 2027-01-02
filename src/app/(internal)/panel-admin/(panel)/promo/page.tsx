@@ -1,18 +1,14 @@
 /**
- * Menu "Promo" di panel-admin.
- *
- * Memakai komponen yang sama dengan /admin/promo supaya pengaturan & daftar produk
- * tidak pernah berbeda antara dua dashboard.
+ * Menu "Promo" di panel-admin. Tampilannya khusus panel (`PromoPanelView`); data dan cara simpannya
+ * memakai hook yang sama dengan /admin/promo supaya pengaturan tidak pernah berbeda.
  */
 import "@/app/(internal)/ops/ops.css";
-import PromoFchSettingsForm from "@/components/admin/PromoFchSettingsForm";
-import PromoBotCard from "@/components/admin/promo-bot/PromoBotCard";
+import PromoPanelView from "@/components/admin/promo-panel/PromoPanelView";
 
 export default function PanelAdminPromoPage() {
   return (
     <div className="ops-root panel-ops">
-      <PromoFchSettingsForm />
-      <PromoBotCard />
+      <PromoPanelView />
     </div>
   );
 }
