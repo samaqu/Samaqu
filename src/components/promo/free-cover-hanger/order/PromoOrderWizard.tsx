@@ -192,6 +192,8 @@ export default function PromoOrderWizard({
   const [ongkirError, setOngkirError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  /** Alamat yang sudah diberi tahu "tanpa bonus"; kirim ulang dengan alamat yang sama = setuju lanjut. */
+  const [alamatTanpaBonus, setAlamatTanpaBonus] = useState("");
   const [result, setResult] = useState<{ orderNumber: string; total: number } | null>(null);
   /** Akun customer — langkah 4 hanya terbuka untuk yang sudah masuk/daftar (gerbang `StepAuth`). */
   const [account, setAccount] = useState<AuthAccount | null>(null);
@@ -723,6 +725,7 @@ export default function PromoOrderWizard({
           paymentMethod,
           // Jenis cover bonus pilihan customer; server memvalidasi ulang.
           addonCover: effectiveBonusCover,
+          tanpaBonus: alamatTanpaBonus !== "" && alamatTanpaBonus === customer.address,
           // Meta CAPI: identifier browser (fbp/fbc) + URL halaman, dipakai server saat Purchase.
           meta: {
             ...getMetaBrowserIds(),
@@ -739,6 +742,7 @@ export default function PromoOrderWizard({
       });
       const data = await res.json();
 
+      if (data.code === "bonus-alamat") setAlamatTanpaBonus(customer.address);
       if (!res.ok || !data.success) {
         setError(data.error || "Pesanan gagal dikirim. Coba lagi ya.");
         return;
@@ -976,6 +980,7 @@ export default function PromoOrderWizard({
                 onSubmit={submitOrder}
                 submitting={submitting}
                 error={error}
+                tanpaBonus={alamatTanpaBonus !== "" && alamatTanpaBonus === customer.address}
               />
             )}
           </div>

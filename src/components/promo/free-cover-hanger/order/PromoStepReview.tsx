@@ -32,6 +32,7 @@ export default function PromoStepReview({
   onSubmit,
   submitting,
   error,
+  tanpaBonus = false,
 }: {
   lines: CartLine[];
   products: OpenOrderProduct[];
@@ -51,6 +52,7 @@ export default function PromoStepReview({
   onSubmit: () => void;
   submitting: boolean;
   error: string;
+  tanpaBonus?: boolean;
 }) {
   const t = useSafeTranslations("openOrder");
   const addonTotal = extraCover ? OPEN_ORDER_ADDON.price : 0;
@@ -177,7 +179,7 @@ export default function PromoStepReview({
 
       <div className="mt-6">
         <PrimaryButton onClick={onSubmit} disabled={submitting || (paymentMethods.length > 0 && !selectedPayment)}>
-          {submitting ? "Mengirim…" : "Submit Pesanan"}
+          {submitting ? "Mengirim…" : tanpaBonus ? "Lanjut Tanpa Bonus" : "Submit Pesanan"}
         </PrimaryButton>
       </div>
 

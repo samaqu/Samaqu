@@ -33,6 +33,7 @@ import { orderItemPhoto } from "@/lib/order-photo";
 import { loadOrderPhotoLookup } from "@/lib/order-photo-data";
 import { snapshotOrderHpp } from "@/lib/produksi-order-hpp";
 import { checkPurchaseEligibility } from "@/lib/affiliate/eligibility";
+import { BONUS_ALAMAT_MESSAGE, alamatSudahDipakai } from "@/lib/promo/alamat-bonus";
 import {
   buildFbc,
   getClientIp,
@@ -237,7 +238,17 @@ export async function POST(request: NextRequest) {
       email: rawCustomer.email ?? null,
       phone: whatsapp,
     });
-    const bonusEligible = eligibility.status !== "eligible";
+    // Satu alamat satu bonus. Gagal membaca = bonus tetap mengikuti nomor saja, pesanan jangan sampai terhalang.
+    const { data: sekecamatan, error: alamatError } = await supabaseAdmin
+      .from("orders")
+      .select("shipping_address, customer_whatsapp, status")
+      .ilike("shipping_kecamatan", district)
+      .neq("status", "dibatalkan")
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (alamatError) console.error("[PROMO-ORDER] Cek alamat bonus gagal:", alamatError.message);
+    const alamatDipakai = alamatSudahDipakai(address, whatsapp, sekecamatan ?? []);
+    const bonusEligible = eligibility.status !== "eligible" && !alamatDipakai;
 
     /*
      * Penautan ke akun sudah pasti: pesanan hanya bisa dibuat oleh pelanggan yang login
@@ -310,6 +321,12 @@ export async function POST(request: NextRequest) {
       addonVariant?.is_sellable !== false &&
       bonusStock > 0;
 
+    // Customer diberi tahu SEBELUM pesanan dibuat; kirim ulang dengan `tanpaBonus: true` = setuju lanjut tanpa bonus.
+    // Halaman lama yang belum mengirim field ini tetap jalan, tanpa bonus.
+    if (alamatDipakai && eligibility.status !== "eligible" && promoActive && inPeriod && quotaAvailable && bonusStock > 0 && body.tanpaBonus === false) {
+      return NextResponse.json({ error: BONUS_ALAMAT_MESSAGE, code: "bonus-alamat" }, { status: 409 });
+    }
+
     const addonWeight = resolveAddonWeightFromCatalog(
       addonVariant?.weight,
       addonProduct?.weight,
@@ -364,14 +381,19 @@ export async function POST(request: NextRequest) {
 
     // ── Ongkir: diverifikasi server lewat API J&T (fungsi yang sama dengan Open Order) ──
     const shippingMethod = String(rawCustomer.shippingMethod ?? "").trim();
-    const shipping = await verifyJntShipping({
-      city,
-      district,
-      weightGrams: totalWeight,
-      method: shippingMethod || "EZ",
-      cost: Number(rawCustomer.shippingCost) || 0,
-      allowManual: false,
-    });
+    const cekOngkir = (weightGrams: number) =>
+      verifyJntShipping({
+        city,
+        district,
+        weightGrams,
+        method: shippingMethod || "EZ",
+        cost: Number(rawCustomer.shippingCost) || 0,
+        allowManual: false,
+      });
+    let shipping = await cekOngkir(totalWeight);
+    // Ongkir di layar dihitung termasuk berat bonus. Tanpa bonus, tarif yang sudah dilihat customer itu tetap sah;
+    // kalau tidak, pesanan di batas berat J&T mentok di "Ongkir berubah".
+    if (!shipping.ok && !giveBonus) shipping = await cekOngkir(Math.max(300, itemsWeight + addonWeight));
     if (!shipping.ok) {
       return bad(shipping.error, shipping.status ?? 400);
     }
@@ -705,7 +727,7 @@ export async function POST(request: NextRequest) {
           ? null
           : bonusReason ??
             (!bonusEligible
-              ? "not-new-customer"
+              ? alamatDipakai ? "address-used" : "not-new-customer"
               : !promoActive
                 ? "promo-inactive"
                 : !inPeriod
