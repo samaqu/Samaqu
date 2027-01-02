@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { IconCalendarClock, IconCheckCircle } from "@/components/ops/icons";
+import ConfirmDialog from "@/components/ops/ConfirmDialog";
 import CopyNomor from "@/components/ops/followup/CopyNomor";
 import ProgressHariIni from "@/components/ops/followup/ProgressHariIni";
 import LeadLainDitemukan from "@/components/ops/followup/LeadLainDitemukan";
@@ -494,10 +495,6 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
       }
       if (!choice) throw new Error("Pilih hasilnya dulu ya.");
       if (choice.code === "not_interested" && !reason) throw new Error("Pilih alasannya dulu ya.");
-      if (choice.code === "stop" && !confirmStop) {
-        setConfirmStop(true);
-        throw new Error("Yakin pelanggan ini tidak mau dihubungi lagi? Klik Simpan hasil sekali lagi untuk memastikan.");
-      }
       const nextSchedule = choice.schedule ? scheduleIso(preset, custom) : null;
       if (choice.schedule && !nextSchedule) throw new Error("Pilih kapan dihubungi lagi.");
       await opsFetch("/api/ops/followups", {
@@ -564,7 +561,7 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
           <span className="text-xs font-black" style={{ color: "#3d5566" }}>Hasil follow-up</span>
           <select
             value={outcome}
-            onChange={(event) => { setOutcome(event.target.value); setConfirmStop(false); setMsg(""); }}
+            onChange={(event) => { setOutcome(event.target.value); setMsg(""); }}
             className={`${FIELD} min-w-[190px]`}
             style={{ borderColor: "#9db8cb", color: "#16293a" }}
           >
@@ -617,12 +614,23 @@ function LeadWorkCard({ lead, onWa, onSnooze, onSaved }: { lead: TaskLead; onWa:
             </>
           ) : null}
 
-          <button type="button" disabled={!outcome || !!busy} onClick={() => void save()} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
+          <button type="button" disabled={!outcome || !!busy} onClick={() => { if (outcome === "stop") setConfirmStop(true); else void save(); }} className={`${BTN} text-white hover:brightness-110`} style={{ background: "#16293a" }}>
             {busy === "simpan" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan hasil
           </button>
           {msg ? <span role="alert" className="w-full text-sm font-semibold" style={{ color: "#a52a1f" }}>{msg}</span> : null}
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmStop}
+        title="Jangan hubungi lagi?"
+        message={`${lead.kontak} akan ditandai tidak mau dihubungi lagi dan follow-up-nya ditutup.`}
+        confirmLabel="Ya, jangan hubungi"
+        tone="danger"
+        busy={busy === "simpan"}
+        zIndex={150}
+        onConfirm={() => void save().then(() => setConfirmStop(false))}
+        onCancel={() => { if (busy !== "simpan") setConfirmStop(false); }}
+      />
     </div>
   );
 }
