@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Gift, Loader2, Tag, Truck, X } from "lucide-react";
 import ConfirmDialog from "@/components/ops/ConfirmDialog";
+import PemandanganBanner from "@/components/ops/PemandanganBanner";
 import { DEFAULT_JABO_CITIES, hitungPromoOngkir, tanggalWib } from "@/lib/promo/ongkir-promo";
 import { PROMO_ORDER_PATH } from "@/lib/promo/free-cover-hanger";
 import { SITE_URL } from "@/lib/site-config";
@@ -137,24 +138,24 @@ export default function PromoPanelView() {
   const faseWeb = fase(w.active, w.startDate, w.endDate);
   const kartu: Kartu[] = [
     {
-      id: "jabo", nama: "Gratis ongkir Jabodetabek", ikon: <Truck size={22} />, aktif: b.jaboActive, status: fase(b.jaboActive, b.jaboStart, b.jaboEnd),
+      id: "jabo", nama: "Gratis ongkir Jabodetabek", ikon: <Truck size={19} />, aktif: b.jaboActive, status: fase(b.jaboActive, b.jaboStart, b.jaboEnd),
       utama: `Maksimal ${rp(Number(b.jaboMax))}`, ket: `Ongkir sampai ${rp(Number(b.jaboMax))} jadi gratis. Lebih dari itu, customer bayar sisanya.`,
       tempat: "Form, website, bot WA", mulai: b.jaboStart, selesai: b.jaboEnd,
     },
     {
-      id: "luar", nama: "Potongan ongkir luar Jabodetabek", ikon: <Truck size={22} />, aktif: b.luarActive, status: fase(b.luarActive, b.luarStart, b.luarEnd),
+      id: "luar", nama: "Potongan ongkir luar Jabodetabek", ikon: <Truck size={19} />, aktif: b.luarActive, status: fase(b.luarActive, b.luarStart, b.luarEnd),
       utama: `Potong ${b.luarPercent}%`, ket: `Paling banyak ${rp(Number(b.luarMax))} per pesanan.`,
       tempat: "Form, website, bot WA", mulai: b.luarStart, selesai: b.luarEnd,
     },
     {
-      id: "web", nama: "Free Cover Hanger website", ikon: <Gift size={22} />, aktif: w.active, status: faseWeb === "Sedang berjalan" && w.quotaLeft <= 0 ? "Bonus habis" : faseWeb,
+      id: "web", nama: "Free Cover Hanger website", ikon: <Gift size={19} />, aktif: w.active, status: faseWeb === "Sedang berjalan" && w.quotaLeft <= 0 ? "Bonus habis" : faseWeb,
       utama: `Sisa ${w.quotaLeft} dari ${w.quotaTotal} bonus`, ket: `Cover + Hanger gratis di pembelian pertama. ${web.productsOn} dari ${web.cards.length} produk ikut.`,
       tempat: "Halaman promo website", mulai: w.startDate, selesai: w.endDate,
       terpakai: w.quotaTotal > 0 ? ((w.quotaTotal - w.quotaLeft) / w.quotaTotal) * 100 : 0,
       lain: web.bonusStock === null ? undefined : ["Stok Cover + Hanger", `${web.bonusStock} pcs`],
     },
     {
-      id: "bot", nama: "Free Cover Hanger lewat bot", ikon: <Gift size={22} />, aktif: b.fchBotActive, status: fase(b.fchBotActive, b.fchBotStart, b.fchBotEnd),
+      id: "bot", nama: "Free Cover Hanger lewat bot", ikon: <Gift size={19} />, aktif: b.fchBotActive, status: fase(b.fchBotActive, b.fchBotStart, b.fchBotEnd),
       utama: "Cover + Hanger gratis", ket: "Ditawarkan bot ke customer yang baru pertama beli.",
       tempat: "Bot WA", mulai: b.fchBotStart, selesai: b.fchBotEnd,
     },
@@ -193,7 +194,8 @@ export default function PromoPanelView() {
   return (
     <section className="tp aip pmo">
       <header className="tp-banner pmo-hero">
-        <div className="aip-judul"><span><Tag size={22} aria-hidden="true" /></span><h1>Promo</h1></div>
+        <PemandanganBanner jenis="promo" />
+        <div className="aip-judul"><span><Tag size={19} aria-hidden="true" /></span><h1>Promo</h1></div>
         <strong aria-live="polite">{jalan.length} dari {kartu.length} promo sedang jalan</strong>
         <p>{diam.length ? `Tidak jalan: ${diam.map((k) => k.nama).join(", ")}.` : "Semua promo sedang jalan."}</p>
       </header>

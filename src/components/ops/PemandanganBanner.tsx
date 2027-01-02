@@ -166,7 +166,84 @@ function Pelabuhan() {
   );
 }
 
-const ISI = { chat: KotaChat, toko: JalanToko, stasiun: Stasiun, pelabuhan: Pelabuhan };
+/** Kado kecil; (x, y) = tengah bawah. */
+function Kado({ x, y, l = 20, t = 16, kotak = "w-putih", pita = "w-aksen" }: { x: number; y: number; l?: number; t?: number; kotak?: string; pita?: string }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path className={pita} d="M0 0c-3-10-11-13-14-9-3 5 5 9 14 9zM0 0c3-10 11-13 14-9 3 5-5 9-14 9z" transform={`translate(0 ${-t}) scale(${l / 30})`} />
+      <rect className={kotak} x={-l / 2} y={-t} width={l} height={t} rx="1" /><rect className={pita} x={-l / 10} y={-t} width={l / 5} height={t} />
+    </g>
+  );
+}
+
+/** Balon udara membawa kado; (x, y) = tengah balon. */
+function BalonUdara({ x, y, s = 1, warna = "w-aksen", kado = "w-putih", pita = "w-aksen" }: { x: number; y: number; s?: number; warna?: string; kado?: string; pita?: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <path className="w-tali" d="M-11 54l3 20M11 54l-3 20" />
+      <path className={warna} d="M-44 0a44 44 0 0 1 88 0c0 26-26 40-32 56h-24c-6-16-32-30-32-56z" />
+      <path className="w-putih" d="M-27 0a27 44 0 0 1 54 0c0 26-16 40-19 56h-16c-3-16-19-30-19-56z" />
+      <path className={warna} d="M-10 0a10 44 0 0 1 20 0c0 26-5 40-6 56h-8c-1-16-6-30-6-56z" />
+      <rect className="w-gelap" x="-13" y="54" width="26" height="5" rx="2" />
+      <Kado x={0} y={92} l={24} t={18} kotak={kado} pita={pita} />
+    </g>
+  );
+}
+
+/** Kincir angin pesisir; (x, y) = tengah bawah menara. */
+function Kincir({ x, y, s = 1, putar = 0 }: { x: number; y: number; s?: number; putar?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <path className="w-putih" d="M-20 0l4-58h32l4 58z" /><path className="w-teduh" d="M10 0l-1-58h7l4 58z" />
+      <path className="w-sedang" d="M-20-57l20-22 20 22z" /><path className="w-lengkung" d="M-6 0v-15a6 6 0 0 1 12 0V0z" />
+      <g transform={`translate(-3 -56) rotate(${putar})`}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <g key={i} transform={`rotate(${i * 45})`}>{i % 2 ? null : <path className="w-aksen" d="M0-9v-23l11 4z" />}<path className="w-jari" d="M0 0v-33" /></g>
+        ))}
+        <circle className="w-gelap" r="3.6" />
+      </g>
+    </g>
+  );
+}
+
+/** Promo: pesisir berkincir, balon udara dan perahu membawa kado. Sekeluarga dengan gambar Beranda tema Aegean. */
+function PesisirKado() {
+  const pintu = (x: number, y: number, l: number, t: number, warna: string) => <path className={warna} d={`M${x} ${y}v${-t + l / 2}a${l / 2} ${l / 2} 0 0 1 ${l} 0v${t - l / 2}z`} />;
+  const rumah = (x: number, y: number, l: number) => <><rect className="w-putih" x={x} y={y} width={l} height={240 - y} /><rect className="w-teduh" x={x + l - 9} y={y} width="9" height={240 - y} /></>;
+  const bunga = (x: number, y: number) => <g className="w-aksen"><circle cx={x} cy={y} r="7" /><circle cx={x + 9} cy={y - 5} r="7.5" /><circle cx={x + 18} cy={y} r="6" /><circle cx={x - 7} cy={y + 5} r="4.5" /></g>;
+  return (
+    <>
+      <circle className="w-surya" cx="452" cy="82" r="42" />
+      <Awan x={208} y={18} s={0.8} /><Awan x={628} y={6} s={0.75} /><Awan x={392} y={16} s={0.55} />
+      <path className="w-teduh" transform="translate(462 74) scale(.75)" d="M8 36h64a8 8 0 0 0 0-16h-7a15 15 0 0 0-28-6 11 11 0 0 0-20 6H8a8 8 0 0 0 0 16z" />
+      <path className="w-burung" d="M512 36q6-7 11 0q5-7 11 0M542 22q5-6 9 0q4-6 9 0" />
+      {/* laut */}
+      <path className="w-tanah" d="M90 240c40-30 96-40 160-40h470v40z" />
+      <path className="w-garis" d="M176 227h32M226 213h22M352 212h24M350 231h34M262 234h18" />
+      {/* bukit */}
+      <path className="w-pasir" d="M386 240c10-32 32-46 62-52 32-7 46-30 84-38 46-10 84-26 126-26h62v116z" />
+      <Cemara x={468} y={196} t={46} /><Cemara x={482} y={197} t={32} />
+      <Kincir x={538} y={186} s={0.92} putar={12} /><Kincir x={614} y={166} s={1.04} putar={30} /><Kincir x={688} y={146} s={0.92} putar={4} />
+      {/* rumah */}
+      {rumah(566, 176, 58)}<path className="w-sedang" d="M571 176a24 24 0 0 1 48 0z" /><rect className="w-sedang" x="593.5" y="143" width="3" height="11" />
+      {pintu(577, 206, 11, 20, "w-sedang")}{pintu(596, 206, 11, 20, "w-sedang")}
+      {rumah(644, 162, 90)}{pintu(656, 190, 11, 18, "w-sedang")}{pintu(676, 190, 11, 18, "w-sedang")}{pintu(696, 190, 11, 18, "w-sedang")}
+      {rumah(492, 198, 80)}{pintu(504, 240, 15, 30, "w-aksen")}{pintu(530, 224, 11, 16, "w-sedang")}{pintu(547, 224, 11, 16, "w-sedang")}
+      {rumah(572, 210, 84)}{pintu(604, 240, 17, 24, "w-lengkung")}<rect className="w-sedang" x="584" y="219" width="11" height="11" rx="1" /><rect className="w-sedang" x="630" y="219" width="11" height="11" rx="1" />
+      {rumah(656, 202, 80)}{pintu(672, 240, 16, 28, "w-aksen")}{pintu(696, 226, 11, 15, "w-sedang")}
+      <rect className="w-teduh" x="488" y="194" width="88" height="6" /><rect className="w-teduh" x="568" y="206" width="90" height="6" /><rect className="w-teduh" x="652" y="198" width="68" height="6" />
+      {bunga(556, 202)}{bunga(640, 208)}{bunga(500, 192)}
+      {/* perahu kado */}
+      <Kado x={296} y={208} l={22} t={20} /><Kado x={318} y={208} l={18} t={14} kotak="w-aksen" pita="w-putih" />
+      <path className="w-putih" d="M272 206h68l-11 16h-46z" /><path className="w-aksen" d="M274.8 210h62.4l-2.7 4h-57z" />
+      {/* balon udara */}
+      <BalonUdara x={338} y={64} s={0.98} />
+      <BalonUdara x={196} y={104} s={0.56} warna="w-sedang" kado="w-aksen" pita="w-putih" />
+    </>
+  );
+}
+
+const ISI = { chat: KotaChat, toko: JalanToko, stasiun: Stasiun, pelabuhan: Pelabuhan, promo: PesisirKado };
 
 export default function PemandanganBanner({ jenis }: { jenis: keyof typeof ISI }) {
   const Isi = ISI[jenis];

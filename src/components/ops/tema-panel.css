@@ -33,6 +33,10 @@
 .tp-pandang .w-teduh { fill: var(--banner-teduh, color-mix(in srgb, var(--il-3, #dbe3ec) 85%, #fff)); }
 .tp-pandang .w-tanah { fill: var(--banner-tanah, var(--ra2)); }
 .tp-pandang .w-gelap { fill: color-mix(in srgb, var(--ra) 58%, #0b1220); }
+.tp-pandang .w-pasir { fill: color-mix(in srgb, var(--banner-teduh, #efe8de) 88%, #6b5426); }
+.tp-pandang .w-lengkung { fill: var(--ra); }
+.tp-pandang .w-tali { fill: none; stroke: var(--bt); stroke-width: 1.6; }
+.tp-pandang .w-jari { fill: none; stroke: color-mix(in srgb, var(--ra) 58%, #0b1220); stroke-width: 1.3; }
 .tp-pandang .w-bayang { fill: color-mix(in srgb, var(--ra) 18%, #fff); }
 .tp-pandang :is(.w-garis, .w-jejak, .w-burung, .w-centang, .w-lipat, .w-jarum) { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .tp-pandang .w-garis { stroke: var(--banner-awan, color-mix(in srgb, var(--ra) 70%, #fff)); }
